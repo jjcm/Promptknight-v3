@@ -1,0 +1,119 @@
+{
+  "version": "0.9.0",
+  "platform": "Linux x86_64 Shipping",
+  "sha256": "c2c118b1579d9f39e08afbd717c76dd86678ddec6530422cd105ffadd8d89b05",
+  "fresh": {
+    "trial_count": 35,
+    "loaded": [
+      "PromptsNight-Linux.pak",
+      "PromptsNight-Linux.ucas"
+    ],
+    "update_receipt": true,
+    "lobby_seconds": 15.62,
+    "locker_seconds": 1.2,
+    "ran_seconds": 15.62,
+    "version": "0.9.0",
+    "platform": "Linux x86_64",
+    "build": "Shipping",
+    "renderer": "Software Vulkan SM5",
+    "archive": "PromptKnight-0.9.0-Linux-x86_64.tar.gz",
+    "bytes": 1202488698,
+    "sha256": "c2c118b1579d9f39e08afbd717c76dd86678ddec6530422cd105ffadd8d89b05",
+    "assets": {
+      "pak": 281,
+      "utoc": 866
+    }
+  },
+  "multiplayer": {
+    "host": "Linux 0.9.0 Shipping, NVIDIA Vulkan",
+    "guest": "Windows 0.9.0 Shipping, Wine with DXVK",
+    "revision": "2f6bc3f12176d41ad20a7c265d72d5bb5524f066",
+    "wire": 14,
+    "privatePool": true,
+    "humans": 2,
+    "bots": 98,
+    "location": "Sunwash",
+    "bothReachedBattle": true,
+    "guestPhaseAfterHostMilliseconds": {
+      "board": 3,
+      "drop": 33,
+      "land": -120,
+      "combat": 42,
+      "report": 101
+    },
+    "relayCounters": {
+      "Linux": {
+        "sent": 20054,
+        "received": 13680
+      },
+      "Windows": {
+        "sent": 13680,
+        "received": 19993
+      }
+    },
+    "aliveAtIndependentLogSamples": {
+      "Linux": [
+        100,
+        99,
+        99,
+        98,
+        95,
+        89,
+        84,
+        79,
+        76,
+        73,
+        67,
+        66,
+        62,
+        60,
+        58,
+        57,
+        54
+      ],
+      "Windows": [
+        100,
+        99,
+        99,
+        98,
+        95,
+        89,
+        84,
+        79,
+        76,
+        73,
+        67,
+        66,
+        66,
+        65,
+        60,
+        60,
+        57,
+        54
+      ]
+    },
+    "phaseReceiptSHA256": {
+      "Linux": "f16b3ab901e89a05eac36bc97a0d66c0bb88596b4fdf5cc1d68a076ed1a51fd6",
+      "Windows": "5065193dff713d9370503652a8d25c2fea79301066a1c50a7f8e73ffa128dd02"
+    },
+    "visualReceiptSHA256": {
+      "partylin": "9b34a554615a0e27d0a638d1a1b3ebce40ee7b9c82bd621a5a21616daa0b366e",
+      "resultlin": "397d29a5ce80f6f0399f693b514fa4d3c43eada0956b4d29031f5b759160bdc4",
+      "returnedlin": "f147641f5543ae932583d934616f65a8ea37e75cc1fab32930e8d4bccb0a6768",
+      "partywin": "a9bdca1f9c75bcdcf21a84bec254405a46160d7668155deafec404d8d94598c3",
+      "resultwin": "06cffb80e43e59b90fbff3b31dff16e84c367c85b167a6cd154928cb58a36021",
+      "returnedwin": "f3e2d24487a8ea6d2d79977cf28319189dfb707210b19c6c1e8e2c50a1e13a9e"
+    },
+    "observations": {
+      "place": 58,
+      "sharedPings": true,
+      "bothReachedMatchReport": true,
+      "returnedToParty": true
+    },
+    "limits": [
+      "The two clients ran on one Linux machine with separate profiles and shared the production relay.",
+      "These are independent state samples. They measure neither ping nor frame rate.",
+      "The Windows client ran under Wine."
+    ]
+  }
+}

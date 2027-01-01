@@ -25,6 +25,26 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.9.0 update
+
+**Update everyone in the party before queuing.** [Protocol 14](Online.md#multiplayer-compatibility) keeps 0.9.0 matches separate from 0.8.9. If a connection drops during a match, keep the game open while it tries to reclaim your seat.
+
+Try one of the [46 cliff ziplines](../Proof/Validation/Island/090/Lifts.html) or stand on a launch pad and jump. Hold **T** to zoom or ping on the minimap. Drivers toggle the six-song Slop Radio with **R**. Passengers still reload with **R**. The mashup contains explicit lyrics.
+
+The [update checks](../Proof/Validation/Online/Updates090.json) cover full downloads, resume, signed patches and recovery after a failed launch. On Mac and Linux the archived helpers fetched the patches from the public service and opened the new lobby. The Linux rollback test applied the Linux file manifests and patches in a disposable folder on macOS. The Windows tests used the signed patch files in Wine with DXVK. The two [release clients](../Proof/Validation/Online/Windows090.json) played a private match at Sunwash with 98 bots, exchanged pings and returned to the same party.
+
+| Installed | Mac | Linux | Windows |
+|---|---:|---:|---:|
+| 0.8.1 | 81.84 MB | 66.08 MB | — |
+| 0.8.2 | 81.77 MB | 64.74 MB | 63.70 MB |
+| 0.8.3 | 81.32 MB | 64.37 MB | 64.04 MB |
+| 0.8.4 | 81.45 MB | 64.74 MB | 63.15 MB |
+| 0.8.5 | 81.44 MB | 65.19 MB | 63.14 MB |
+| 0.8.6 | — | — | 63.12 MB |
+| 0.8.7 | 80.93 MB | 64.41 MB | 62.86 MB |
+| 0.8.8 | 74.84 MB | 59.07 MB | 57.82 MB |
+| 0.8.9 | 68.08 MB | 57.75 MB | 56.73 MB |
+
 ## Public 0.8.9 update
 
 **Update everyone in your party before queuing.** The [multiplayer service](Online.md#multiplayer-compatibility) groups 0.8.9 players on protocol 13. Parties on 0.8.8 can play in their own pool.

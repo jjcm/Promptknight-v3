@@ -26,6 +26,8 @@ choose **Multiplayer** and match the code in your browser. When your desktop pro
 
 **Settings → Show logs** opens the folder containing `PromptKnight-Crash.log`. Look for `keyring saved on desktop`, `keyring saved for Linux login` and `keyring restored`. A fresh OS login can report `keyring unavailable` after using the session fallback. See the [packaged client checks](../Proof/Validation/Online/Linux089.json) and [party controls](Play.md).
 
+The [0.9.0 Linux checks](../Proof/Validation/Online/Linux090.json) cover a fresh start with software Vulkan, plus a match on NVIDIA hardware with a Windows guest in Wine. Both players saw the same result and returned to the same party. The [update checks](../Proof/Validation/Online/Updates090.json) include all eight archived Linux launchers back to 0.8.1.
+
 ## Build a native client
 
 Start with a clean checkout on an x86-64 Linux host. Follow Epic’s

@@ -1,6 +1,6 @@
 {
-  "version": "0.8.9",
-  "build": "61469031.0.175",
+  "version": "0.9.0",
+  "build": "61469031.0.178",
   "mascot": "sol",
   "icon_sha256": "c04eb32079135e1dad861c311f96ececb3d61c6a1c66a079ee184ee6861c7bae",
   "pointer_states": [
@@ -47,17 +47,17 @@
     "guest_shellseek",
     "guest_fiddle"
   ],
-  "locker_after_seconds": 4.63,
+  "locker_after_seconds": 4.27,
   "update_receipt": true,
-  "lobby_after_seconds": 6.05,
+  "lobby_after_seconds": 5.32,
   "loaded": [
     "PromptsNight-Mac.pak",
     "PromptsNight-Mac.ucas"
   ],
-  "ran_seconds": 13.92,
+  "ran_seconds": 13.53,
   "exe": "PromptsNight-Mac-Shipping",
-  "executable_sha256": "83db1e802bcf408536f09d8b12e252df09c7c50f851f300ba243a0cee381d785",
-  "helper_sha256": "e570484e35c97c03e188afc56a274dd44f0c9e8aadd6b3c2e9d734078c013ae4",
+  "executable_sha256": "911b5c4cde27c1d4a1ba1ad283d8dc0ae13b1b6b589d5327843f4c8afd2f8c9f",
+  "helper_sha256": "d111ee8a4c9bde2728933fe1aa4be5dad503bae12ecad97dff21cb5239d15458",
   "title": "PromptKnight",
   "platform": "Mac arm64",
   "signed_locally": false,
@@ -89,7 +89,7 @@
     "wins"
   ],
   "upgrade": {
-    "source": "0.8.8",
+    "source": "0.8.9",
     "fixture": "Synthetic progress in a temporary test locker",
     "selected": "sumi",
     "owned": "sumi",
@@ -660,6 +660,12 @@
       "PromptsNight/Content/Sound/SlideTile.uasset",
       "PromptsNight/Content/Sound/SlideTrail.uasset",
       "PromptsNight/Content/Sound/SlideWade.uasset",
+      "PromptsNight/Content/Sound/SlopFoil.uasset",
+      "PromptsNight/Content/Sound/SlopLagoon.uasset",
+      "PromptsNight/Content/Sound/SlopQuarry.uasset",
+      "PromptsNight/Content/Sound/SlopSiren.uasset",
+      "PromptsNight/Content/Sound/SlopSwitch.uasset",
+      "PromptsNight/Content/Sound/SlopTide.uasset",
       "PromptsNight/Content/Sound/SoftTick.uasset",
       "PromptsNight/Content/Sound/Soil0.uasset",
       "PromptsNight/Content/Sound/Soil1.uasset",
@@ -887,7 +893,7 @@
       "PromptsNight/Content/Sound/ZipStop.uasset"
     ]
   },
-  "PromptsNight-Mac.pak": "d4ba9eff5404cb37d32e42fdf4f6a216be57291738b105e5aec20287546717ec",
-  "PromptsNight-Mac.ucas": "c32958158eeb15d50b14dcdb194cee18c19717b9022dcf2f73a45e7357a5a58e",
-  "PromptsNight-Mac.utoc": "11af0ef2c38e1bc8eff9808c53d5bea9a7398d7f91fa24e6e37bdad848a3b15b"
+  "PromptsNight-Mac.pak": "c5a039f99163bbc3572627e396f5e293ee0842a588c14d9f7590f6005734def9",
+  "PromptsNight-Mac.ucas": "1da7f417f53e47872203f6a4d7d26cc62d1e5ad2716de208c4a4b2e48f1c33e2",
+  "PromptsNight-Mac.utoc": "bced323802d372bb40d178db0f746d397d7ecde5ee53d275709788ffe27c6509"
 }
