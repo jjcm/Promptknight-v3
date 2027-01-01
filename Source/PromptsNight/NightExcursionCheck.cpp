@@ -131,6 +131,21 @@ static bool CheckBoarding(FFieldTrip& QA,ANightFighter& Hero,int Frame)
     auto* Line=QA.Find(K::Cable,Id);
     if(!Line){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
     const V Anchor=Down?Line->End:Line->Origin;
+    if(Id>=NightLines::Stations)
+    {
+        // Check every possible chest, including the ones that did not roll
+        // this match. A stocked socket at Firewatch used to intercept E.
+        // Anchor is the boarding point at the outer end of the upper deck.
+        // Check its own clearance independently of the shore-based placement.
+        const double Radius=Down?500.:600.;
+        for(TActorIterator<ANightIsland> Island(Hero.GetWorld());Island;++Island)
+            for(const auto& Bed:Island->Architecture.Rooms)
+                if(Bed.Wing==TEXT("TrailSupply") && V::DistSquared2D(Anchor,Bed.Foot)<=FMath::Square(Radius))
+                {
+                    ++Missed;
+                    UE_LOG(LogTemp,Error,TEXT("Trail supply in boarding area %d descending %d"),Id,int(Down));
+                }
+    }
     const auto* Capsule=Hero.GetCapsuleComponent();
     auto* Walk=Hero.GetCharacterMovement();
     auto* World=Hero.GetWorld();
@@ -399,7 +414,19 @@ struct FAscentCheck
         if(Step==EStep::Board)
         {
             if(!Walk->IsMovingOnGround() || Elapsed<(Shot!=INDEX_NONE?1.8f:.34f))return false;
-            if(FNightUse(Hero).Action!=Line)return Fail(TEXT("no ride prompt"));
+            const FNightUse Use(Hero);
+            if(Use.Action!=Line)
+            {
+                FHitResult Obstruction;
+                FCollisionQueryParams Check(SCENE_QUERY_STAT(BoardAccess),false,&Hero);
+                Check.AddIgnoredActor(Line);
+                Hero.GetWorld()->LineTraceSingleByChannel(Obstruction,P,A+V(0,0,90),ECC_Visibility,Check);
+                UE_LOG(LogTemp,Error,TEXT("Ascent access line %d allows=%d delta=%s floor=%s blocker=%s/%s action=%s chest=%d item=%d patient=%d van=%d"),
+                       Id,int(Line->Allows(Hero)),*(P-A).ToCompactString(),*GetNameSafe(Walk->CurrentFloor.HitResult.GetActor()),
+                       *GetNameSafe(Obstruction.GetActor()),*GetNameSafe(Obstruction.GetComponent()),*GetNameSafe(Use.Action),
+                       int(Use.Chest!=nullptr),int(Use.Item!=nullptr),int(Use.Patient!=nullptr),int(Use.Van!=nullptr));
+                return Fail(TEXT("no ride prompt"));
+            }
             Health=Hero.Health;Shield=Hero.Shield;
             Tap(EKeys::E);
             if(Hero.Cable!=Line || Hero.FromHigh!=Down)return Fail(TEXT("boarding"));

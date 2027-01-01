@@ -58,6 +58,18 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
         const int Facing=FMath::RoundToInt(atan2(-Foot.Y,-Foot.X)*16./Lap);
         Offers.Add({Foot,Facing,INDEX_NONE,false,false,true});
     }
+    // Open chests take priority over boarding on E. Reserve both ends before
+    // spacing the sockets so an alternate can still stock the same hillside.
+    // The six-metre apron covers both interaction radii and the post. Keep
+    // the full length of the upper deck clear, including the return trolley.
+    Offers.RemoveAll([](const FOffer& Place)
+    {
+        const V2 Here(Place.Foot);
+        for(const auto& Line:NightLines::Routes)
+            if(V2::DistSquared(Here,V2(Line.AX,Line.AY))<=FMath::Square(600.) ||
+               V2::DistSquared(Here,V2(Line.BX,Line.BY))<=FMath::Square(Line.Deck+500.))return true;
+        return false;
+    });
     // Append mountain stops after the coastal roll, one per landing.
     // Reuse the same physical bedding test and six metre approach walk.
     for(int Pass=0;Pass<4;++Pass)
