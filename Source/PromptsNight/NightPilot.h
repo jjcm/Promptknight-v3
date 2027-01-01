@@ -240,6 +240,10 @@ public:
     UFUNCTION(Server,Reliable) void ServerSeatFire(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Pitch,bool Aim);
     UFUNCTION(Server,Reliable) void ServerControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);
     UFUNCTION(Server,Reliable) void ServerAttack(bool Pressed);
+    UFUNCTION(Server,Reliable) void ServerUseHeld(int32 Stack,uint16 Yaw,uint16 Elevation);
+    UFUNCTION(Server,Reliable) void ServerHandleSupply(ANightSupply* Item,bool Consume);
+    int RequestedStack=INDEX_NONE;
+    float RequestedUntil=-1.f;
     UFUNCTION(Server,Reliable) void ServerAction(int32 Action,int32 Value);
     UFUNCTION(Server,Reliable) void ServerTrade(ANightSupply* Item,bool Confirm);
     UFUNCTION(Server,Reliable) void ServerAsk(const FString& Key);
@@ -374,5 +378,5 @@ private:
 namespace NightKeys
 {
     enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
-           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, MoveGun, DrawModel, QuickUse, UseRow, ClaimPrize, CableGrip, Radio };
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, MoveGun, DrawModel, QuickUse, UseRow, ClaimPrize, CableGrip, Radio, SelectSupply };
 }

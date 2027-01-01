@@ -278,6 +278,7 @@ USTRUCT()
 struct FNightHarvest
 {
     GENERATED_BODY()
+    UPROPERTY() uint8 Remaining=0;
     UPROPERTY() int32 Id=INDEX_NONE;
     UPROPERTY() float Until=0;
     UPROPERTY() uint32 Round=0;

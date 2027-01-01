@@ -47,7 +47,7 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
         Step=-1;
         FPlatformMisc::RequestExitWithStatus(false,11);
     };
-    auto Touch=[&](FKey Key=EKeys::E)
+    auto Touch=[&](FKey Key=EKeys::B)
     {
         FInputKeyEventArgs Args{};
         Args.Key=Key;
@@ -218,7 +218,7 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
         if(Step==55)Hero.Shield=50;
         const int Health=Hero.Health,Shield=Hero.Shield;
         if(FNightFruit::Stow(Hero,Bed+1))return Fail(TEXT("stale stow target"));
-        Touch(EKeys::B);
+        Touch(EKeys::E);
         if(Hero.Health!=Health || Hero.Shield!=Shield)return Fail(TEXT("packing restored a meter"));
         if(Step<55)
         {

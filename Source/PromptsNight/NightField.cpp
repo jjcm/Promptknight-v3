@@ -1,5 +1,6 @@
 #include "NightCanvas.h"
 #include "NightHunt.h"
+#include "NightBounce.h"
 #include "NightEvents.h"
 #include "NightReticle.h"
 #include "NightSquadLayout.h"
@@ -83,15 +84,16 @@ void FUI::Vitals(ANightFighter* Who)
         if(Who->Winded())Rect(LeftEdge+80,Y-70,2,9,Paper);
     }
     const int Quick=Who->QuickToken();
-    const bool BlueFruit=Quick>0 && FNightFruit::FromToken(Quick).Blue;
+    const bool Shell=Quick==Who->ShellToken;
+    const bool BlueFruit=Shell || (Quick>0 && FNightFruit::FromToken(Quick).Blue);
     Sign(Quick<=0?Heal:BlueFruit?Shield:Heart,X+25,Y-74,28,Quick<0?Soft:BlueFruit?Sea:Lime);
-    int Available=Who->Health<100?Who->Tonics:0;
+    int Available=Who->Health<100?Who->Tonics:Who->Shells;
     Available+=Who->FruitCount(Who->Health>=100);
     Text(FString::FromInt(Quick<0?0:Available),X+60,Y-74,26,Paper,Tall,Center);
     if(Book.ShowHints && !P.Watching)
     {
         Key(TEXT("G"),X+113,Y-74,28,25);
-        Text(Quick<0?TEXT("Quick use"):Quick==0?TEXT("Nectar"):BlueFruit?TEXT("Shield fruit"):TEXT("Fruit"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
+        Text(Quick<0?TEXT("Quick use"):Quick==0?TEXT("Nectar"):Shell?TEXT("Shell"):BlueFruit?TEXT("Shield fruit"):TEXT("Fruit"),X+137,Y-74,18,Paper,Bold,Left,76,1.5);
     }
 }
 void FUI::HammerGlyph(FUI& UI,double X,double Y,double Size)
@@ -171,34 +173,30 @@ void FUI::GunRack(ANightFighter* Who)
     const auto& Class=Who->Profile(Held);
     const auto Color=Hue(NightRules::TierColor(Held.Tier));
     const double X=HudRight()-493,Y=Y1-119;
-    const bool Tool=Who->UsingTool();
+    const bool Utility=Who->HoldingSupply() && Who->SwingPhase()<0;
+    const bool Tool=Who->UsingTool() && !Utility;
     const double U0=X-94,V0=Y-(Tool?10.:0.);
     if(!Who->Ride)
     {
-        if(Tool)Cut(U0-3,V0-3,90,87,Paper,7,9);
-        Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
-        Cut(U0,V0+73,80,7,Sea,1,3);
+        SlotFrame(U0,V0,84,81,Hue(0x152343,.94),Tool);
         HammerGlyph(*this,U0+42,V0+40,44.);
         Text(TEXT("F"),U0+13,V0+14,15,Paper,Bold,Center);
     }
     for(int J=0;J<5;++J)
     {
         const auto* W=Who->AtKey(J);
-        const bool On=!Tool && W==&Held;
+        const bool On=!Tool && (Utility?Who->ActiveRow()==J:W==&Held);
         const bool Got=W!=nullptr;
+        const int Stack=Who->SupplyAt(J);
         double U=X+J*92,V=On?Y-10:Y;
         const int Tier=Got?W->Tier:0;
-        C Label=Hue(NightRules::TierColor(Tier));
-        if(On)Cut(U-3,V-3,90,87,Paper,7,9);
-        Cut(U,V,84,81,Got?Hue(0x152343,.94):Tint(Night,.49),7,7);
-        if(Got)
+        const C Fill=Got?Hue(0x152343):Stack?Hue(0x152343,.94):Tint(Night,.49);
+        const C Label=SlotFrame(U,V,84,81,Fill,On,W);
+        if(W)
         {
-            // Filled bars keep rarity legible for players who cannot
-            // distinguish adjacent colours, even with the hammer out.
-            for(int Pips=0;Pips<=NightRules::MaxTier;++Pips)
-                Cut(U+1+Pips*16,V+71,14,6,Pips<=Tier?Label:Tint(Label,.22),1,1);
+            Pic(NightRules::WeaponIcon(W->Type,Tier,W->Variant),U+2,V+25,79,35,C::White);
+            AmmoGlyph(W->Type,U+68,V+66,15.);
         }
-        if(W)Pic(NightRules::WeaponIcon(W->Type,Tier,W->Variant),U+2,V+26,79,35,C::White);
         if(Got && Tier==NightRules::MaxTier)
         {
             const double Shimmer=FMath::Frac(P.Time()*.64+J*.27);
@@ -216,14 +214,31 @@ void FUI::GunRack(ANightFighter* Who)
                 }
             }
         }
-        Text(FString::FromInt(J+1),U+13,V+14,15,Got?Paper:Soft,Bold,Center);
-        if(const int Stack=Who->SupplyAt(J))
+        Text(FString::FromInt(J+1),U+13,V+14,15,Got || Stack?Paper:Soft,Bold,Center);
+        if(Stack)
         {
-            const bool Bounce=Who->StackAt(J)==Who->BounceStack;
-            Text(Bounce?TEXT("Bounce"):Stack>0?TEXT("Nectar"):Who->StackAt(J)>=Who->ShieldStack?TEXT("Shield"):TEXT("Health"),U+42,V+41,19,Bounce?Lilac:Stack>0?Lime:Sea,Bold,Center);
-            Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Bounce?3:Who->PerStack),U+42,V+63,16,Paper,Bold,Center);
+            const int Family=Who->StackAt(J);
+            const bool Bounce=Family==Who->BounceStack;
+            Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Bounce?FNightFruit::Bunch:Who->PerStack),
+                U+75,V+14,16,Paper,Bold,Right);
+            SupplyGlyph(*Who,Family,0,U+42,V+47,Stack>0?44.:50.);
         }
-        if(Got)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
+        else if(W)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
+    }
+    if(Utility)
+    {
+        const int Kind=Who->HeldKind;
+        const bool Bounce=Kind==FNightFruit::BounceKind;
+        const C Accent=Bounce?Lilac:Who->HeldStack>=Who->ShieldStack?Sea:Lime;
+        Text(NightRules::ItemName(Kind).ToUpper(),X+255,Y-48,27,Accent,Tall,Right,251,2);
+        const bool Boost=Bounce && ANightBounce::IsFootThrow(Who->Sight().Pitch);
+        const TCHAR* Verb=Boost?TEXT("Click to boost"):Bounce?TEXT("Click to throw"):Kind==NightRules::Tonic?TEXT("Click to drink"):
+            Kind==NightRules::Armor?TEXT("Click to apply"):TEXT("Click to eat");
+        Text(Who->CanUseNow(Kind)?Verb:Who->HealAt>=0?TEXT("Drinking…"):Who->HeldStack>=Who->ShieldStack?
+            TEXT("Full shield"):TEXT("Full health"),X+277,Y-48,20,Paper,Bold,Left,171,2);
+        if(Bounce && Book.ShowHints)
+            Text(Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Aim down in midair to boost again"),X+452,Y-76,17,Paper,Bold,Right,420,2);
+        return;
     }
     if(Tool)
     {
@@ -285,7 +300,7 @@ void FUI::Reticle(ANightFighter* Who)
     int RangeMetres=-1;
     const ANightFighter* UnderAim=Who->SightTarget(Eye,Look.Vector(),RangeMetres);
     const C SightInk=UnderAim?(Who->SameSide(*UnderAim,State)?Hue(0x3aff87):Hue(0xff394c)):Paper;
-    const int Target=Who->ToolTarget();
+    const int Target=Who->HoldingSupply()?INDEX_NONE:Who->ToolTarget();
     if(State.Island && State.Island->Architecture.IsLive(Target))
     {
         const auto& Group=State.Island->Architecture.Panels[Target];
@@ -1196,26 +1211,36 @@ void FUI::InGame()
         Text(Gold?TEXT("LEGENDARY CHEST"):TEXT("OPEN CHEST"),950,497,25,Hue(Gold?0xffe16b:0xffca60),Tall,Left,202);
         Text(Gold?TEXT("Epic or Legendary"):TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,193);
     }
-    else if(Interact.Fruit.Id!=INDEX_NONE)
+    else if(Interact.Fruit.Id!=INDEX_NONE || (Interact.Item && Interact.Item->Kind>NightRules::Ammo))
     {
-        const auto& Fruit=Interact.Fruit;
-        const C TintFruit=Fruit.Bounce?Lilac:Fruit.Blue?Sea:Lime;
-        Cut(876,473,330,120,Tint(Night,.92),9,11);
-        if(Fruit.Full)Sign(Fruit.Blue?Shield:Heart,914,512,30,TintFruit);
-        else Key(TEXT("E"),914,512,40,40);
-        Text(Fruit.Name(),950,497,24,TintFruit,Tall,Left,202);
-        const TCHAR* Stat=Fruit.Blue?TEXT("shield"):TEXT("health");
-        const int Amount=FMath::Min(FNightFruit::Gain,100-(Fruit.Blue?Who->Shield:Who->Health));
-        Text(Fruit.Bounce?FString(TEXT("Pack for knockback")):Fruit.Full?FString::Printf(TEXT("Full %s"),Stat):FString::Printf(TEXT("Eat for +%d %s"),Amount,Stat),
-            950,527,17,Paper,Normal,Left,236);
-        const int Purple=Who->StackSize(Who->BounceStack);
-        const int Packed=Fruit.Bounce?Purple:Who->FruitBag.Num()-Purple;
-        if(Who->CanPack(Fruit.Blue,Fruit.Bounce))
+        // Give a ground parcel and its plant the same two verbs, including
+        // the immediate-use alternative when all five rows are occupied.
+        const bool Plant=Interact.Fruit.Id!=INDEX_NONE;
+        const int Kind=Plant?Interact.Fruit.Kind():Interact.Item->Kind;
+        const auto Fruit=Plant?Interact.Fruit:FNightFruit::FromKind(Kind);
+        const bool Bottle=Kind==NightRules::Tonic,Shell=Kind==NightRules::Armor;
+        const bool IsShield=Shell || Fruit.Blue;
+        const bool Fits=Plant?Who->CanPack(IsShield,Fruit.Bounce):Who->CanTake(*Interact.Item);
+        const int Quantity=Fruit.Bounce?FMath::Min(Fruit.Available,FNightFruit::Bunch-Who->StackSize(Who->BounceStack)):1;
+        const C Accent=Fruit.Bounce?Lilac:IsShield?Sea:Lime;
+        Cut(876,473,346,119,Tint(Night,.92),9,11);
+        Text(NightRules::ItemName(Kind).ToUpper(),898,497,25,Accent,Tall,Left,292);
+        if(Fits)
         {
-            Key(TEXT("B"),914,566,33,29);
-            Text(FString::Printf(TEXT("Pack for later    %d / %d"),Packed,FNightFruit::Capacity),950,566,18,TintFruit);
+            Key(TEXT("E"),914,531,33,27);
+            Text(Quantity>1?FString::Printf(TEXT("Pick up ×%d"),Quantity):FString(TEXT("Pick up")),950,531,18,Paper,Bold);
         }
-        else Text(TEXT("No room    ·    Hold Tab to manage"),899,566,17,Sun,Bold,Left,279);
+        else Text(TEXT("No room   ·   Tab to manage"),898,531,17,Sun,Bold,Left,303);
+        const int Gain=FMath::Min(IsShield?100-Who->Shield:100-Who->Health,Shell?Who->ShellGain:Bottle?Who->NectarGain:FNightFruit::Gain);
+        if(Who->CanUseNow(Kind))
+        {
+            Key(TEXT("B"),914,565,33,27);
+            const FString Verb=Fruit.Bounce?FString(TEXT("Throw one")):Bottle?
+                FString::Printf(TEXT("Drink   +%d HP in %.2f s"),Gain,NightRules::HealSeconds):
+                FString::Printf(TEXT("%s   +%d %s"),Shell?TEXT("Apply"):TEXT("Eat"),Gain,IsShield?TEXT("shield"):TEXT("HP"));
+            Text(Verb,950,565,18,Accent,Bold,Left,254);
+        }
+        else Text(Who->HealAt>=0?TEXT("Drinking…"):IsShield?TEXT("Full shield"):TEXT("Full health"),898,565,17,Soft,Bold);
     }
     else if(ANightEvent::Springboard(*Who))
     {
@@ -1258,10 +1283,7 @@ void FUI::InGame()
         Cut(876,473,Width,Height,Tint(Night,.91),9,11);
         Key(TEXT("E"),914,514,40,40);
         Text(Title,950,498,25,Color,Tall,Left,Weapon?200.:Width-92.);
-        FString Effect=Kind==NightRules::Armor?TEXT("+50 shield"):Kind==NightRules::Tonic?
-            (Who->Tonics%Who->PerStack?TEXT("+1 bottle"):TEXT("Start stack · 1 slot")):TEXT("Take available ammo");
-        if(FNightFruit::IsFruit(Kind))
-            Effect=Kind==FNightFruit::BounceKind?TEXT("Pack for knockback"):FNightFruit::FromKind(Kind).Blue?TEXT("Pack for +25 shield"):TEXT("Pack for +25 health");
+        FString Effect=TEXT("Take available ammo");
         if(Kind==NightRules::Ammo && Who->Gear.IsValidIndex(Item->Cargo.AmmoFor))
         {
             const auto& Bag=Who->Gear[Item->Cargo.AmmoFor];

@@ -17,6 +17,7 @@ struct FNightDrive
     float FloorDistance=1000.f; // supporting surface below the mesh during flight, cm
     float AimPitch=0, AimYaw=0, YawSpeed=0;
     int Gun=-1;
+    int Utility=INDEX_NONE;
     bool Mallet=false;
     // The plane of the currently targeted solid in performer space.
     // Never authorizes damage or moves the character capsule.

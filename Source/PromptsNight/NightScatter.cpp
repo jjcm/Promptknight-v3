@@ -13,12 +13,12 @@ namespace
     // inventory against spawned actors without changing the loot roll.
     struct FDropAudit
     {
-        int First=0,Tonics=0;
+        int First=0,Tonics=0,Shells=0;
         TArray<FNightSlot> Before;
         TArray<int> Fruit;
 
         FDropAudit(const ANightMode& Host,const ANightFighter& Fighter)
-            : First(Host.Items.Num()),Tonics(Fighter.Tonics),Before(Fighter.Gear)
+            : First(Host.Items.Num()),Tonics(Fighter.Tonics),Shells(Fighter.Shells),Before(Fighter.Gear)
         {
             Before.Append(Fighter.OtherModels);
             for(int32 Token:Fighter.FruitBag)Fruit.Add(FNightFruit::FromToken(Token).Kind());
@@ -26,8 +26,8 @@ namespace
 
         void Inspect(const ANightMode& Host,const ANightFighter& Fighter) const
         {
-            int Weapons=0,Piles=0,Rounds=0,Medicine=0;
-            bool Valid=!Fighter.Tonics && Fighter.FruitBag.IsEmpty() && Fighter.OtherModels.IsEmpty();
+            int Weapons=0,Piles=0,Rounds=0,Medicine=0,Shields=0;
+            bool Valid=!Fighter.Tonics && !Fighter.Shells && Fighter.FruitBag.IsEmpty() && Fighter.OtherModels.IsEmpty();
             auto Remaining=Fruit;
             for(const FNightSlot& Slot:Fighter.Gear)Valid&=!Slot.Equipped;
             for(int I=First;I<Host.Items.Num();++I)
@@ -37,6 +37,7 @@ namespace
                 UE_LOG(LogTemp,Display,TEXT("Drop payload %d %s %d %d %d %d %d"),Fighter.Place,*Item->GetName(),
                        Item->Kind,int(Item->Cargo.Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve),int(Item->Cargo.AmmoFor));
                 if(Item->Kind==NightRules::Tonic){++Medicine;continue;}
+                if(Item->Kind==NightRules::Armor){++Shields;continue;}
                 if(FNightFruit::IsFruit(Item->Kind))
                 {
                     Valid&=Remaining.RemoveSingle(Item->Kind)==1;
@@ -75,14 +76,14 @@ namespace
                 }
                 Valid&=Copies==1 && Stacks==int(Before[Slot.Type].Spare>0);
             }
-            if(!Valid || !Remaining.IsEmpty() || Medicine!=Tonics || Weapons!=Expected)
+            if(!Valid || !Remaining.IsEmpty() || Medicine!=Tonics || Shields!=Shells || Weapons!=Expected)
             {
                 UE_LOG(LogTemp,Error,TEXT("Drop discrepancy at place %d, guns %d/%d, medicine %d/%d"),
                        Fighter.Place,Weapons,Expected,Medicine,Tonics);
                 FPlatformMisc::RequestExitWithStatus(false,29);
                 return;
             }
-            UE_LOG(LogTemp,Display,TEXT("Drop checked %d %d %d %d %d %d"),Fighter.Place,Weapons,Medicine,Rounds,Piles,Fruit.Num());
+            UE_LOG(LogTemp,Display,TEXT("Drop checked %d %d %d %d %d %d %d"),Fighter.Place,Weapons,Medicine,Rounds,Piles,Fruit.Num(),Shields);
         }
     };
 }
@@ -114,6 +115,7 @@ void ANightMode::Scatter(ANightFighter& Player)
     }
     for(const auto& W:Player.OtherModels)Drop.Add({W.Type,W});
     for(int I=0;I<Player.Tonics;++I)Drop.Add({NightRules::Tonic,{}});
+    for(int I=0;I<Player.Shells;++I)Drop.Add({NightRules::Armor,{}});
     for(int32 Token:Player.FruitBag)Drop.Add({FNightFruit::FromToken(Token).Kind(),{},Token});
 #if !UE_BUILD_SHIPPING
     TOptional<FDropAudit> Audit;
@@ -208,6 +210,7 @@ void ANightMode::Scatter(ANightFighter& Player)
             }
             else if(Kind==NightRules::Ammo)Player.Gear[Cargo->Type].Spare=0;
             else if(Kind==NightRules::Tonic){--Player.Tonics;Player.SyncStacks();}
+            else if(Kind==NightRules::Armor){--Player.Shells;Player.SyncStacks();}
             else if(FNightFruit::IsFruit(Kind)){Player.FruitBag.RemoveSingle(Drop[J].Token);Player.SyncStacks();}
         }
         else if(Kind==NightRules::Ammo && Cargo->Equipped && PairedGun)

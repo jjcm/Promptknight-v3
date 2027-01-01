@@ -102,7 +102,7 @@ private:
     FNightShape SurfacePose;
     bool RefreshSurface=true;
     FNightFrame Display;
-    int AppliedRank=0,AppliedModel=0;
+    int AppliedRank=0,AppliedModel=0,AppliedUtility=INDEX_NONE;
     int PrimedWeapon=-1,PrimedRank=0,PrimedModel=0;
     void AssembleWeapon(int Weapon,int Rank,int Model);
     void SetWeaponSectionsVisible(bool Show);

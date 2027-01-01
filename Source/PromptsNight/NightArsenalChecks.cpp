@@ -533,7 +533,10 @@ struct FArsenalCourse
             break;
         case 51:
             if(Age<.45f)return;
-            if(Loot || Hero.Tonics!=2 || Hero.SupplyAt(4)!=2 || Hero.SupplyAt(3)!=0)
+            if(!Loot || Hero.Tonics!=1)return Fail(TEXT("Nectar needs an explicit pickup"));
+            Key(true);
+            Key(false);
+            if(Hero.Tonics!=2 || Hero.SupplyAt(4)!=2 || Hero.SupplyAt(3)!=0)
                 return Fail(TEXT("second bottle must top up"));
             Spawn(Tonic,0,25.);
             To(58);
