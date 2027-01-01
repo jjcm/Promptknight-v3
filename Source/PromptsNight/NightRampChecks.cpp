@@ -449,8 +449,12 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     }
     const FVector D=Car->GetActorLocation()-Route.Toe;
     const double U=D|Route.Forward;
-    if(!Server && !Held && Now-Ready>1.4)
+    if(!Server && !Held)
     {
+        // The rejected prediction above deliberately hides collision for
+        // 0.75 s. Verify its rollback before applying the driving checks,
+        // including the intact rail required throughout a short run.
+        if(Now-Ready<=1.4)return;
         if(!Box->Closed() || !Bodies(true))return Fail(TEXT("prediction rollback"));
         if(!FApp::CanEverRender())UE_LOG(LogTemp,Display,TEXT("Ramp crew rollback passed"));
         Pilot.SetControlRotation(FRotator(-10.,Route.Forward.Rotation().Yaw,0.));

@@ -100,6 +100,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 lead=round((when(contact)-when(decision))*1000)
                 assert lead>0,(side,lead,events)
                 info[side+'_lead_ms']=lead
+                if side=='guest' and not visible:assert 'rollback passed' in events
                 if stop:
                     [report]=[row for row in events if row.startswith(f"stopped server={int(side=='host')} ")]
                     assert info.setdefault('socket',room)==room and f'Night chest loot {room} ' not in raw
@@ -119,7 +120,6 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                     assert len(pickups)==len(set(pickups))==2-left,(parcels,pickups,left)
                     info.update(socket=room,parcels=parcels,collected=pickups,remaining=left)
                 else:assert info['socket']==room and info['remaining']==left,report
-                if side=='guest' and not visible:assert 'rollback passed' in events
                 assert float(report.split('setback=')[1])<40,report
                 info[side]=events
                 continue
