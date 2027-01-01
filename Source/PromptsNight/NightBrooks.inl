@@ -251,7 +251,9 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
         const bool Ice=Run.Kind==Snow && NightReach::Climate(Row.P).Weight[1]>.506f;
         // Integrate travel time, so texture phase stays continuous at
         // each change of speed. The same profile drives the moving crests.
-        if(I)Distance+=(Row.P-Run.Rows[I-1].P).Size()/Row.Pace();
+        // A steep sheet travels several metres for a short step on the map.
+        // Account for that drop or a single ripple stretches down the whole cliff.
+        if(I)Distance+=(Row.P-Run.Rows[I-1].P).Size()*FMath::Sqrt(1.+Row.Grade*Row.Grade)/Row.Pace();
         const double Slope=Row.Grade;
         const auto& Lake=Lakes[Run.Kind];
         const double Rapids=FMath::Max(Row.Rapids(),Row.Foam);
@@ -266,7 +268,8 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
                 122.*Row.Curtain*FMath::SmoothStep(.30,1.,Row.Foam)+(1.+5.*Rapids)*Crest,0.,
                 FMath::SmoothStep(.53,1.,FMath::Abs(U)));
             const double Bed=ANightIsland::Height(P.X,P.Y);
-            return V(P,Row.Surface(Bed,Lift,U));
+            const double Fringe=Row.Curtain*FMath::SmoothStep(0.,110.,Row.Fall)*(1.-U*U)*(FMath::Sin(13.*U+.38*I)+.56*FMath::Cos(21.*U-.31*I));
+            return V(P,Row.Surface(Bed,Lift+9.*Fringe,U))+Along*(17.*Fringe);
         };
         const int First=Skin.P.Num();
         for(int J=0;J<=Strips;++J)
@@ -290,9 +293,18 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
                 const C Edge=Dye(Bar>.18?0xc5b37f:Fenland?0x708845:Run.Kind==Downs?0xa3bf93:0x63b7ad,.017f);
                 Tone=FMath::Lerp(Tone,Edge,float(.32+.54*Facet));
             }
-            const double Foam=Row.Foam*(.65+.29*FMath::Cos(17.*U+.73*I))+
-                FMath::SmoothStep(40.,260.,Row.Fall)*(.27+.22*FMath::Sin(32.*U+.21*I));
-            Tone=FMath::Lerp(Tone,Dye(0xdcffff,.19f),float(FMath::Min(1.,Foam)*(1.-Shallow)));
+            // Aeration grows below the lip. Break the static edge of the
+            // plunge pool into interlocking tongues under the moving froth.
+            if(Row.Curtain>0. || Row.Foam>0.)
+            {
+                const double Thread=.5+.25*FMath::Sin(14.*U+.43*I)+.25*FMath::Cos(26.*U-.77*I);
+                const double Curl=.5+.25*FMath::Cos(19.*U+.84*I)+.25*FMath::Sin(31.*U-.93*I);
+                const double Air=Row.Curtain*(.03+.33*Thread)*FMath::SmoothStep(0.,2.,Slope);
+                const C Glass=Dye(Ice?0x087db9:0x026781,.04f);
+                Tone=FMath::Lerp(Tone,Glass,float(Row.Curtain*(.34+.41*Shallow)));
+                const double Wash=Row.Foam*FMath::SmoothStep(.22,.81,Curl+.17*Row.Foam);
+                Tone=FMath::Lerp(Tone,Dye(0xdfffff,.14f),float(FMath::Max(Air,Wash)*(1.-.65*Shallow)));
+            }
             double Depth=1.+(1.-Shallow)*(21.+19.*Facet+6.*Rapids);
             if(P.Z<150. && Run.Kind!=Wood && Row.Pool<.01)
             {
@@ -323,7 +335,10 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
                 Depth=FMath::Lerp(Depth,FMath::Max(1.,Below),Quiet);
                 Top.Z=FMath::Lerp(Top.Z,Lake.Level-7.,Quiet);
             }
-            Skin.Course.Emplace(.01*U*Row.Bank(U<0.?-1.:1.),.01*Distance);
+            const double Eddy=Row.Foam*FMath::Sin(9.*U-.76*I);
+            const double Breakup=Row.Curtain*FMath::Sin(.85*I+4.*U);
+            Skin.Course.Emplace(.01*U*Row.Bank(U<0.?-1.:1.)+.21*Eddy+.22*Breakup,
+                .01*Distance+.32*Eddy+.23*Row.Curtain*FMath::Sin(13.*U+.84*I));
             Skin.Water.Emplace(Depth,Fenland && Rapids<.1?-1.:Rapids);
             Skin.Tilt.Emplace(Heading,FMath::Min(5.,Slope));
             // Encode distance from this irregular bank in the spare finish
@@ -339,15 +354,6 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
             }
         }
         Previous=First;
-        if(Row.Foam>.27 && Row.Fall<1.)
-        {
-            for(int J=0;J<7;++J)
-            {
-                const double Lane=Draw.FRandRange(-.89,.89),R=Row.Foam*Draw.FRandRange(12.,43.);
-                const V P=Surface(Lane)+V(0,0,Draw.FRandRange(-11.,4.));
-                M.Globe(P,V(R,R*.86,R*.69),FPaint(J%3?0xc9f4fd:0x71cbe4,.28f,0,.19f),6);
-            }
-        }
         if(Row.Pool>.05 || Row.Curtain>.01 || Row.Width<86. || Surface(0.).Z<54.)continue;
         const double Side=Draw.FRand()<.5f?-1.:1.;
         const double Cross=Side*Draw.FRandRange(.61,.95);
@@ -368,26 +374,6 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
             const V R=V(Draw.FRandRange(.65,1.14),.83,.59)*Draw.FRandRange(22.,68.);
             M.Globe(Bank-V::UpVector*8.,R,FPaint(Ice?0x6587a5:0x495968),6);
             if(Ice)M.Globe(Bank+V::UpVector*(R.Z*.52),R*V(.96,.92,.48),FPaint(0xe0f7ff),6);
-        }
-        if(Draw.FRand()<.13+.18*Rapids)
-        {
-            const V Flow=Along-V::UpVector*Slope;
-            const V P=Surface(Draw.FRandRange(-.71,.71))+V(0,0,3.4);
-            const V L=Flow*Draw.FRandRange(11.,42.);
-            const V R=Across*Draw.FRandRange(1.,3.9);
-            M.Quad(P-L,P-R,P+L,P+R,FPaint(Fenland?0x67b691:0x74cee2,.21f,0,.13f));
-            if(Rapids>.18)
-            {
-                // A broken tongue of whitewater and a curl of bubbles.
-                const double Scale=Draw.FRandRange(.42,1.12)*Rapids;
-                for(int J=0;J<5;++J)
-                {
-                    const double T=J-2.;
-                    const V Q=P+(Across*(T*11.)+Flow*(T*T*4.))*Scale;
-                    const double H=Draw.FRandRange(7.,17.)*Scale;
-                    M.Globe(Q,V(H,H*.8,H*.59),FPaint(J%2?0x75dfee:0xd2fafa,.28f,0,.22f),5);
-                }
-            }
         }
     }
     Skin.Show(Root,Light);
