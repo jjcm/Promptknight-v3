@@ -73,7 +73,7 @@ static void Marsh(const FPool& Pool,USceneComponent* Root,FNightLightRig& Light)
             Skin.Course.Add((P-Pool.At)*.01);
             Skin.Water.Emplace(2.+24.*Shoal,-1.);
             Skin.Tilt.Emplace(0.,0.);
-            Skin.Vertex(V(P,Pool.Level-(J==8?6.:0.)),V::UpVector,FPaint(Hue,.20f,.12f));
+            Skin.Vertex(V(P,Pool.Level-(J==8?6.:0.)),V::UpVector,FPaint(Hue,.26f,float(.15*FMath::Min(1.,(1.-T)*Pool.Y/190.))));
             if(J)
             {
                 const int L=(I+1)%Sides*9+J;
@@ -171,7 +171,8 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
     FRandomStream Draw(9383+int(Run.Kind));
     Banks(Run,M);
     const bool Fenland=Run.Kind==Reed;
-    constexpr int Strips=16;
+    constexpr int Strips=32;
+    double Heading=0.;
     int Previous=0;
     for(int I=0;I<Run.Rows.Num();++I)
     {
@@ -182,13 +183,15 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
         const double Slope=I?FMath::Max(0.,(NightReach::Height(Run.Rows[I-1].P.X,Run.Rows[I-1].P.Y)-
             NightReach::Height(Row.P.X,Row.P.Y))/65.):0.;
         const double Rapids=FMath::SmoothStep(.14,.49,Slope);
+        Heading+=FMath::UnwindRadians(FMath::Atan2(Along.Y,Along.X)-Heading);
         auto Surface=[&](double U)
         {
             const XY P=Row.Across(U);
             const double Crest=FMath::Sin(.72*I+7.*U)+.5*FMath::Sin(.32*I-17.*U);
             const double Lift=FMath::Lerp(18.+8.*Rapids+(1.+5.*Rapids)*Crest,0.,
                 FMath::SmoothStep(.53,1.,FMath::Abs(U)));
-            return V(P,ANightIsland::Height(P.X,P.Y)+Lift);
+            const double Bed=ANightIsland::Height(P.X,P.Y);
+            return V(P,FMath::Lerp(Bed+Lift,Row.Level,Row.Pool));
         };
         const int First=Skin.P.Num();
         for(int J=0;J<=Strips;++J)
@@ -197,33 +200,46 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
             const V P=Surface(U);
             const double Facet=.5+.24*FMath::Sin(.003*P.X+.005*P.Y)+.26*FMath::Cos(.004*P.X-.002*P.Y);
             // The deepest, fastest thread shifts towards the cut bank.
-            const double Shallow=FMath::SmoothStep(.32+.42*Row.Bar(U<0.?1.:-1.),1.,
-                FMath::Abs(U)+.25*U*Row.Bend*(1.-FMath::Abs(U)));
+            const double Shallow=FMath::SmoothStep(.48+.32*Row.Bar(U<0.?1.:-1.),1.,
+                FMath::Abs(U)+.37*U*Row.Bend*(1.-FMath::Abs(U)));
             C Deep=Dye(Ice?0x0756c2:Fenland?0x043b33:0x005e84,.029f);
             const C Bright=Dye(Ice?0x2cdaff:Fenland?0x369e64:0x1bb9ae,.084f);
             C Tone=FMath::Lerp(Deep,Bright,float(.17*Facet+.62*Shallow+.09*Rapids));
             if(Ice && FMath::Abs(U)>.91+.095*FMath::Sin(.15*I+U*2.))
                 Tone=Dye(FMath::Abs(U)>.94?0xe2faff:0x9ce9ff,.23f);
-            // Soften the last stretch into the tidal shelf, burying the
-            // end of the strip below the sea even on an oblique beach.
             V Top=P;
-            if(P.Z<56.)
-            {
-                const float T=float(1.-FMath::SmoothStep(-4.,56.,P.Z));
-                Tone=FMath::Lerp(Tone,Dye(0x6acfb1,.04f),T);
-                Top.Z-=T*8.;
-            }
+            double Cover=1.;
             if(!Ice && FMath::Abs(U)>.865)
             {
                 const double Bar=Row.Bar(U<0.?-1.:1.);
                 const C Edge=Dye(Bar>.18?0xc5b37f:Fenland?0x708845:Run.Kind==Downs?0xa3bf93:0x63b7ad,.017f);
                 Tone=FMath::Lerp(Tone,Edge,float(.32+.54*Facet));
             }
-            const double Depth=1.+(1.-Shallow)*(21.+19.*Facet+6.*Rapids);
+            double Depth=1.+(1.-Shallow)*(21.+19.*Facet+6.*Rapids);
+            if(P.Z<150. && Run.Kind!=Wood)
+            {
+                // Carry the darker channel out over the shelf, feather
+                // across the current and sink under the sea at -2 cm.
+                const double Break=11.*FMath::Sin(.008*P.X+.006*P.Y)+7.*FMath::Sin(.011*P.Y-.003*P.X);
+                const double T=1.-FMath::SmoothStep(-16.,130.,P.Z+Break);
+                const double Shoal=FMath::SmoothStep(.52,1.,FMath::Abs(U));
+                Tone=FMath::Lerp(Tone,Dye(0x008c7d,.04f)*float(.84+.27*Facet+.38*Shoal),float(T));
+                Depth+=T*43.;
+                const double Bed=ANightIsland::Height(P.X,P.Y);
+                // Blend only over submerged ground, with a few metres of
+                // overlap before either mesh intersects the other.
+                Cover=FMath::SmoothStep(-39.,-3.,Bed);
+                const double Fan=1.-U*U;
+                Top.Z+=T*Fan*(24.+Break*.41);
+            }
             Skin.Course.Emplace(.01*U*Row.Bank(U<0.?-1.:1.),.01*Distance);
             Skin.Water.Emplace(Depth,Fenland?-1.:Rapids);
-            Skin.Tilt.Emplace(FMath::Atan2(Along.Y,Along.X),FMath::Min(.9,Slope));
-            Skin.Vertex(Top,(V::UpVector+Along*Slope).GetSafeNormal(),FPaint(Tone,.26f,.09f));
+            Skin.Tilt.Emplace(Heading,FMath::Min(.9,Slope));
+            // Encode distance from this irregular bank in the spare finish
+            // channel. On the cheap material this is just a soft metallic ramp.
+            const double Gap=(1.-FMath::Abs(U))*Row.Bank(U<0.?-1.:1.);
+            Skin.Vertex(Top,(V::UpVector+Along*Slope).GetSafeNormal(),
+                FPaint(Tone,float(.12+.14*Cover),float(.15*FMath::Min(1.,Gap/190.))));
             if(J && I)
             {
                 const int K=First+J,L=Previous+J;
@@ -232,7 +248,7 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
             }
         }
         Previous=First;
-        if(Row.Width<86.)continue;
+        if(Row.Width<86. || Surface(0.).Z<54.)continue;
         const double Side=Draw.FRand()<.5f?-1.:1.;
         const double Cross=Side*Draw.FRandRange(.61,.95);
         if(Ice && FMath::Cos(.081*I+Side)>.84 && Draw.FRand()<.24f)

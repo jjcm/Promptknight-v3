@@ -1,7 +1,11 @@
-// Shallow, opaque water. Flow is in metres across and along the channel.
+// Shallow water with masked coverage over the intertidal shelf. Flow is in metres across and along the channel.
 // The displaced gravel sample stays anchored under the waves on bends.
 float quiet = 1.-step(0.,SectionData.y);
 float fast = saturate(SectionData.y);
+// Finish.y is 0 on the irregular wet edge and .15 at 1.9 m in.
+float inset = saturate(Finish.y/.15);
+float shallow = 1.-smoothstep(.03,.93,inset);
+float tide = 1.-smoothstep(0.,126.,Pos.z);
 float2 lane = Course*float2(.25,.14);
 float2 drift = float2(.017,-.245)*Sec;
 lane.x += .052*sin(Course.y*1.91+Course.x*1.13)+.03*sin(Course.y*3.7-Course.x*2.);
@@ -10,7 +14,17 @@ float4 wave = Texture2DSample(Waves,WavesSampler,lane + drift);
 float4 riffle = Texture2DSample(Waves,WavesSampler,lane.yx*float2(2.3,1.67) + drift.yx*1.6);
 float2 slope = ((wave.xy-.5)*.49+(riffle.yx-.5)*.24)*(1.+fast*.64-quiet*.52);
 float2 path = float2(cos(Tilt.x),sin(Tilt.x));
-float2 n = path*Tilt.y + path*slope.y + float2(path.y,-path.x)*slope.x;
+// Calm the main current near land. A slower, broken wavelet rolls
+// towards each bank, then fades at the contact line and in the distance.
+float phase = 2.5*inset + Sec*(.58+.29*tide) + .21*sin(1.7*Course.y-.53*Sec)
+            + .15*wave.z + .14*riffle.z;
+float edge = shallow*(1.-smoothstep(.2,.58,fwidth(phase)));
+float crestLine = edge*smoothstep(.48,.97,cos(phase*6.2831853))*(.28+.72*wave.z);
+float2 across = float2(-path.y,path.x);
+float2 n = path*Tilt.y + (path*slope.y + across*slope.x)*(1.-.83*shallow);
+n -= across*sign(Course.x)*crestLine*.16*(1.-quiet);
+float4 swell = Texture2DSample(Waves,WavesSampler,Pos.xy*.00092+Sec*float2(.036,-.021));
+n = lerp(n,(swell.xy-.5)*.35,tide*(1.-.77*shallow));
 
 // Approximate the refracted path through a column, saturating at glancing
 // angles. Do not sample scene colour or pull the silhouette of a player.
@@ -25,6 +39,10 @@ float sand = max(0.,.68+1.35*(pebbles.b-.5)+.54*(pebbles.g-.5)+.55*rays);
 float visibility = saturate(sand*exp2(-distanceInWater*(.042+quiet*.038)));
 float crest = .54*wave.z+.46*riffle.z;
 float eddy = 1.-smoothstep(.015,.24,abs(wave.w)+.21*riffle.w);
-float shore = 1.-smoothstep(2.,10.,depth);
-float froth = smoothstep(.53,.81,crest+eddy*.24)*(.04+fast*.73+shore*.38);
-return float4(n,visibility,saturate(froth)*(1.-.85*quiet));
+float froth = smoothstep(.53,.81,crest+eddy*.24)*(.04+fast*.73)*(1.-shallow);
+float lace = crestLine*(.31+.23*fast+.32*tide)*smoothstep(.005,.075,inset);
+// Break up the cellular pattern of the swell. Leave gaps between
+// wash patches, especially beside the two slower bank wavelets.
+float surf = tide*(1.-smoothstep(0.,.13,swell.w+.22*wave.w))*
+             smoothstep(.26,.73,riffle.z)*(.22+.28*wave.z)*(1.-.7*shallow);
+return float4(n,visibility,saturate(froth*(1.-.85*quiet)+lace*(1.-.67*quiet)+surf));

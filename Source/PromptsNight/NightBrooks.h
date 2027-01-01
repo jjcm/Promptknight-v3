@@ -13,18 +13,18 @@ inline constexpr FBank Melt[]={
     {-352,127,0},{-351,122,116},{-350,116,181},{-350,110,163},{-355,104,233},
     {-361,98,271},{-367,96,206},{-373,94,306},{-379,94.98,230},{-385,96,325},
     {-391,96,367},{-397,96,396},{-403,92,322},{-409,86,406},{-415,81,484},
-    {-420,80,481},{-424,78,542},{-429,77,854}};
+    {-420,80,650},{-424,78,1430},{-429,77,2480}};
 inline constexpr FBank Gorge[]={
     {-332,11,0},{-334,5,156},{-333,-1,193},{-335,-7,271},{-341,-13,192},
     {-347,-19,280},{-350,-25,336},{-350,-31,298},{-352,-37,363},{-353,-43,410},
     {-352.8,-49,381},{-353,-55,474},{-354,-61,544},{-351,-67,491},{-345,-73,420},
-    {-339,-79,497},{-336,-85,712},{-335,-86,708},{-334,-88,852}};
+    {-339,-79,497},{-336,-84,358},{-335,-85,320},{-334.5,-87,420},{-334,-89,385},{-334,-90,258},{-334,-91,0}};
 inline constexpr FBank Fen[]={
     {-27,370,0},{-33,372,156},{-37,378,284},{-36,384,463},{-36,390,332},
-    {-38,396,573},{-38,402,724},{-38,408,554},{-38,414,838},{-38,420,890},{-38,424,971},{-38,428,1124}};
+    {-38,396,573},{-38,402,724},{-38,408,554},{-38,414,838},{-38,420,1270},{-38,424,2130},{-38,428,2540}};
 inline constexpr FBank Grass[]={
     {328,224,0},{322,227,196},{319,231,247},{323,236,229},{329,242,293},
-    {335,245,445},{341,244,378},{347,244,425},{354,249,456},{359,255,570},{362,258,737},{365,261,974}};
+    {335,245,445},{341,244,378},{347,244,425},{354,249,456},{359,255,1060},{362,258,2050},{365,261,2560}};
 struct FPool { XY At; double X,Y,Level; };
 inline const FPool Pools[]={{{-80960,134695},1320,940,754},{{-79720,142750},1510,1110,420}};
 
@@ -35,6 +35,7 @@ struct FRow
     // Signed curvature over a reach. Positive turns towards the positive
     // transverse axis (-Ty, Tx). One side deposits while the other scours.
     double Bend=0.;
+    double Left=-1.,Right=-1.,Pool=0.,Level=0.;
     double Bar(double Side)const{return FMath::Max(0.,Bend*Side);}
     double Shelf(double Side)const
     {
@@ -43,6 +44,8 @@ struct FRow
     }
     double Bank(double Side)const
     {
+        const double Cut=Side<0.?Left:Right;
+        if(Cut>=0.)return Cut;
         const double Wobble=.061*FMath::Sin(.002*P.X+.003*P.Y+Side*1.7)+.021*FMath::Cos(.005*P.X-.004*P.Y+Side);
         return Width*(1.+Wobble-.36*Bar(Side)+.05*Bar(-Side));
     }
@@ -91,7 +94,35 @@ struct FRun
             const double Deposit=FMath::SmoothStep(.09,.55,FMath::Abs(Turn));
             Here.Bend=FMath::Sign(Turn)*Deposit*FMath::SmoothStep(0.,14.,double(Span));
         }
-        Box=Box.ExpandBy(1400.);
+        // In the closed ravine a widening ends at a contour, unlike
+        // the open tidal flats. Keep the plan and dry ground in sync.
+        if(Kind==Wood)
+        {
+            double Level=1.e8;
+            for(auto& Row:Rows)
+            {
+                const double Bed=NightReach::Height(Row.P.X,Row.P.Y);
+                Level=FMath::Min(Level,FMath::Max(9.,Bed+23.));
+                const double Still=1.-FMath::SmoothStep(55.,350.,Bed);
+                if(Still<=0.)continue;
+                Row.Pool=Still;
+                Row.Level=Level;
+                Row.Bend*=1.-Still;
+                for(double Side:{-1.,1.})
+                {
+                    double Lo=0.,Hi=Row.Bank(Side);
+                    for(int J=0;J<10;++J)
+                    {
+                        const double Mid=.5*(Lo+Hi);
+                        const XY Q=Row.P+XY(-Row.Tangent.Y,Row.Tangent.X)*(Mid*Side);
+                        if(NightReach::Height(Q.X,Q.Y)<Level)Lo=Mid;
+                        else Hi=Mid;
+                    }
+                    (Side<0.?Row.Left:Row.Right)=FMath::Lerp(Row.Bank(Side),Lo,Still);
+                }
+            }
+        }
+        double Margin=0.;
         for(int I=0;I<Rows.Num()-1;I+=64)
         {
             FBox2D BoundsOfReach(ForceInit);
@@ -101,8 +132,11 @@ struct FRun
                 BoundsOfReach+=Rows[J].P;
                 Width=FMath::Max(Width,Rows[J].Width);
             }
-            Bounds.Add(BoundsOfReach.ExpandBy(Width*1.17+35.));
+            const double Pad=Width*1.17+35.;
+            Bounds.Add(BoundsOfReach.ExpandBy(Pad));
+            Margin=FMath::Max(Margin,Pad);
         }
+        Box=Box.ExpandBy(Margin);
     }
 };
 inline const FRun* Runs()
@@ -136,7 +170,7 @@ inline double BankDistance(XY P,double Reach=0.,bool IncludeShelves=false)
         {
             const FRow& A=Run.Rows[J-1];
             const FRow& B=Run.Rows[J];
-            if((A.P-P).SizeSquared()>FMath::Square(2100.+Reach))continue;
+            if((A.P-P).SizeSquared()>FMath::Square(FMath::Max(A.Width,B.Width)*1.17+110.+Reach))continue;
             const XY D=B.P-A.P;
             const double T=FMath::Clamp(((P-A.P)|D)/D.SizeSquared(),0.,1.);
             const XY Delta=P-(A.P+D*T);

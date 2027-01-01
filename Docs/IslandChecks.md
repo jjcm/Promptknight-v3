@@ -136,6 +136,12 @@ On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require
 | Moonlit Marsh | -14250 | 150375 | Green tidal creek |
 | Mushroom flats | -80960 | 134695 | Lily pool |
 | Outer flats | -79720 | 142750 | Second pool |
+| Melt outlet | -158250 | 29250 | Flare west and interrupted surf |
+| Marsh outlet | -14250 | 156750 | Tidal fan looking north |
+| Downs outlet | 134250 | 95250 | Oblique join looking northeast |
+| Closed ravine | -126375 | -31500 | Level pool confined by the hillside |
+
+At the three sea outlets, check the flare from above and from the beach. Look for the surf turning along both banks, a slower broken wavelet at the sand, and the offshore current disappearing over submerged ground. The moving water uses a dithered mask like the paths, so also check movement with temporal antialiasing. The still material keeps the same mesh and a harder join.
 
 Turn **Scenery details** off or add `-NightPlain` to a stocked sandbox survey. Moving crests, refracted gravel and animated wave normals should disappear, leaving the same water and bank geometry. To rebuild the material use `NIGHT_ART=Art/brook.py bash Tools/ue.sh assets`. This avoids changing where players think they can cross.
 

@@ -12,11 +12,17 @@ def pattern(name):
     return node('TextureObject', texture=texture, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
 
 
-material('M_Brook', two_sided=True, tangent_space_normal=False)
+material('M_Brook', two_sided=True, tangent_space_normal=False,
+         blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5,
+         dither_opacity_mask=True)
+# Use the same temporal coverage as the paths. Fade only over the sea.
+finish = node('TextureCoordinate')
+prop(calc('return saturate((Finish.x-.12)/.14);', dict(Finish=finish), 1), 'OPACITY_MASK')
 flow = calc((directory / 'Brook.ush').read_text(), {
     'Waves': pattern('Swell'), 'Gravel': pattern('Meadow'),
     'Eye': node('CameraVectorWS'), 'Sec': node('Time'),
-    'Pos': node('WorldPosition'), 'Course': node('TextureCoordinate', coordinate_index=1),
+    'Finish': finish, 'Pos': node('WorldPosition'),
+    'Course': node('TextureCoordinate', coordinate_index=1),
     'SectionData': node('TextureCoordinate', coordinate_index=2),
     'Tilt': node('TextureCoordinate', coordinate_index=3)
 }, 4)

@@ -74,7 +74,9 @@ struct FStreet
                 const double Lane=.64*FMath::Sin(I*13.);
                 const XY P=FMath::Lerp(Rows[J].Across(Lane),Rows[J+1].Across(Lane),D-J);
                 const double Scale=FMath::Sin(UE_DOUBLE_PI*U);
-                const V Tip(P,ANightIsland::Height(P.X,P.Y)+25.+Scale*6.);
+                const double Bed=ANightIsland::Height(P.X,P.Y);
+                if(Bed<110. || Rows[J].Pool>0.)continue;
+                const V Tip(P,Bed+25.+Scale*6.);
                 const V Along(Rows[J].Tangent,0.);
                 const V Side=(V::UpVector^Along)*(Scale*26.);
                 const C White=Dye(Run.Kind==NightBrooks::Reed?0x8adbaa:0xc4ffff,.26f);

@@ -1,5 +1,6 @@
 #include "NightSeascape.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "NightIsland.h"
 #include "Containers/ArrayView.h"
 #include "GameFramework/RotatingMovementComponent.h"
@@ -29,6 +30,14 @@ void ShoalArt::Ocean(FReefMesh& Sea,float Level)
         if(K==INDEX_NONE)
         {
             K=Sea.P.Num();
+            // Let the surf turn up the two banks rather than drawing a
+            // white breaking wave straight across the whole river mouth.
+            if(FMath::Abs(Sand)<310.)
+            {
+                const double Gap=NightBrooks::BankDistance(FVector2D(Point(I,J,Level)),200.);
+                const double Open=FMath::SmoothStep(-170.,760.,-Gap);
+                Sand=FMath::Max(Sand,Open*(105.+.24*FMath::Max(0.,Sand)));
+            }
             Sea.Vertex(Point(I,J,Level),V::UpVector,
               FPaint(0xffffff,FMath::SmoothStep(-15.,575.,Sand),FMath::Clamp(Sand/184.,0.,1.)));
         }
