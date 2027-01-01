@@ -90,7 +90,8 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     static int Call=0,Still=0;
     static const bool Retry=FParse::Param(Cmd,TEXT("NightRampRetry"));
     static const bool Abort=FParse::Param(Cmd,TEXT("NightRampAbort"));
-    enum class EAttempt {Driving,Backing,Retrying,Braking};
+    static const bool TurnAway=FParse::Param(Cmd,TEXT("NightRampTurnAway"));
+    enum class EAttempt {Driving,Backing,Retrying,Turning,Braking};
     static EAttempt Attempt=EAttempt::Driving;
     static double Entry,Exit,Max,Rise,Lift,Flight,FirstLoss;
     static int InitialHP=0;
@@ -112,7 +113,8 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
         Film=FParse::Param(Cmd,TEXT("NightRampFilm"));
         Trace=FParse::Param(Cmd,TEXT("NightRampTrace"));
         if(Single>=0)Index=Single;
-        if((Check && Safe) || (Spent && !Check))return Fail(TEXT("contradictory expectations"));
+        if((Check && Safe) || (Spent && !Check) || int(Retry)+int(Abort)+int(TurnAway)>1)
+            return Fail(TEXT("contradictory expectations"));
         if(Single<0 && Runs.Num()!=Land.Architecture.Pavilions.Num())return Fail(TEXT("incomplete course"));
         if(Track)
         {
@@ -212,8 +214,17 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
         UE_LOG(LogTemp,Display,TEXT("Ramp call route=%d plan=%d u=%.1f speed=%.1f frame=%d"),
             Index,Call,U,Car->Speed(),Age);
     }
-    if(Abort && Call>0 && Attempt==EAttempt::Driving)
+    if(TurnAway && Call>0 && Attempt==EAttempt::Driving)
     {
+        Input(EKeys::D,true);
+        Attempt=EAttempt::Turning;
+    }
+    // Wait for steering alone to cancel the call. Only then brake, so
+    // the fixture won't keep circling back into the mill.
+    if((Abort && Call>0 && Attempt==EAttempt::Driving) ||
+       (Attempt==EAttempt::Turning && !Car->Motor.Ramp && Car->Speed()>0.f && U<0.))
+    {
+        if(TurnAway)Input(EKeys::D,false);
         Input(EKeys::W,false);
         Input(EKeys::LeftShift,false);
         Input(EKeys::SpaceBar,true);
@@ -288,7 +299,7 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     if(Age<Drive+FMath::RoundToInt(Limit*Hz) && (Film || !Landed || U<4400.))return;
     Input(EKeys::W,false);
     Input(EKeys::LeftShift,false);
-    if(Abort)Input(EKeys::SpaceBar,false);
+    if(Abort || TurnAway)Input(EKeys::SpaceBar,false);
     const bool Burst=Box.IsValid() && !Box->Closed();
     ++Total;
     const bool Through=Launch && Exit>850. && Car->HP>0;
@@ -309,7 +320,7 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     if(Safe && (Burst || Broken==Loft->Members.Num()))return Fail(TEXT("false positive"));
     // A stop at the toe may have a new negative call. Only an armed
     // launch or a real break would mean that the brake was ignored.
-    if(Abort && (Attempt!=EAttempt::Braking || Broken || Burst || Car->Motor.Ramp>0 ||
+    if((Abort || TurnAway) && (Attempt!=EAttempt::Braking || Broken || Burst || Car->Motor.Ramp>0 ||
        FMath::Abs(Car->Speed())>1.f || Car->HP!=InitialHP))return Fail(TEXT("braking after the call"));
     if(Retry && (Attempt!=EAttempt::Retrying || Call<=0 || !Through || !Landed))
         return Fail(TEXT("reverse and retry"));

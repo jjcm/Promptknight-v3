@@ -866,7 +866,9 @@ void ANightBuggy::ReadRamp(V Direction,float Before,float Dt)
         {
             if(Room<=Pace*Dt)Ramp=-(I+1);
         }
-        else if(Previous>0 || (Before>=Goal && Along>=-.6*Before))Ramp=I+1;
+        // Give the driver a round trip of headroom even on a fast
+        // approach. Only extend the call for a car already at speed.
+        else if(Previous>0 || (Before>=Goal && Along>=-1.2*Before))Ramp=I+1;
         else if(Room<=AheadTime*(Before+.5*Pull*AheadTime))
         {
             const double Energy=FMath::Square(double(Before))+2.*Pull*FMath::Max(0.,Room);
