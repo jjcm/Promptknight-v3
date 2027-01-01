@@ -16,15 +16,16 @@ import (
 // Wire 11 isolates inventory actions and carried fruit replication.
 // Wire 12 combines the two protocols with the new terrain, weapons and final shot.
 // Wire 13 separates the new playable cliff contours, ledges and cable network.
+// Wire 14 carries the shotgun cone, new traversal paths and snow collision.
 const (
-	fullWire    = "13"
+	fullWire    = "14"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {
@@ -318,10 +319,14 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 		result["queueSeconds"] = now - a.Since
 	}
 	if m := l.current[p.ID]; m != nil && inGame {
+		status := obj{"id": m.id, "hosting": m.ready}
+		if m.ready && m.peers[0] == nil && m.seats[0].lostAt != 0 {
+			status["hostAway"] = true
+		}
+		result["match"] = status
 		// The full-field roster is immutable. Only skip it for a client that
 		// already has this exact reservation. Hosting can change every poll.
 		if m.field == fullField && m.id == knownMatch {
-			result["match"] = obj{"id": m.id, "hosting": m.ready}
 			return result
 		}
 		i := m.index(p.ID)
@@ -331,7 +336,9 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 				seats[j].Proof = ""
 			}
 		}
-		result["match"] = obj{"id": m.id, "trace": m.trace, "field": m.field, "setupSeconds": 102 + m.setupExtra, "seats": seats, "slot": i, "ticket": seats[i].ticket, "proof": seats[i].Proof, "hosting": m.ready}
+		status["trace"], status["field"], status["setupSeconds"] = m.trace, m.field, 102+m.setupExtra
+		status["seats"], status["slot"] = seats, i
+		status["ticket"], status["proof"] = seats[i].ticket, seats[i].Proof
 	}
 	return result
 }

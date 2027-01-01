@@ -297,8 +297,8 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Eye=Zone.Center;
     }
     else Span=FMath::Lerp(Cartography::FootSpan,110000.,FMath::SmoothStep(1200.,15000.,Above));
-    const double Slack=.5*(Breadth-Span);
-    Eye=Point(FMath::Clamp(Eye.X,-Slack,Slack),FMath::Clamp(Eye.Y,-Slack,Slack));
+    H.ChartView.Place(Map({X,Y}),Map({X+W,Y+W}),Big,Planning,Eye,Span);
+    if(CanPick && (Big || P.MiniHeld))Tap(TEXT("mark"),X,Y,W,W);
     const double Scale=W/Span,Grain=Span/W,Zoom=Span/Breadth;
     auto Chart=[&](Point World)
     {
@@ -311,16 +311,6 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     {
         Rect(L,Y0,R-L,Y1-Y0,Hue(0x090e24,Planning?.93:.83));
         if(Planning)Fade(L,Y0,R-L,Y1-Y0,Hue(0x234378,.44),Tint(Night,0.));
-        // A waypoint is a place on the full square of the world, so that is
-        // what takes the click, however much of it is in view.
-        const Point Corner=Chart(Point(NightReach::Half,-NightReach::Half));
-        if(CanPick)Tap(TEXT("mark"),Corner.X,Corner.Y,Breadth*Scale,Breadth*Scale);
-        if(!ReadOnly && Span<Breadth)
-        {
-            // Unnamed boxes keep clicks beyond the frame from reaching it.
-            const Point Edges[][2]={{{L,Y0},{X,Y1}},{{X+W,Y0},{R,Y1}},{{X,Y0},{X+W,Y}},{{X,Y+W},{X+W,Y1}}};
-            for(const auto& Edge:Edges)H.Buttons.Add(FNightBox{Map(Edge[0]),Map(Edge[1]),FString()});
-        }
         Box(X-25,Y-25,W+50,W+50,Hue(0x0b1130,.98),13);
         // The neatline alternates every hundred metres.
         const C Tick=Tint(Paper,.5);
@@ -947,6 +937,12 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     if(!Big)
     {
         const double Bottom=Y+W+11;
+        if(P.MiniHeld)
+        {
+            Box(X-4,Y-32,W+8,28,Tint(Night,.94),6);
+            Text(Metres(Span),X+5,Y-18,16,Sea,Bold,Left,65);
+            Text(TEXT("Scroll zoom  ·  M3 ping"),X+W-5,Y-18,14,Paper,Bold,Right,W-78);
+        }
         Cut(X+.5*W-9,Y-4,18,17,Tint(Night,.92),0,4);
         Box(X-3,Bottom+31,W+6,42,Tint(Night,.76),10);
         if(State.Practice)
@@ -1183,7 +1179,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     const Point Spot(Eye.X+(Y+.5*W-M.Y)*Grain,Eye.Y+(M.X-X-.5*W)*Grain);
     const bool Legal=Pointing && NightRules::CanMark(Spot);
     const FTextureResource* Lens=Closeup?Closeup->GetResource():nullptr;
-    const double Seen=Cartography::Loupe.Follow(M,T,Legal && Lens && Grain>215.);
+    const double Seen=Cartography::Loupe.Follow(M,T,Legal && Lens && !H.ChartView.Pinned && Grain>215.);
     if(!Legal)return;
     Tri({M.X-6,Y-12},{M.X+6,Y-12},{M.X,Y-3},Lime,Lime,Lime);
     Tri({X-12,M.Y-6},{X-3,M.Y},{X-12,M.Y+6},Lime,Lime,Lime);

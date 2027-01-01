@@ -99,12 +99,16 @@ public:
     float Turn() const {return Steering;}
     float Bounce() const {return Spring;}
     bool HasDriver() const;
+    bool ToggleRadio(const ANightFighter& F,int Ticket);
+    bool RadioOn() const {return RadioAt>=0.f && HP>0 && HasDriver();}
+    float RadioTime() const {return RadioAt;}
     bool CanUse(const ANightFighter& F) const;
     UPROPERTY(Replicated) int32 HP=MaxHP;
     UPROPERTY(Replicated) int32 Livery=0;
     UPROPERTY(Replicated) bool Edition=false;
     UPROPERTY(ReplicatedUsing=OnRep_Driver) TObjectPtr<ANightFighter> Driver;
     UPROPERTY(ReplicatedUsing=OnRep_Motor) FNightMotorFrame Motor;
+    UFUNCTION() void OnRep_Radio();
     UFUNCTION() void OnRep_Motor();
     UFUNCTION() void OnRep_Driver();
     UFUNCTION(NetMulticast,Unreliable) void Crash(FVector_NetQuantize Where,bool Total);
@@ -113,6 +117,9 @@ public:
     friend struct FNightRoofReview;
 #endif
 private:
+    // Replicate the station clock once per toggle so late listeners can tune in.
+    UPROPERTY(ReplicatedUsing=OnRep_Radio) float RadioAt=-1.f;
+    float StationEpoch=-1.f;
 #if !UE_BUILD_SHIPPING
     TOptional<int> FirstBlock;
     TOptional<float> SurfaceOverride;

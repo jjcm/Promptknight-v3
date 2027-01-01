@@ -35,7 +35,7 @@
                 Strip(0.,421.,-585.,365.,.56,Shadow);
                 Strip(0.,405.,-569.,349.,.86,Enamel);
                 Strip(0.,389.,-553.,333.,1.16,Bronze);
-                Strip(0.,386.,-550.,330.,1.46,Plaster);
+                Strip(0.,386.,-550.,330.,1.46,Style==2?Ink(0xf6e6c8,.95f,.0f,.3f):Plaster);
                 for(double D:{-1.,1.})
                 {
                     const double Y=D<0.?-524.:304.;
@@ -244,7 +244,8 @@
         // Removing a piece of furniture reveals the pattern underneath.
         void Inlay(int Layout)const
         {
-            const Ink Grout(0xada297,.78f),Sun(0xebba71,.9f),Wool(0xf8dab0,.84f),
+            const bool Porter=Layout==2;
+            const Ink Grout(Porter?0xb08a62:0xada297,.78f),Sun(0xebba71,.9f),Wool(0xf8dab0,.84f),
                 Stitch(0x271e37,.9f),Braid(0xdf744f,.88f);
             const double Centre=277.,Y=820.;
             Box(Floor,V(Centre,Y,1.),V(120.,300.,1.),Accent);
@@ -261,13 +262,15 @@
                 };
                 // Astragal joints. Diamond inlays pick out the centre
                 // aisle even after a battle clears the furniture.
+                const double Lift=Porter?.2:0.;
+                if(Porter)Tile(0.,785.,.22,420.,475.,Ink(0xdcb88c,.42f));
                 for(double U:{-258.,-86.,86.,258.})
                 {
-                    Tile(U,785.,.31,.74,473.,Grout);
-                    for(int J=1;J<=5;++J)Tile(U,305.+160.*J,.54,5.7,5.7,Slate,true);
+                    Tile(U,785.,.31+Lift,.74,473.,Grout);
+                    for(int J=1;J<=5;++J)Tile(U,305.+160.*J,.54+Lift,5.7,5.7,Slate,true);
                 }
                 for(int J=1;J<=5;++J)
-                    Tile(0.,305.+160.*J,.39,420.,.73,Grout);
+                    Tile(0.,305.+160.*J,.39+Lift,420.,.73,Grout);
                 for(double D:{-1.,1.})
                 {
                     Tile(Centre+D*110.,Y,2.42,3.,293.,Stitch);
@@ -1165,7 +1168,9 @@
             const Ink Hide(0xad492c,.44f),Pine(0x12433c,.5f),Oak(0x9f502c,.63f);
             const V D(277,700,0);
             Block(Desk,D+V(0,0,57.),V(110.,35.,55.));
-            Box(Desk,D+V(0,0,57.),V(108.,34.,55.),Teak);
+            Box(Desk,D+V(0,0,57.),V(108.,34.,55.),JadeDark);
+            // Fluted end facing the aisle.
+            for(int J=-2;J<=2;++J)Box(Desk,D+V(-108.5,J*12.,60.),V(1.,1.6,40.),J%2?Brass:Pine);
             for(double SideY:{-1.,1.})
             {
                 Box(Desk,D+V(0,34.*SideY,60.),V(99.,1.5,37.),Brass);

@@ -71,6 +71,7 @@ void ANightBuggy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ANightBuggy,Motor);
     DOREPLIFETIME(ANightBuggy,Driver);
+    DOREPLIFETIME(ANightBuggy,RadioAt);
     DOREPLIFETIME(ANightBuggy,Capacity);
     DOREPLIFETIME(ANightBuggy,Passengers);
     DOREPLIFETIME(ANightBuggy,HP);
@@ -160,6 +161,21 @@ void ANightBuggy::ParkCoast(ANightMode& Match,const ANightIsland& Island,int I,F
 }
 
 bool ANightBuggy::HasDriver() const {return IsValid(Driver);}
+bool ANightBuggy::ToggleRadio(const ANightFighter& F,int Ticket)
+{
+    if(!HasAuthority() || Driver!=&F || F.Ride!=this || Ticket<=0 || Ticket!=F.DriveTicket ||
+       HP<=0 || !F.Standing())return false;
+    if(StationEpoch<0.f)StationEpoch=NightRules::Now(GetWorld());
+    RadioAt=RadioOn()?-1.f:StationEpoch;
+    OnRep_Radio();
+    ForceNetUpdate();
+    return true;
+}
+void ANightBuggy::OnRep_Radio()
+{
+    if(RadioAt>=0.f && GetNetMode()!=NM_DedicatedServer)
+        if(auto* Audio=GetWorld()->GetSubsystem<UNightSound>())Audio->Tune(*this);
+}
 void ANightBuggy::SetLayout(int Seats)
 {
     if(!HasAuthority() || HasDriver() || Paint || (Seats!=1 && Seats!=2 && Seats!=4))return;
@@ -366,6 +382,7 @@ bool ANightBuggy::LeaveRider(ANightFighter& F,bool Forced)
     if(Index==INDEX_NONE || !FindExit(To,Forced,&F))return false;
     if(Index==0)
     {
+        RadioAt=-1.f;
         Driver=nullptr;
         SetPedals(Brake);
         // The driver's seat stays free. A passenger may be aiming a weapon,

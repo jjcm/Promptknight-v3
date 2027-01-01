@@ -168,6 +168,30 @@ def ravine(lift, base, points):
     lift[area] = np.clip(nd.gaussian_filter(target,.96)-base[area],0.,lift[area])
 
 
+def soften_lips(rock, base, free):
+    """Round the transition between a shelf and a steep face in physical ground."""
+    # Measure the break in grade across each vertex. A uniform ramp, a
+    # saddle or a gully needs no bevel. Diagonal runs are sqrt(2) longer.
+    roll = np.zeros_like(rock)
+    for u, v in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        run = STEP*np.hypot(u, v)
+        a = (rock-np.roll(rock, (v, u), axis=(0, 1)))/run
+        b = (rock-np.roll(rock, (-v, -u), axis=(0, 1)))/run
+        turn = np.arctan(a)+np.arctan(b)
+        wall = ease(.72, 1.65, np.maximum(a, b))
+        roll = np.maximum(roll, wall*ease(.32, 1.35, turn))
+    # Ease into the flat behind the edge. The cap moves by at most a third
+    # of a cell and keeps its original footprint. No change to roads, the
+    # lower floor of the gully, or either landing on a surveyed cable.
+    cut = STEP*(.21*roll+.12*nd.gaussian_filter(roll, .73))*ease(2., 8., free)
+    for _, low, high, _ in ridelines.lines():
+        for x, y in low, high:
+            i, j = np.searchsorted(AXIS, [x, y])
+            patch = np.s_[j-5:j+5, i-5:i+5]
+            cut[patch] *= ease(9., 16., np.hypot(X[patch]-x, Y[patch]-y))
+    rock -= np.minimum(cut, np.maximum(0., rock-base))
+
+
 def sculpt(land, buffers):
     chains = json.loads(Path(__file__).with_suffix('.json').read_text())
     base = land["z"]*.01
@@ -208,7 +232,8 @@ def sculpt(land, buffers):
     lift[lift<.08] = 0.
     rock = base+lift
     notch(rock, AXIS, space)
-    ridelines.settle(AXIS, rock, space)
+    soften_lips(rock, base, space)
+    ridelines.settle(AXIS, rock, space, base)
     return hotel_shelf(np.rint(rock*100.).astype('<i2'), buffers)
 
 

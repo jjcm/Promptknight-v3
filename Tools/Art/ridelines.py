@@ -60,7 +60,7 @@ def sample(axes, bed, x, y):
     return a + abs(u-v)*(b-a) + np.minimum(u,v)*(c-a)
 
 
-def settle(axes, height, free):
+def settle(axes, height, free, base):
     """Seat the masts on the island. Level a small area to step off or turn."""
     for name, low, high, _ in lines():
         for x, y in low, high:
@@ -72,7 +72,11 @@ def settle(axes, height, free):
             assert free[j,i] > 3., name
             pad = height[area]
             weight = np.clip((4.9-d)/2., 0., 1.)
+            # On an approach over untouched ground a low mast must never
+            # dig a new hole. Existing ravines can still seat a post.
+            floor = np.minimum(pad, base[area])
             pad += weight*np.clip(z-pad, -1.15, 1.15)*(free[area]>2.)
+            np.maximum(floor, pad, out=pad)
 
 
 def verify(axes, height, out):

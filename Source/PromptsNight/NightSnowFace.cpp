@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Snowcap Ridge: blue-black gneiss folded far below, scoured by ice and
 // wedged apart by frost. Master fractures step down the fall of the rock in
 // broken lengths; a few steep offshoots leave them and die in the slab.

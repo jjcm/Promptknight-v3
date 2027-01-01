@@ -30,6 +30,89 @@ FNightGun ANightFighter::Profile(const FNightSlot& Slot) const
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
 #include "NightHunt.inl"
+#include "NightGuardianReward.inl"
+
+// Keep the display off the defeated pawn. It is hidden on death, and the
+// owning player's pawn can also disappear while they're spectating.
+struct FNightPrizeDisplay
+{
+    TWeakObjectPtr<ANightFighter> Boss;
+    TWeakObjectPtr<UProceduralMeshComponent> Foot,Medal,Weapon;
+    FVector Grip;
+
+    void Build(ANightIsland& Land,ANightFighter& Guardian)
+    {
+        Boss=&Guardian;
+        const FVector Center=Guardian.GetActorLocation();
+        FVector Ground=Center-FVector(0,0,Guardian.GetSimpleCollisionHalfHeight());
+        FHitResult Hit;
+        if(Land.GetWorld()->LineTraceSingleByChannel(Hit,Center,Center-FVector(0,0,600),
+            ECC_WorldStatic,FCollisionQueryParams(SCENE_QUERY_STAT(PrizeFloor),false,&Guardian)))
+            Ground=Hit.ImpactPoint;
+        Reef::FReefMesh Plinth,Seal;
+        NightGuardianReward::Base(Plinth);
+        NightGuardianReward::Medal(Seal,Guardian.Guardian);
+        Foot=Plinth.Render(Land.GetRootComponent());
+        Foot->SetWorldLocation(Ground);
+        Medal=Seal.Render(Foot.Get());
+        Weapon=Reef::Make<UProceduralMeshComponent>(Foot.Get());
+        Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        const FNightSlot& Item=Guardian.Gear[Guardian.Gun];
+        Land.GetWorld()->GetSubsystem<UWardrobe>()->DressProp(Weapon.Get(),Guardian.Gun,Item.Tier,Item.Variant);
+        const auto Bounds=Weapon->CalcBounds(FTransform::Identity);
+        const double Scale=FMath::Clamp(48./FMath::Max(Bounds.BoxExtent.X,1.),.82,1.72);
+        Weapon->SetRelativeScale3D(FVector(Scale));
+        Grip=Bounds.Origin*Scale;
+    }
+
+    void Show(FVector Eye,float Time)
+    {
+        const float Yaw=(Eye-Foot->GetComponentLocation()).Rotation().Yaw;
+        const double Lift=FMath::Sin(Time*2.8)*3.;
+        const FRotator Front(0,Yaw,0);
+        Medal->SetRelativeLocationAndRotation(FVector(0,0,66+Lift),Front);
+        const FRotator Side(8,Yaw+90,0);
+        Weapon->SetRelativeLocationAndRotation(FVector(0,0,124+Lift)-Side.RotateVector(Grip),Side);
+    }
+
+    void Clear()
+    {
+        if(Weapon.IsValid())Weapon->DestroyComponent();
+        if(Medal.IsValid())Medal->DestroyComponent();
+        if(Foot.IsValid())Foot->DestroyComponent();
+    }
+};
+
+static void DisplayPrizes(ANightState& State,ANightIsland* Land,APlayerController* PC)
+{
+    FVector Eye;
+    FRotator Look;
+    if(PC)PC->GetPlayerViewPoint(Eye,Look);
+    auto& Displays=State.PrizeDisplays;
+    for(int I=Displays.Num()-1;I>=0;--I)
+    {
+        auto& Prize=*Displays[I];
+        const auto* B=Prize.Boss.Get();
+        if(!Land || !PC || !B || !Prize.Foot.IsValid() || !Prize.Weapon.IsValid() || !Prize.Medal.IsValid() ||
+           B->Alive() || B->PrizeTaken || !State.Guardians.Contains(B) || Prize.Foot->GetOwner()!=Land ||
+           FVector::DistSquared(Eye,B->GetActorLocation())>FMath::Square(11200.))
+        {
+            Prize.Clear();
+            Displays.RemoveAtSwap(I);
+        }
+    }
+    if(!Land || !PC)return;
+    for(ANightFighter* B:State.Guardians)
+    {
+        if(!IsValid(B) || B->Alive() || B->PrizeTaken || B->Guardian<1 || B->Guardian>7 ||
+           !B->Gear.IsValidIndex(B->Gun) || FVector::DistSquared(Eye,B->GetActorLocation())>FMath::Square(10000.) ||
+           Displays.ContainsByPredicate([B](const auto& Node){return Node->Boss.Get()==B;}))continue;
+        auto Item=MakeShared<FNightPrizeDisplay>();
+        Item->Build(*Land,*B);
+        Displays.Add(Item);
+    }
+    for(auto& Item:Displays)Item->Show(Eye,State.GetServerWorldTimeSeconds());
+}
 
 // This data is per match. Only activated guardians and public chart markers
 // cross the network. The next two dish selections stay on the server.
@@ -174,6 +257,9 @@ bool ANightFighter::ReceivePrize(ANightFighter& Boss)
 
 void ANightState::ShowHunts(float Dt)
 {
+    const bool Render=FApp::CanEverRender() && GetNetMode()!=NM_DedicatedServer;
+    if(Render && (!PrizeDisplays.IsEmpty() || !Guardians.IsEmpty()))
+        DisplayPrizes(*this,Island && Island->Ready() && OnIsland()?Island.Get():nullptr,GetWorld()->GetFirstPlayerController());
     if(!Island || !Island->Ready() || DishSites.IsEmpty())return;
     if(DishIsland.Get()!=Island.Get())
     {

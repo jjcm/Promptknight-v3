@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 #include "NightBuggy.h"
 #include "NightCabin.h"
+#include "NightRadio.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NightMotorTune.h"
 #include "NightSupply.h"
@@ -1346,7 +1347,20 @@ struct FNightMotorCourse
                 auto* Waiting=Party.Pop();
                 Waiting->Destroy();
                 const uint16 Before=Party[1]->DriveTicket;
-                Check(Car->LeaveRider(*Party[0]) && !Car->HasDriver() && Party[1]->DriveTicket==Before &&
+                const int DriverTicket=Party[0]->DriveTicket;
+                Check(!Car->RadioOn() && !Car->ToggleRadio(*Party[1],Before) &&
+                    !Car->ToggleRadio(*Party[0],DriverTicket+1) && !Car->RadioOn(),TEXT("radio requires current driver"));
+                Check(Car->ToggleRadio(*Party[0],DriverTicket) && Car->RadioOn(),TEXT("radio on"));
+                const float BroadcastAt=Car->RadioTime();
+                Check(Car->ToggleRadio(*Party[0],DriverTicket) && !Car->RadioOn() &&
+                    Car->ToggleRadio(*Party[0],DriverTicket) && Car->RadioTime()==BroadcastAt,TEXT("station continues"));
+                Check(NightRadio::Level(true,2000.)==1.f && NightRadio::Level(false,240.)>.5f &&
+                    NightRadio::Level(false,500.)<.26f && NightRadio::Level(false,900.)<.02f &&
+                    NightRadio::Level(false,1000.)==0.f && NightRadio::Level(false,1001.)==0.f,TEXT("radio range"));
+                const float Lengths[]={100.f,129.f,138.f,142.f};
+                float Late=142.f*2+100.f+129.f+138.f+7.5f;
+                Check(NightRadio::Locate(Lengths,3,Late)==0 && Late==7.5f,TEXT("late radio listener across wrap"));
+                Check(Car->LeaveRider(*Party[0]) && !Car->HasDriver() && !Car->RadioOn() && Party[1]->DriveTicket==Before &&
                     Car->Riders()==Count-1 && Car->Place(Party[0])==INDEX_NONE && Car->FreeSeat()==0,
                     TEXT("driver leaves an empty wheel"));
                 for(int I=1;I<Count;++I)Check(Car->Place(Party[I])==I,TEXT("passenger keeps exact seat"));

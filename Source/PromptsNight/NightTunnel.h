@@ -21,6 +21,7 @@ public:
     bool SetHost(int Port);
     int PortOf(int Remote) const;
     int GuestAt(int Port) const;
+    bool Reconnecting() const {return RecoverUntil>0. && Error.IsEmpty();}
     bool Ready=false;
     FString Error;
     uint64 Sent=0,Received=0;
@@ -31,6 +32,9 @@ private:
         TSharedPtr<FInternetAddr> Peer;
         int Port=0;
     };
+    bool OpenWire();
+    void CloseWire();
+    void Interrupted(const FString& Message,bool Finished);
     void Connected();
     void Greeting(const FString& Text);
     void ConnectionError(const FString& Reason);
@@ -48,7 +52,11 @@ private:
     double ConnectUntil=0.,NextReport=0.;
     uint64 CheckSent=0,CheckReceived=0;
     bool Stalled=false;
+    // The authenticated socket can be replaced without changing UE's UDP
+    // endpoints or the net driver's packet/ack state.
     bool Ended=false;
+    double RecoverUntil=0.,TryAt=0.;
+    int Retries=0;
     int Slot=0;
     TArray<FRoute> Routes;
     TArray<uint8> Frame;

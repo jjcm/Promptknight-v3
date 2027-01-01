@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Goldwind Downs: honey-white chalk laid down in a warm sea. Wind has rounded
 // it into buttresses and pecked out loose ranks of scaly ledges, long and
 // short, high and low, each a worn white brow over a scooped honey hollow.

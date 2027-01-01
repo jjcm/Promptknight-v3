@@ -67,7 +67,7 @@ float3 geology=clamp(1.+shade+.39*(detail-value)*motion,.24,1.95);
 // Very high cols hold deeper powder, including on the lee side of a rib.
 float highFrost=smoothstep(14400.,25700.,Pos.z);
 float air=smoothstep(.095,.53,rockBand)*smoothstep(2880.,6890.,Pos.z);
-float settle=lerp(RockNormal.z,bearingZ,.34)+.30*max(shelfLip,0.)-.07*max(-shelfLip,0.);
+float settle=lerp(RockNormal.z,bearingZ,.068)+.30*max(shelfLip,0.)-.07*max(-shelfLip,0.);
 settle+=.146*highFrost+.315*wash.r+.216*rift.g+.32*value;
 float rime=air*smoothstep(.475,.61,settle);
 float3 iceColour=float3(.739,.827,.97)+.15*rift.r+.11*wash.g+.22*value;

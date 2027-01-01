@@ -1145,6 +1145,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     Wound.Lost+=Loss;
     if(Broken)++Wound.Breaks;
     Wound.Direct=Source!=nullptr;
+    Wound.Shot=Source && Loss>0 && Reason>=0 && Reason<NightRules::Ammo;
     OnRep_Wound(Previous);
     if(Source)
     {

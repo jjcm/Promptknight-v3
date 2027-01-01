@@ -253,16 +253,21 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             Tap(EKeys::E);
             if(!Hero->Ride || Hero->Ride->Driver!=Hero || Hero->Ride->Seats()!=2)return Fail(TEXT("driver seat"));
             Car=Hero->Ride.Get();
+            Tap(EKeys::R);
+            if(!Car->RadioOn())return Fail(TEXT("driver radio input"));
+            Capture(TEXT("SlopRadio"));
             Tap(EKeys::LeftMouseButton);
             FieldControls(.016f);
             Car->SendFrame();
             if(Car->Motor.Keys!=ANightBuggy::Horn)return Fail(TEXT("driver tap missing from network frame"));
-            NextPhoto=TestClock+.55f;
+            NextPhoto=TestClock+(FParse::Param(FCommandLine::Get(),TEXT("NightRadioListen"))?14.f:.55f);
         }
         else if(TestStep==4)
         {
             if(!Car || (Car->Motor.Keys&ANightBuggy::Horn) || Hero->Performance.Shots)
                 return Fail(TEXT("tap release or unintended driver attack"));
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightRadioListen")) &&
+               !GetWorld()->GetSubsystem<UNightSound>()->PlayingRadio())return Fail(TEXT("car radio did not play"));
             Click(true);
             NextPhoto=TestClock+.72f;
         }
@@ -277,7 +282,7 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             if(Car->Pedals&ANightBuggy::Horn)return Fail(TEXT("stuck horn on blur"));
             Click(true);
             FieldControls(.016f);
-            if(!Car->Leave())return Fail(TEXT("driver exit"));
+            if(!Car->Leave() || Car->RadioOn())return Fail(TEXT("driver exit and radio cutoff"));
             if(Car->Pedals&ANightBuggy::Horn)return Fail(TEXT("stuck horn on exit"));
             NextPhoto=TestClock+.61f;
         }
@@ -314,6 +319,10 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             Click(false);
             if(!Car || !Hero->Passenger() || Hero->Performance.Shots<=0 || (Car->Pedals&ANightBuggy::Horn))
                 return Fail(TEXT("passenger must fire instead"));
+            Hero->Gear[Hero->Gun].Spare=18;
+            Tap(EKeys::R);
+            if(Hero->ReloadAt<=0.f || Car->RadioOn())return Fail(TEXT("passenger R must reload"));
+            UE_LOG(LogTemp,Display,TEXT("Night radio passed. Driver input, exit, passenger reload."));
             UE_LOG(LogTemp,Display,TEXT("Night horn passed. Tap, hold, frame, blur, seat, passenger attack."));
             TestStep=-1;
             FPlatformMisc::RequestExit(false);

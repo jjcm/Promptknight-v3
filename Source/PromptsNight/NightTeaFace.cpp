@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Tea Terraces: uplifted seabed limestone dissolved by monsoon rain. Deep
 // clefts wander down from above and fork like roots, moss packed in their
 // throats. Between them lie tilted slabs crossed here and there by short,
@@ -180,7 +179,6 @@ inline void Build(const FRockFace& Face,FSculpt& Out)
     Out.Depth=Sat(B[Relief]+(Step-.05*(1.-Lip))*(1.-Sat(B[Shade]))+.07*Mass+.06*P.Crown);
     Out.Perch=Sat(B[Perch]+.3*Sat(Vein)*Dell(Bed.Gap,3.));
     if(Out.bSeams)Seam(Out,SharedSlot,Gap,Vein*(.35+.65*P.Steep),VKey,VTone);
-
     const FLinearColor Grey=Ink(0x98A29E),Cool=Ink(0x87949A),Warm=Ink(0xaaa898),Ivory=Ink(0xD9D2BA),
         Deep=Ink(0x55604F),MossC=Ink(0x6F8F34);
     const double Grain=N3(P.X,P.Y,P.Z,7.,9.);

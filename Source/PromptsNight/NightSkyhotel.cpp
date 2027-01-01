@@ -76,6 +76,7 @@ namespace SkyhotelArt
 
 #include "NightSkyPrint.inl"
 #include "NightSkyLetters.inl"
+#include "NightSkyDetails.inl"
 #include "NightSkyStairs.inl"
 #include "NightSkyPostcards.inl"
 #include "NightSkyRelief.inl"
@@ -141,13 +142,13 @@ namespace SkyhotelArt
         {
             const double Base=Level*Step,S=Side,Rise=Step*.5,Mid=Base+Rise;
             const double Out=S>0?0.:UE_DOUBLE_PI;
-            const int Lift=K.Stairs(V(S*1710.,-185.,Base),Out,480.,Rise,290.,Cream,JadeDark);
+            const int Lift=K.Stairs(V(S*1710.,-185.,Base),Out,480.,Rise,290.,SkyTread,JadeDark);
             K.RestOn(Lift,Below);
             const int Turn=K.Panel(ENightPart::Floor);
             K.RestOn(Turn,Lift);
             K.Solid(Turn,V(S*2365.,0,Mid-10.),V(175,360,10),Marble);
-            K.Box(Turn,V(S*2365.,0,Mid-24.),V(171,356,4),Saffron);
-            const int Return=K.Stairs(V(S*2190.,185.,Mid),Out+UE_DOUBLE_PI,480.,Rise,290.,Cream,JadeDark);
+            K.Box(Turn,V(S*2365.,0,Mid-24.),V(171,356,4),SkySoffit);
+            const int Return=K.Stairs(V(S*2190.,185.,Mid),Out+UE_DOUBLE_PI,480.,Rise,290.,SkyTread,JadeDark);
             K.RestOn(Return,Turn);
             // Flat quads for inlay and openwork: corners are wound clockwise from
             // the side the face is seen from, so the X mirror stays solid.
@@ -246,7 +247,7 @@ namespace SkyhotelArt
             Rails(Lift,V(S*1710.,-185.,Base),V(S*2190.,-185.,Mid),Livery(Level));
             Rails(Return,V(S*2190.,185.,Mid),V(S*1710.,185.,Base+Step),Livery(Level+1));
             // A compass sun set into the stone at the turn, with a
-            // sunburst on the underside panel seen from the floor below.
+            // spoked lamp on the underside panel seen from the floor below.
             const double Q=.70710678118654752;
             const double Cx[8]={1.,Q,0.,-Q,-1.,-Q,0.,Q},Cy[8]={0.,Q,1.,Q,0.,-Q,-1.,-Q};
             const Ink Here=Livery(Level),Next=Livery(Level+1);
@@ -271,9 +272,13 @@ namespace SkyhotelArt
             Ring(2425.,14.,24.,Mid+.4,Next,1,UpFace);
             for(int k=0;k<8;++k)
                 Ray(2425.,k,27.,k%2?62.:80.,k%2?4.:5.,1.,Mid+.4,k%2?Next:Brass,UpFace);
-            Face(Turn,V(S*2351.,0.,Mid-28.4),V(S*2365.,14.,Mid-28.4),V(S*2379.,0.,Mid-28.4),V(S*2365.,-14.,Mid-28.4),Brass,DownFace);
-            for(int k=0;k<8;++k)
-                Ray(2365.,k,18.,k%2?46.:66.,k%2?3.5:5.,1.,Mid-28.4,JadeDark,DownFace);
+            if(Level)SkyLandingLamp(K,Turn,S,Mid-28.);
+            else
+            {
+                Face(Turn,V(S*2351.,0.,Mid-28.4),V(S*2365.,14.,Mid-28.4),V(S*2379.,0.,Mid-28.4),V(S*2365.,-14.,Mid-28.4),Brass,DownFace);
+                for(int k=0;k<8;++k)
+                    Ray(2365.,k,18.,k%2?46.:66.,k%2?3.5:5.,1.,Mid-28.4,Brass,DownFace);
+            }
             // Walk on the inside of the turns, keeping over two capsule
             // radii between a turning point and the end of each railing.
             for(const V& P:TArray<V>{{1605.,-151.,Base},{1710.,-151.,Base},{2190.,-151.,Mid},
@@ -296,13 +301,16 @@ namespace SkyhotelArt
             if(Level)K.RestOn(Frame,LandingSupport);
             for(int E:{-1,1})
             {
-                K.Solid(Frame,V(S*2516,E*350,H+190),V(31,30,190),Coral);
+                // Jade piers with one broad gilt spine run the full
+                // height of the stair tower on both sides of the sign.
+                K.Solid(Frame,V(S*2516,E*350,H+190),V(31,30,190),SkyJade);
                 K.Box(Frame,V(S*2548,E*350,H+190),V(5,21,175),JadeDark);
-                for(int Flute:{-1,0,1})
-                    K.Box(Frame,V(S*2554,E*350+Flute*12,H+190),V(2,2,161),Brass);
+                K.Box(Frame,V(S*2554,E*350,H+190),V(2,7,161),Saffron);
+                for(int Flute:{-1,1})
+                    K.Box(Frame,V(S*2554,E*350+Flute*15,H+190),V(1.5,2,161),Brass);
                 K.Box(Frame,V(S*2516,E*350,H+17),V(39,39,17),Jade);
                 K.Box(Frame,V(S*2516,E*350,H+33),V(44,44,4),Saffron);
-                K.Box(Frame,V(S*2516,E*350,H+365),V(40,40,15),Cream);
+                K.Box(Frame,V(S*2516,E*350,H+365),V(40,40,15),JadeDark);
                 K.Solid(Frame,V(S*2340,E*355,H+226),V(150,8,46),JadeDark);
                 K.Box(Frame,V(S*2340,E*355,H+276),V(151,11,5),Brass);
                 // Landing-level treatment: livery enamel on the stair-facing and
@@ -313,6 +321,7 @@ namespace SkyhotelArt
                 K.Box(Frame,V(S*2504.,E*318.5,Mid+5.),V(15.,1.5,150.),Here);
                 K.Box(Frame,V(S*2504.,E*316.5,Mid+150.),V(12.,2.,12.),Brass,DiamondY);
                 K.Box(Frame,V(S*2516.,E*382.,Mid+5.),V(19.,2.,150.),JadeDark);
+                FSkyFace::Wall(K,Frame,V(S*2516.,E*384.,H),V(0,E,0)).Rect(-6.,52.,6.,318.,1.,Saffron);
                 K.Box(Frame,V(S*2483.,E*350.,Mid+86.),V(8.,30.,5.),Brass);
                 K.Box(Frame,V(S*2483.,E*350.,Mid+94.),V(4.,30.,2.),Brass);
                 K.Box(Frame,V(S*2504.,E*319.,Mid+86.),V(18.,5.,5.),Brass);
@@ -336,6 +345,7 @@ namespace SkyhotelArt
                 K.Box(Frame,V(S*2549,90*I,H+224),V(3,13,13),I?Brass:GlassLit,FQuat(V::ForwardVector,UE_DOUBLE_PI*.25));
             }
             LandingSigns(K,Frame,Side,Level,Livery(Level),Livery(Level+1));
+            SkyLandingTrim(K,Frame,S,H);
             return Frame;
         }
 
@@ -462,27 +472,38 @@ namespace SkyhotelArt
             {
                 K.Box(Part,Mid+V(U*D,Y,Z),V(HX,HY,HZ),Paint);
             };
+            // Upper bays share one warm dusk. The floor colour survives
+            // in the water and in a narrow inlay on each clay pilaster.
+            const Ink Sea=Level?SkyBlend(C,Ink(0x8e2c2c,.7f),.5f):C;
+            if(Level)SkyEndFacing(K,Part,X,U,Side,H);
             for(int Sign:{-1,1})
             {
                 B(1,405*Sign,-7,7,16,179,JadeDark);
                 B(8,405*Sign,-6,3,6,161,Saffron);
-                B(4,316*Sign,-3,6,39,126,C);
+                B(4,316*Sign,-3,6,39,126,Level?SkyClay:C);
+                if(Level)B(10,316*Sign,-3,1,17,108,C);
                 B(12,316*Sign,-7,4,5,96,Brass);
                 B(13,316*Sign,15,4,12,36,GlassLit);
             }
+            if(!Level)
+            {
+                SkyArrivalMural(K,Part,X,U,Side,H);
+                return;
+            }
             B(0,0,0,7,226,130,Teak);
             B(8,0,0,4,218,122,Brass);
-            B(13,0,0,3,211,115,JadeDark);
-            const V Ctr=Mid+V(U*17.,0.,-27.);
-            K.Rod(Part,Ctr,Ctr+V(U*5.,0.,0.),92,Level%2?Saffron:CoralLight,20);
+            B(13,0,0,3,211,115,SkyClay);
+            SkyDuskField(K,Part,Mid+V(U*17.,0.,0.),U,C);
+            const V Ctr=Mid+V(U*18.,0.,-27.);
+            K.Rod(Part,Ctr-V(U*2.5,0.,0.),Ctr+V(U*4.,0.,0.),92,Ink(0xf0b443,.5f,.3f,.1f),20);
             for(int I=-6;I<=6;++I)
             {
                 const double A=.225*I;
                 const V Ray(0,sin(A),cos(A));
-                K.Rod(Part,Ctr+Ray*98.,Ctr+Ray*(I%2?117.:133.),3.,Brass,4);
+                K.Rod(Part,Ctr+Ray*98.,Ctr+Ray*(I%2?117.:133.),3.,Saffron,4);
             }
-            B(21,0,-69,6,211,46,C);
-            for(int I=0;I<4;++I)B(28,0,-39-I*18,2,117-I*24,3,Level?Saffron:GlassLit);
+            B(21,0,-69,6,211,46,Sea);
+            for(int I=0;I<4;++I)B(28,0,-39-I*18,2,117-I*24,3,Saffron);
         }
 
         // One repeatable guest storey: slab, corridor walls with doors, partitions, exterior walls.
@@ -524,6 +545,11 @@ namespace SkyhotelArt
 
             const int Mirror=Index%2?1:-1;
             const int ArtWall=(Type==1 || Type==3 || Type==4 || Type==6)?Mirror:-Mirror;
+            if(Type==2)
+            {
+                SkyPorterWall(K,Id,X,Side,Base,Facing,Facing==-ArtWall);
+                if(Facing==-ArtWall)return;
+            }
             if(Facing!=-ArtWall)
             {
                 // Ribbed opal wall lights over the furniture, clear of
@@ -737,6 +763,7 @@ namespace SkyhotelArt
                     // exterior window wall
                     const int Window=GuestWall(X,YOut,Base,W*.5,Fl[Si][i],N,Level%2==1);
                     HangDrapes(Window,Level,Side,i,X);
+                    if(RoomType(Level,Side,i)==2)SkyPorterWindow(K,Window,X,N,Base,Level%2==1);
                     Colonnade(Level,Side,i,X,Window,Fl[Si][i]);
                     K.Chest(V(X,Side*1020.,Base),-Side*UE_DOUBLE_PI*.5,Fl[Si][i]);
                     Furnish(Level,Side,i,Fl[Si][i],X,Base);
@@ -767,9 +794,12 @@ namespace SkyhotelArt
                 if(Level>0)K.RestOn(Floor,Deck);
                 // Main strip meets the gallery. Behind the stairs a
                 // narrower strip clears the edge of the landing turn.
-                K.Solid(Floor,V(S*(Start+1710.)*.5,D*790,H-10),V((1710.-Start)*.5,490,10),Marble);
+                const bool Lobby=!Level && Dir>0;
+                const Ink Paving=Level?SkySandstone:Lobby?SkyLimestone:Marble;
+                K.Solid(Floor,V(S*(Start+1710.)*.5,D*790,H-10),V((1710.-Start)*.5,490,10),Paving);
                 if(End>1710.)
-                    K.Solid(Floor,V(S*(End+1710.)*.5,D*835,H-10),V((End-1710.)*.5,445,10),Marble);
+                    K.Solid(Floor,V(S*(End+1710.)*.5,D*835,H-10),V((End-1710.)*.5,445,10),Paving);
+                if(Level)SkyDeckMargin(K,Floor,S,D,H,Start,End);
                 K.Box(Floor,V(S*Left,D*1280,H-10),V(Half,10,8),Brass);
                 K.Box(Floor,V(S*End,D*835,H-10),V(9,445,8),Jade);
                 const int Rail=K.Panel(ENightPart::Masonry);
@@ -787,6 +817,12 @@ namespace SkyhotelArt
                     K.Solid(Rail,V(S*(End+1710.)*.5,D*399,H+43),V((End-1710.)*.5,9,43),JadeDark);
                     K.Box(Rail,V(S*(End+1710.)*.5,D*399,H+88),V((End-1710.)*.5,13,4),Brass);
                 }
+                if(Level)SkyParapetCourse(K,Rail,S,D,H,Start,End,Level==3 || Level==6);
+                if(Lobby)
+                {
+                    SkyLobbyParapet(K,Rail,V(S*2150.,1258.,H),V(0,-1,0),430.,R);
+                    SkyLobbyParapet(K,Rail,V(S*2155.,408.,H),V(0,1,0),425.,86.);
+                }
                 // Paired fluted columns and a shade band follow each
                 // step of the silhouette. Keep the doorway unobstructed.
                 for(int I=0;I<2;++I)
@@ -795,26 +831,25 @@ namespace SkyhotelArt
                     const int Pillar=K.Panel(ENightPart::Masonry);
                     K.RestOn(Pillar,Floor);
                     const double Top=Level==3||Level==6||Level==10?144.:360.;
-                    K.Solid(Pillar,V(S*U,Y,H+Top*.5),V(26,26,Top*.5),CoralLight);
-                    for(int E:{-1,1})
-                    {
-                        K.Box(Pillar,V(S*(U+27),Y+E*15,H+Top*.5),V(3,3,Top*.46),Saffron);
-                        K.Box(Pillar,V(S*(U+E*15),Y+D*27,H+Top*.5),V(3,3,Top*.46),Saffron);
-                    }
+                    K.Solid(Pillar,V(S*U,Y,H+Top*.5),V(26,26,Top*.5),SkyJade);
+                    SkyColumnReeds(K,Pillar,V(S*U,Y,H),S,D,Top,!Level);
                     K.Box(Pillar,V(S*U,Y,H+12),V(35,35,12),Jade);
                     K.Box(Pillar,V(S*U,Y,H+Top-16),V(34,34,12),JadeDark);
                     K.Box(Pillar,V(S*U,Y,H+Top-4),V(41,41,4),Brass);
                     if(Top<180.)K.Rod(Pillar,V(S*U,Y,H+Top),V(S*U,Y,H+Top+54),18,GlassLit,8);
                     else if(!I)
                     {
-                        K.Box(Pillar,V(S*(U+23),D*832,H+345),V(32,420,15),Coral);
+                        const Ink Lintel=Lobby?Ink(0xd9a04a,.5f,.25f,.08f):Coral;
+                        K.Box(Pillar,V(S*(U+23),D*832,H+345),V(32,420,15),Lintel);
                         K.Box(Pillar,V(S*(U+48),D*832,H+327),V(10,420,4),Saffron);
-                        K.Box(Pillar,V(S*Left,D*1248,H+345),V(Half,32,15),Coral);
+                        K.Box(Pillar,V(S*Left,D*1248,H+345),V(Half,32,15),Lintel);
                         K.Box(Pillar,V(S*Left,D*1276,H+328),V(Half,10,4),Saffron);
+                        if(Lobby)SkyEntranceFrieze(K,Pillar,S,H,End);
                     }
                 }
                 if(Dir<0 && !Level)HeronWalk(K,Floor,V(S*Left,-730.,H));
                 if(Dir<0 && Level==1)PoolCeiling(K,Floor,V(S*Left,-746.,H-20.));
+                if(Dir>0 && Level==1)SkyLobbySoffit(K,Floor,S,H-20.);
                 if(!Level && Dir>0)Portico(Side,Floor);
                 else if(Level==3 || Level==6)
                     Setback(Side,Dir,Level,H,Level==3?2130.:1710.,End,Floor);
@@ -1513,7 +1548,7 @@ namespace SkyhotelArt
 
             // tower shaft (blocking) with saffron and brass banding
             const double S0=Base+130.,SH=520.,SZ=S0+SH*.5;
-            S(0,0,SZ,230.,230.,SH*.5,Coral);
+            S(0,0,SZ,230.,230.,SH*.5,SkyCrownJade);
             B(0,0,S0+90.,236.,236.,8.,Saffron);
             B(0,0,S0+180.,236.,236.,8.,Brass);
             B(0,0,S0+420.,236.,236.,8.,Saffron);
@@ -1681,14 +1716,17 @@ namespace SkyhotelArt
             // Carry the shaft all the way into the cornice. Every thin
             // horizontal course here also has to stop a shot.
             S(0,0,S0+530.,222.,222.,10.,JadeDark);
-            S(0,0,S0+560.,250.,250.,20.,Saffron);
+            S(0,0,S0+560.,250.,250.,20.,SkyJadeDeep);
             S(0,0,S0+586.,222.,222.,6.,Brass);
-            S(0,0,S0+620.,190.,190.,30.,CoralLight);
-            S(0,0,S0+654.,165.,165.,5.,Jade);
+            S(0,0,S0+620.,190.,190.,30.,SkyCrownJade);
+            S(0,0,S0+654.,165.,165.,5.,Brass);
+            // gilt lips along both edges of the cornice
+            B(0,0,S0+544.,252.,252.,3.,Brass);
+            B(0,0,S0+576.,252.,252.,3.,Brass);
             const V Axis=K.At(V(0.,0.,S0));
             auto At=[&](double z){return K.At(V(0.,0.,S0+z));};
-            // dentil frieze under the cornice, brass fillets framing the coral stage,
-            // lit lantern windows with mullions, sill and lintel on the brass stage
+            // dentil frieze under the cornice; above it an ivory frieze, an amber
+            // frieze on the jade stage and a gilt half sun on each face
             for(int f=0;f<4;++f)
             {
                 const V N(f==0?V(1,0,0):f==1?V(-1,0,0):f==2?V(0,1,0):V(0,-1,0));
@@ -1696,30 +1734,13 @@ namespace SkyhotelArt
                 auto PB=[&](double a,double d,double z,double ha,double hd,double hz,Ink c){
                     B(N.X*d+T.X*a,N.Y*d+T.Y*a,z,FMath::Abs(N.X*hd)+FMath::Abs(T.X*ha),FMath::Abs(N.Y*hd)+FMath::Abs(T.Y*ha),hz,c);};
                 for(int k=-5;k<=5;++k)PB(k*36.,225.,S0+530.,6.,4.,6.,Brass);
-                PB(0.,193.,S0+598.,190.,3.,3.,Brass);
-                PB(0.,193.,S0+642.,190.,3.,3.,Brass);
-                PB(0.,122.,S0+692.,62.,3.,20.,GlassLit);
-                PB(21.,124.,S0+692.,2.,2.,20.,Brass);PB(-21.,124.,S0+692.,2.,2.,20.,Brass);
-                PB(0.,125.,S0+669.,70.,5.,3.,Saffron);PB(0.,125.,S0+715.,70.,5.,3.,Saffron);
+                SkyCrownFace(K,Id,N,S0);
             }
-            // sculpted corner pinnacles: square base, coral drum, brass bead, jade ring,
-            // collar, tapered spire, lit orb and saffron tip
+            // stepped jade finials bind the corners of the ziggurat
             for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
-            {
-                const V Foot=K.At(V(Sx*205.,Sy*205.,S0));
-                B(Sx*205.,Sy*205.,S0+600.,14.,14.,14.,Brass);
-                Craft.Lathe(Foot,614.,640.,13.,12.,CoralLight,8);
-                Craft.Lathe(Foot,640.,643.,12.,15.,Brass,8);
-                Craft.Lathe(Foot,643.,646.,15.,12.,Brass,8);
-                Craft.Lathe(Foot,646.,652.,12.,12.,JadeDark,8);
-                Craft.Lathe(Foot,652.,656.,12.,9.,Brass,8);
-                Craft.Lathe(Foot,656.,716.,9.,3.,Brass,8);
-                Craft.Lathe(Foot,716.,726.,3.,8.,GlassLit,8);
-                Craft.Lathe(Foot,726.,736.,8.,3.,GlassLit,8);
-                Craft.Lathe(Foot,736.,762.,3.,0.,Saffron,6);
-            }
-            // lantern crown: blocking brass core, lit windows and seated corner orbs
-            S(0,0,S0+690.,120.,120.,35.,Brass);
+                SkyCrownFinial(K,Id,Sx*204.,Sy*204.,S0);
+            // lantern crown: blocking jade core, lit windows and seated corner orbs
+            S(0,0,S0+690.,120.,120.,35.,SkyCrownJade);
             for(int Sx=-1;Sx<=1;Sx+=2)for(int Sy=-1;Sy<=1;Sy+=2)
                 R(V(Sx*100.,Sy*100.,S0+715.),V(Sx*100.,Sy*100.,S0+737.),9.,GlassLit,8);
             // glass lantern: brass base ring and ledge, lit octagonal body with brass ribs,
@@ -1729,24 +1750,30 @@ namespace SkyhotelArt
             Craft.Lathe(Axis,735.,771.,44.,44.,GlassLit,8);
             Craft.Lathe(Axis,771.,783.,44.,50.,GlassLit,8);
             Craft.Lathe(Axis,783.,791.,50.,50.,Brass,8);
-            Craft.Lathe(Axis,791.,806.,50.,22.,Brass,8);
+            Craft.Lathe(Axis,791.,806.,50.,22.,SkyCrownJade,8);
             Craft.Lathe(Axis,806.,812.,22.,22.,Jade,8);
             for(int k=0;k<8;++k)
             {
                 const double A=k*UE_DOUBLE_PI/4.;
                 R(V(cos(A)*44.,sin(A)*44.,S0+728.),V(cos(A)*44.,sin(A)*44.,S0+786.),3.,Brass,4);
             }
-            // coronet: eight open petal ribs springing from the cap, glass beads at the
+            // coronet: eight tapered blades springing from the cap, glass beads at the
             // outward bend threaded on a brass hoop, tips socketed into the lower collar
             const double Rib[5][2]={{42.,787.},{95.,825.},{120.,880.},{90.,925.},{12.,950.}};
+            const double Blade[5]={5.,10.,11.,8.,3.};
             for(int k=0;k<8;++k)
             {
                 const double A=k*UE_DOUBLE_PI/4.,Ca=cos(A),Sa=sin(A);
+                const V Wide=K.Heading.RotateVector(V(-Sa,Ca,0.));
                 V Prev(Ca*Rib[0][0],Sa*Rib[0][0],S0+Rib[0][1]);
                 for(int i=1;i<5;++i)
                 {
                     const V Next(Ca*Rib[i][0],Sa*Rib[i][0],S0+Rib[i][1]);
-                    R(Prev,Next,i<3?5.:4.,i==4?Saffron:Brass,4);
+                    const V From=K.At(Prev),To=K.At(Next),Along=(To-From).GetSafeNormal();
+                    const V Thick=(Along^Wide).GetSafeNormal();
+                    // Overlap the joints slightly so the bends stay closed.
+                    SkyBlade(Craft,From-Along*2.,To+Along*2.,Wide,Thick,Blade[i-1],Blade[i],4.5,4.,
+                        i==4?Saffron:SkyCrownGold,i==4?SkyGiltDeep:Brass);
                     Prev=Next;
                 }
                 R(V(Ca*120.-Sa*9.,Sa*120.+Ca*9.,S0+880.),V(Ca*120.+Sa*9.,Sa*120.-Ca*9.,S0+880.),8.,GlassLit,6);
@@ -1768,7 +1795,7 @@ namespace SkyhotelArt
             Craft.Hoop(At(1080.),130.,4.,Brass,36,4,K.Turn(FQuat::Identity));
             Craft.Hoop(At(1080.),130.,4.,Brass,36,4,K.Turn(FQuat(V::XAxisVector,UE_DOUBLE_PI*.5)));
             Craft.Hoop(At(1080.),130.,4.,Saffron,36,4,K.Turn(FQuat(V::YAxisVector,UE_DOUBLE_PI*.5)));
-            Craft.Hoop(At(1080.),130.,3.,Jade,36,4,K.Turn(FQuat(V::XAxisVector,UE_DOUBLE_PI*.25)));
+            SkyEcliptic(K,Id,V(0.,0.,S0+1080.),130.);
             for(int k=0;k<4;++k)
             {
                 const double A=k*UE_DOUBLE_PI/2.+UE_DOUBLE_PI*.25;
@@ -1780,11 +1807,13 @@ namespace SkyhotelArt
             const V Sun=At(1080.);
             Craft.Globe(Sun,V(39.,39.,39.),StarGold,18);
             Craft.Hoop(Sun,38.,2.8,Brass,30,5,K.Turn(FQuat::Identity));
+            SkySunRays(K,Id,V(0.,0.,S0+1080.));
             for(int J=0;J<4;++J)
             {
                 const double Phi=UE_DOUBLE_PI*(.125+J*.5);
                 const V Centre=Sun+K.Heading.RotateVector(V(cos(Phi),sin(Phi)*.70710678,sin(Phi)*.70710678))*130.;
-                const double Radius=J==0?16.:J==1?11.:J==2?17.:9.;
+                // Sized to stand clear of the broader ecliptic band.
+                const double Radius=J==0?20.:J==1?15.:J==2?21.:14.;
                 const Ink Planet=J==0?CoralLight:J==1?GlassLit:J==2?Jade:Enamel;
                 Craft.Globe(Centre,V(Radius),Planet,12);
                 if(J%2==0)Craft.Hoop(Centre,Radius+3.,3.5,Brass,16,4,K.Turn(FQuat(V::YAxisVector,.4)));
@@ -1810,7 +1839,12 @@ namespace SkyhotelArt
             const double S=Side;
             DeckChair(K,Left,-622.,S,Base);
             DeckChair(K,Right,622.,S,Base);
-            if(Side<0)FSkyPool(K,Left,Right,Base).Assemble();
+            if(Side<0)
+            {
+                FSkyPool(K,Left,Right,Base).Assemble();
+                SkyPoolParapet(K,Left,-1.,Base);
+                SkyPoolParapet(K,Right,1.,Base);
+            }
             else FSunset{K,Left,Right,Base}.Assemble();
         }
 
@@ -1961,7 +1995,7 @@ namespace SkyhotelArt
         {
             auto Mk=[&](auto P){const int Id=K.Panel(P);K.RestOn(Id,Deck);return Id;};
             const double S=Side;
-            const Ink Nickel(0xc9ccd0,.3f,.9f), Ruby(0xc0244a,.4f,.3f),
+            const Ink Ruby(0xc0244a,.4f,.3f),
                 Sapphire(0x2a5fd0,.35f,.3f), Amber(0xffb340,.4f,.2f,.6f);
             const Ink Jewel[5]={Ruby,Sapphire,Jade,Amber,Velvet};
             // B: box, D: blocking solid, R: rod. Local U is mirrored by Side; Y and Z are world offsets from the deck.
@@ -1991,13 +2025,13 @@ namespace SkyhotelArt
             for(int e=0;e<2;++e)
             {
                 const double y=PY[e];
-                D(Arch,1960.,y,135.,22.,22.,135.,Coral);
-                B(Arch,1960.,y,8.,30.,30.,8.,Slate);
+                D(Arch,1960.,y,135.,22.,22.,135.,Cream);
+                B(Arch,1960.,y,8.,30.,30.,8.,JadeDark);
                 B(Arch,1960.,y,20.,27.,27.,4.,Brass);
                 for(int f=-1;f<=1;f+=2)for(int g=-2;g<=2;++g)
-                    R(Arch,V(1960.+f*24.,y+g*8.,26.),V(1960.+f*24.,y+g*8.,232.),3.,g?Nickel:Saffron,4);
-                for(int f=-1;f<=1;f+=2)for(int g=-1;g<=0;++g)
-                    R(Arch,V(1960.+g*9.,y+f*24.,26.),V(1960.+g*9.,y+f*24.,232.),3.,Nickel,4);
+                    R(Arch,V(1960.+f*24.,y+g*8.,26.),V(1960.+f*24.,y+g*8.,232.),3.,g?Brass:Saffron,4);
+                for(int f=-1;f<=1;f+=2)for(int g=-1;g<=1;++g)
+                    R(Arch,V(1960.+g*11.,y+f*24.,26.),V(1960.+g*11.,y+f*24.,232.),3.,Brass,4);
                 B(Arch,1960.,y,244.,26.,26.,8.,Jade);
                 B(Arch,1960.,y,256.,30.,30.,4.,Saffron);
                 B(Arch,1960.,y,264.,34.,34.,4.,Brass);
@@ -2049,6 +2083,7 @@ namespace SkyhotelArt
             const FWelcome Reception{{K,Ceilings,Deck,0.,0.,1.,S,Jade,Cream}};
             Reception.Marquee(Can);
             Reception.Assemble();
+            SkyLobbyFloor(K,Deck,S);
             for(const V& P:{V(1357,1159,0),V(1905,465,0),V(1937,1166,0),V(2523,468,0),V(2530,1099,0)})
                 Jardiniere(Mk(ENightPart::Prop),V(P.X*S,P.Y,0),33.,55.,Jade,CoralLight,P.X>1360.);
             Forecourt(Side,Deck);
@@ -2081,6 +2116,7 @@ namespace SkyhotelArt
             B(Pav,2986.5,780.,1.,238.5,130.,1.,Marble);
             B(Pav,3250.,845.,1.,25.,710.,1.,Slate);
             B(Pav,2696.,780.,1.25,16.,110.,1.25,Brass);
+            SkyThreshold(K,Pav,S);
             for(int g=-1;g<=1;g+=2) B(Pav,3156.5,780.+g*131.,1.5,68.5,3.,1.5,Brass);
             for(int i=0;i<2;++i)
             {

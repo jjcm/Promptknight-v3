@@ -26,8 +26,8 @@ namespace NightNetProtocol
 {
     // Keep the pool and the first compatible build together. Bump both
     // when the replicated layout, simulation or world becomes incompatible.
-    constexpr int32 Wire = 13;
-    constexpr const TCHAR* FirstBuild = TEXT("0.8.9");
+    constexpr int32 Wire = 14;
+    constexpr const TCHAR* FirstBuild = TEXT("0.9.0");
 }
 
 FString FNightReply::Error() const
@@ -529,11 +529,24 @@ void UNightOnline::Social()
         }
         else if(!Matched())Path+=TEXT("&phase=menu");
     }
-    Call(Path,nullptr,[this,Sequence](const FNightReply& R)
+    Call(Path,nullptr,[this,Sequence,Expected=MatchId](const FNightReply& R)
     {
         Polling=false;
         if(Sequence!=Snapshot)return;
-        if(R.Good())ReceiveSocial(R.Data);
+        if(R.Good())
+        {
+            ReceiveSocial(R.Data);
+            // Only an authenticated in-game poll for this reservation may
+            // end recovery early. A slow HTTP reply or an empty web snapshot
+            // must not tear down an active match.
+            if(StartedRound && Matched() && Expected==MatchId && !Departing &&
+               (ResumingRelay() || HostAway) && Str(Object(R.Data,TEXT("user")),TEXT("id"))==Account &&
+               !Object(R.Data,TEXT("match")))
+            {
+                NightDiagnostics::Event("relay reservation ended (slot, host missing)",Slot,int(HostAway));
+                Failed(HostAway?TEXT("The host disconnected and couldn’t rejoin."):TEXT("The match has ended."));
+            }
+        }
         else
         {
             if(Online || Matched())NightDiagnostics::Event("social poll failed (HTTP, matched)",R.Status,int(Matched()));
@@ -606,7 +619,13 @@ void UNightOnline::ReceiveSocial(const Json& Data)
     if(const auto Match=Object(Data,TEXT("match")))
     {
         if(!Matched() && !Departing && LocalGame())NewReservation(Match);
-        if(Str(Match,TEXT("id"))==MatchId && Flag(Match,TEXT("hosting")))ReadyToHost=true;
+        if(Str(Match,TEXT("id"))==MatchId && Flag(Match,TEXT("hosting")))
+        {
+            ReadyToHost=true;
+            const bool HostMissing=Slot>0 && Flag(Match,TEXT("hostAway"));
+            if(HostMissing!=HostAway)NightDiagnostics::Event(HostMissing?"match host disconnected":"match host reconnected");
+            HostAway=HostMissing;
+        }
     }
     else if(Matched() && !Departing && !StartedRound)Failed(TEXT("The match was closed. Rejoin from Multiplayer."));
     if(!Updating() && !Matched() && !Queued && !Requesting && Self() && Book)

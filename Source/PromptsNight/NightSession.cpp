@@ -166,6 +166,11 @@ namespace
     }
 }
 
+bool UNightOnline::ResumingRelay() const
+{
+    return Tunnel && Tunnel->Reconnecting();
+}
+
 void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
 {
     const double Now=FPlatformTime::Seconds();
@@ -314,6 +319,7 @@ void UNightOnline::ClearMatch()
     MatchedAt=TravelAt=FlushUntil=0.;
     PendingExit=false;
     Slot=INDEX_NONE;
+    HostAway=false;
     MatchId.Reset();Ticket.Reset();Seats.Reset();ReservedSkin.Reset();Progress.Reset();
 }
 void UNightOnline::EndSession(bool Travel)

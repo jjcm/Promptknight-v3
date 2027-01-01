@@ -12,7 +12,7 @@
         if(!Mode){Fail(TEXT("no authority"));return true;}
         if(!Verified)
         {
-            if(Mode->Pilots.Num()!=2 || Mode->Fighters.Num()!=NightRules::FieldSize || P.CanLeaveEarly() ||
+            if(Mode->Pilots.Num()!=2 || !FullField(*Mode) || P.CanLeaveEarly() ||
                Mode->Retire(&P,State->Match))
             {Fail(TEXT("accepted a living departure"));return true;}
             Casualty=First?Mode->Pilots[1]->Fighter():F;

@@ -114,7 +114,9 @@ struct FCut
         const int K=Mesh.P.Num();
         Index.Add(P.Grid,K);
         const V N=P.Normal.GetSafeNormal();
-        const double Rock=1.-Stone::Ease(.46,.79,N.Z);
+        // Let the continuous ground material carry the grass/stone seam.
+        // Start the projecting rock below that seam, even on a tall rib.
+        const double Rock=1.-Stone::Ease(.42,.66,N.Z);
         const auto Climate=NightReach::Climate(FP(P.At));
         FSculpt Lead;
         const int Region=Climate.Region();
@@ -129,12 +131,13 @@ struct FCut
         // Tuck the hem under the lawn instead of drawing an open border.
         // Horizontal treads and ledge tops stay at the physical height.
         const V Out=P.At+N*((9.+51.*Shape.Depth)*Rock-19.*(1.-Rock));
-        const C Tint=Stone::Mix(NightBeds::Stone(Climate)*.89f,Shape.Pigment,Rock);
+        const double Exposed=Stone::Ease(.52,1.,Rock);
+        const C Tint=Stone::Mix(NightBeds::Stone(Climate)*.89f,Shape.Pigment,Exposed);
         Mesh.Vertex(Out,N,FPaint(Tint,.84f+.10f*float(P.Lip),NightBeds::Band(Climate)));
         Roots.Add(P.At);
         Border.Add(P.Border());
         Normals.Add(V::ZeroVector);
-        Weight.Add(P.Border()?0.f:float(.91*Rock));
+        Weight.Add(P.Border()?0.f:float(.91*Exposed));
 #if !UE_BUILD_SHIPPING
         if(Survey)
         {

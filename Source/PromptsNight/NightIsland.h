@@ -47,6 +47,8 @@ public:
     virtual void BeginPlay() override;
     void Update(const ANightState& State,float Dt);
     static double Height(double X,double Y);
+    // Lowest world Z visible above the terrain on the vertical line through Spot.
+    static double TerrainHorizon(FVector Eye,FVector2D Spot);
     static FVector At(double X,double Y,double Above=0);
     static FVector Normal(double X,double Y);
     static const TArray<FNightPlace>& Places();

@@ -25,10 +25,59 @@ FString ANightHUD::Target(FVector2D At,FVector2D* Normalized) const
     }
     return {};
 }
+namespace
+{
+FVector2D BoundChart(FVector2D Center,double Width)
+{
+    const double Slack=.5*(NightRules::MapWidth-Width);
+    return {FMath::Clamp(Center.X,-Slack,Slack),FMath::Clamp(Center.Y,-Slack,Slack)};
+}
+}
+
+void FNightChartView::Place(FVector2D Lo,FVector2D Hi,bool Large,bool Selecting,FVector2D& Center,double& Width)
+{
+    if(!Large || Selecting!=Planning)Pinned=0.;
+    Frame.Lo=Lo;
+    Frame.Hi=Hi;
+    Visible=true;
+    Big=Large;
+    Planning=Selecting;
+    if(!Big)
+    {
+        // Three detents double the scale. Keep following the glider on descent.
+        Width=FMath::Clamp(Width*FMath::Exp2(-Steps/3.),7500.,double(NightRules::MapWidth));
+    }
+    else if(Pinned>0.)
+    {
+        Center=PinnedEye;
+        Width=Pinned;
+    }
+    Eye=Center=BoundChart(Center,Width);
+    Span=Width;
+}
+
+void FNightChartView::Zoom(FVector2D At,int Wheel)
+{
+    if(!Visible || !Frame.Contains(At) || !Wheel)return;
+    if(!Big)
+    {
+        Steps=FMath::Clamp(Steps+Wheel,-6,6);
+        return;
+    }
+    // Zoom about the pointer on the big chart. Only the shore can move it.
+    const FVector2D UV=(At-Frame.Lo)/(Frame.Hi-Frame.Lo);
+    const double Old=Pinned>0.?Pinned:Span;
+    const FVector2D From=Pinned>0.?PinnedEye:Eye;
+    Pinned=FMath::Clamp(Old*FMath::Exp2(-Wheel/3.),15000.,double(NightRules::MapWidth));
+    PinnedEye=BoundChart(From+FVector2D(.5-UV.Y,UV.X-.5)*(Old-Pinned),Pinned);
+}
+
 void ANightHUD::DrawHUD()
 {
     NIGHT_TIMED_SCOPE(HUD);
     Super::DrawHUD();
+    if(!ChartView.Visible)ChartView.Pinned=0.;
+    ChartView.Visible=false;
     Pilot=Cast<ANightPilot>(PlayerOwner);
     if(!Pilot || (Pilot->CleanPlate && !Pilot->MalletTarget) || Pilot->IsReview() || !Canvas || !Pilot->Book)return;
     Size=FVector2D(Canvas->SizeX,Canvas->SizeY);

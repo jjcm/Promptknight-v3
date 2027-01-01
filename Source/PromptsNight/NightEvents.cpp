@@ -174,7 +174,8 @@ void ANightEvent::Fit()
     }
     Assembled=true;
     if(Wrecked() || Kind==EEventKind::Door)Changed();
-    if(Kind==EEventKind::Garage)SetActorTickInterval(.125f);
+    if(Kind==EEventKind::Pad && Flag)SetActorTickInterval(.05f);
+    else if(Kind==EEventKind::Garage)SetActorTickInterval(.125f);
     else if(!Mobile() && Kind!=EEventKind::Airdrop && Kind!=EEventKind::Door)SetActorTickEnabled(false);
 }
 void ANightEvent::Tick(float Dt)
@@ -185,6 +186,20 @@ void ANightEvent::Tick(float Dt)
     const auto* State=GetWorld()->GetGameState<ANightState>();
     if(!State || !State->OnIsland() || State->Phase==ENightPhase::Results)return;
     const float T=State->Phase==ENightPhase::Battle?FMath::Max(0.,State->GetServerWorldTimeSeconds()-State->BattleStart):0.;
+    if(Kind==EEventKind::Pad && Flag)
+    {
+        if(!Flag->WasRecentlyRendered(.35f))return;
+        if(const auto* PC=GetWorld()->GetFirstPlayerController())
+        {
+            FVector Eye;
+            FRotator Look;
+            PC->GetPlayerViewPoint(Eye,Look);
+            const double Wave=FMath::Sin(T*4.3+Number);
+            const FVector Base=Origin+FVector(0,0,76.+Wave*6.);
+            Flag->SetWorldLocationAndRotation(Base,FRotator(0.,(Eye-Base).Rotation().Yaw,0.));
+        }
+        return;
+    }
     if(Mobile())Move(Dt,T);
     if(Kind==EEventKind::Airdrop || Kind==EEventKind::Caravan)Cargo(Dt,T);
     if(Kind==EEventKind::Door)SetDoor(Dt);

@@ -7,6 +7,7 @@ home=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 files=sorted(p for p in (home/'Saved/AudioSource').glob('*.wav')
              if p.stem not in ('HouseLightsLong','Debut'))
 lobby={'HarborLights','Sailcloth','LanternCircuit'}
+radio={'SlopTide','SlopSwitch','SlopQuarry','SlopLagoon'}
 workshop={'Anvil','Rush','Splinter','Rubble','Coffer','Shard'}
 habitats={f'Vale{i}' for i in range(8)}|{"Brook"}
 ground=('Soil','Frost','Leaf','Sand','Salt','Bog','Deck','Tile','Grass','Trail','Surf','Wade',
@@ -26,6 +27,7 @@ mix_names={name for name,channels,play in mix}
 assert mix and len(mix_names)==len(mix)==catalog.count('NIGHT_CUE(')
 cmd=u.SystemLibrary.get_command_line()
 selected=set()
+if '-NightRadioAudio' in cmd:selected.update(radio)
 if '-NightWorkshopAudio' in cmd:selected.update(workshop)
 if '-NightHabitatAudio' in cmd:selected.update(habitats)
 if '-NightTreadAudio' in cmd:selected.update(tread)
@@ -60,6 +62,7 @@ if selected:
 dest='/Game/Sound'
 stereo={'HouseLights','LastFerry','LanternA','LanternB','Shoreline','Aloft','Squall'}|habitats
 loop=stereo|motor_loops|slides|glides|{'CofferNear'}
+stereo.update(radio)
 stereo.update(lobby)  # Single-play tracks. The game overlaps consecutive cues.
 stereo.update(name for name,channels,play in mix if channels=='Stereo')
 loop.update(name for name,channels,play in mix if play=='Loop')
@@ -85,9 +88,9 @@ for task,file in zip(tasks,files):
     sound=lib.load_asset(path)
     assert isinstance(sound,u.SoundWave),(path,sound)
     sound.set_editor_property('looping',file.stem in loop)
-    sound.set_editor_property('compression_quality',93 if file.stem in loop or file.stem in lobby else 87)
+    sound.set_editor_property('compression_quality',93 if file.stem in loop or file.stem in lobby or file.stem in radio else 87)
     assert lib.save_loaded_asset(sound,False)
     names.append(file.stem)
 if selected:assert selected==set(names)
-else:assert (workshop|loop|recorded|landscape|impacts|mix_names|lobby).issubset(names) and len(names)>=104
+else:assert (workshop|loop|recorded|landscape|impacts|mix_names|lobby|radio).issubset(names) and len(names)>=104
 u.log('Sounds verified '+str(len(names))+' cues')

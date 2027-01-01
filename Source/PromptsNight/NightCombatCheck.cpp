@@ -245,8 +245,8 @@ namespace
             const int Take=Frame/(Span*Scale);
             const int Step=Frame%(Span*Scale);
             const int Beat=Step/Scale;
-            constexpr int Guns[]={Rifle,Pistol,SMG,Shotgun,Sniper,Pistol};
-            static const TCHAR* Shots[]={TEXT("Wall"),TEXT("Earth"),TEXT("Snow"),TEXT("Steel"),TEXT("Scope"),TEXT("Cross")};
+            constexpr int Guns[]={Rifle,Pistol,SMG,Shotgun,Sniper,Shotgun,Shotgun,Pistol};
+            static const TCHAR* Shots[]={TEXT("Wall"),TEXT("Earth"),TEXT("Snow"),TEXT("Steel"),TEXT("Scope"),TEXT("Riptide"),TEXT("RiptideADS"),TEXT("Cross")};
             if(Take>=int(UE_ARRAY_COUNT(Guns)))
             {
                 UE_LOG(LogTemp,Display,TEXT("Tracer captures complete"));
@@ -260,9 +260,11 @@ namespace
             if(!Step)
             {
                 Hero.Gun=Guns[Take];
-                Hero.Gear[Hero.Gun].Loaded=Gun(Hero.Gun).Magazine;
+                auto& Load=Hero.Gear[Hero.Gun];
+                Load.Variant=Take==5 || Take==6?2:0;
+                Load.Loaded=Gun(Hero.Gun,Load.Variant).Magazine;
                 Hero.Mallet=false;
-                const bool Wall=Take==0,Ice=Take==2,Car=Take==3,Far=Take>=4;
+                const bool Wall=Take==0,Ice=Take==2,Car=Take==3,Far=Take==4 || Take==7;
                 V Spot=Origin;
                 double Best=1.e9;
                 FCollisionQueryParams Q(SCENE_QUERY_STAT(TracerReview),false,&Hero);
@@ -316,7 +318,7 @@ namespace
                         {
                             const double Az=Angle+K*PI/10.;
                             const V Dir(cos(Az),sin(Az),0.);
-                            const double Distance=Far?8800.:Ice?1880.:1360.;
+                            const double Distance=Far?8800.:Take==5 || Take==6?2720.:Ice?1880.:1360.;
                             V End=F+Dir*(Wall?4400.:Distance);
                             End.Z=Wall?F.Z+168.:ANightIsland::Height(End.X,End.Y)-4.;
                             Probe(F,End,Wall?820.:Distance);
@@ -332,8 +334,8 @@ namespace
             FRotator Aim=(TraceAim-Hero.GetActorLocation()).Rotation();
             for(int K=0;K<4;++K)Aim=(TraceAim-Hero.CameraPoint(Aim,Hero.LocalZoom)).Rotation();
             Pilot.SetControlRotation(Aim);
-            if(Take==4)Hero.SetControls(true,false,false,false);
-            if(Take==5)
+            Hero.SetControls(Take==4 || Take==6,false,false,false);
+            if(Take==7)
             {
                 if(auto* HUD=Pilot.GetHUD())HUD->bShowHUD=false;
                 Hero.SetControls(false,false,false,false);

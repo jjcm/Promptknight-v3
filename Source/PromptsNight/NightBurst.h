@@ -13,7 +13,7 @@ class USceneComponent;
 // different player picks up the weapon that just fell.
 struct FNightBurst
 {
-    void Impact(UPerformer& Body,FVector Point,FVector Normal,int Buffer,int Loss,bool Broken,bool Direct);
+    void Impact(UPerformer& Body,FVector Point,FVector Normal,int Buffer,int Loss,bool Broken,bool Direct,bool Shot);
     void Detonate(UPerformer& Body,FVector Velocity,FVector Strike);
     void Smoke(FVector Point,FVector Motion,bool Blast);
     void Eject(UWorld& World,FVector Point,FVector Axis,int Gun,int Model,int Seed);
@@ -25,7 +25,7 @@ struct FNightBurst
     void Draw(UWorld* World,float Dt,UProceduralMeshComponent* Surface,UProceduralMeshComponent* Light);
     void Reset();
 private:
-    enum class EPart : uint8 { Drop, Glass, Fleck, Dart, Star, Pearl, Smoke, Mist };
+    enum class EPart : uint8 { Drop, Glass, Fleck, Dart, Star, Pearl, Smoke, Mist, Spatter };
     struct FPart
     {
         FVector Start,Speed,Spin;

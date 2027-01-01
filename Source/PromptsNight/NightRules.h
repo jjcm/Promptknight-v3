@@ -226,6 +226,16 @@ namespace NightRules
     constexpr float DistantShot=2610.f,ShotRange=60000.f,ShotLife=1.65f;
     const FNightGun& Gun(int Index,int Variant=0);
     FNightGun RankedGun(int Index,int Tier,int Variant=0);
+    // Retain the seed on the lead ray. Subsequent visual IDs stay stable
+    // even when a close pellet arrives before a different ray in the fan.
+    inline int32 PelletSeed(int32 Seed,int32 Index)
+    {
+        return int32(uint32(Seed)+0x9e3779b9u*uint32(Index));
+    }
+    inline FVector FireRay(FRandomStream& Pattern,const FVector& Axis,float Degrees)
+    {
+        return Degrees>0.f?Pattern.VRandCone(Axis,FMath::DegreesToRadians(Degrees)):Axis;
+    }
     constexpr int DamageStep=8;
     enum class EPart : uint8 { None, Magazine, Reload, Spread, Range, Optic, Cycle, Finder };
     struct FUpgrade
@@ -299,6 +309,7 @@ public:
     UPROPERTY(Replicated) TArray<TObjectPtr<ANightFighter>> Guardians;
     UPROPERTY(Replicated) TArray<FVector> RelicSignals;
     TWeakObjectPtr<ANightIsland> DishIsland;
+    TArray<TSharedPtr<struct FNightPrizeDisplay>> PrizeDisplays;
     void ShowHunts(float Dt);
     UPROPERTY(Replicated) TArray<FString> Lineup;
     UPROPERTY(Replicated) TArray<FNightMessage> Feed;

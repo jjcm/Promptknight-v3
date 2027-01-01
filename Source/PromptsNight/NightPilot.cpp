@@ -181,7 +181,7 @@ void ANightPilot::PlayerTick(float Dt)
     if(!Upgrades.IsEmpty())
     {
         if(Screen!=ENightScreen::Field || Watching || SquadWatching)Upgrades.Reset();
-        else if(!InputMap && !InventoryOpen() && Modal==ENightPopup::None)
+        else if(!InputMap && !MiniHeld && !InventoryOpen() && Modal==ENightPopup::None)
         {
             auto& First=Upgrades[0];
             First.Seconds+=Dt;
@@ -373,7 +373,7 @@ bool ANightPilot::InventoryOpen() const
 {
     return InventoryHeld && Screen==ENightScreen::Field && !Watching && !InputMap && CanTravel();
 }
-bool ANightPilot::Playing() const {return !InputMap && !InventoryHeld && CanTravel();}
+bool ANightPilot::Playing() const {return !InputMap && !MiniHeld && !InventoryHeld && CanTravel();}
 bool ANightPilot::IsHost() const {return HasAuthority() && IsLocalController();}
 bool ANightPilot::ReadyToStart() const
 {
@@ -501,7 +501,7 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
     HitTarget.Reset();
     Spectating.Reset();
     Watching=SquadWatching=false;
-    InputMap=false;
+    MiniHeld=InputMap=false;
     LastSpawn=Time();
     PreviousControls=-1;
     // Suggested drops are only for planning. Keep a single explicit
@@ -554,7 +554,7 @@ void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
 {
     if(!Book || Ticket!=MatchTicket || MatchTicket.IsEmpty() || Position!=0)return;
     SquadWatching=Watching=true;
-    InputMap=false;
+    MiniHeld=InputMap=false;
     Blur();
     Toast(TEXT("Your squad is still in. Stay to share the result."),5.f);
 }

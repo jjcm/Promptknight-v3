@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Moonlit Marsh: stacked flood basalt. A vanished lake soaked the piers and
 // ate out their softer courses, leaving low undercuts in broken lengths
 // beneath heavy brows. Piers lean and split at uneven widths into heavy,

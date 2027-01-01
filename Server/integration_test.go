@@ -523,7 +523,7 @@ func TestPlatformReleases(t *testing.T) {
 
 func TestParallelClientVersions(t *testing.T) {
 	a := testServer(t)
-	versions := [...]string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"}
+	versions := [...]string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", fullWire}
 	const n = len(versions)
 	var tokens, skins [2 * n]string
 	for i := range tokens {
@@ -531,7 +531,7 @@ func TestParallelClientVersions(t *testing.T) {
 		skins[i] = a.drawKey(tokens[i])
 		a.call(200, tokens[i], "social?game=1", nil)
 	}
-	a.call(409, tokens[0], "party?game=1&wire=14", obj{"action": "queue", "skin": skins[0]})
+	a.call(409, tokens[0], "party?game=1&wire=15", obj{"action": "queue", "skin": skins[0]})
 	for i := range tokens {
 		wire := versions[i%n]
 		a.call(200, tokens[i], "party?game=1&wire="+wire, obj{"action": "queue", "skin": skins[i]})
@@ -685,6 +685,30 @@ func TestPartyMatchAndRelay(t *testing.T) {
 	}
 	packet(guest, server, 0, 6)
 	packet(server, guest, 6, 0)
+	// Lose the host socket without closing its reservation. Guests keep
+	// their tickets and exchange datagrams through the original connection.
+	if match(6)["hostAway"] == true {
+		t.Fatal("healthy host shown as missing")
+	}
+	server.CloseNow()
+	for match(6)["hostAway"] != true {
+		if ctx.Err() != nil {
+			t.Fatal("host outage never announced")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	a.step.Add(19)
+	a.lobby.tick()
+	connect(0, match(6)["ticket"].(string), false)
+	server = connect(0, host["ticket"].(string), true)
+	defer server.CloseNow()
+	if after := match(6); after["hostAway"] == true || after["trace"] != trace || after["id"] != m {
+		t.Fatal("reservation changed during host recovery")
+	}
+	a.step.Add(3)
+	a.lobby.tick()
+	packet(guest, server, 0, 6)
+	packet(server, guest, 6, 0)
 	if err := guest.Write(ctx, websocket.MessageBinary, []byte{3, 42}); err != nil {
 		t.Fatal(err)
 	}
@@ -721,7 +745,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=14"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=15"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}

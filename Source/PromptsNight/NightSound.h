@@ -42,15 +42,17 @@ public:
     void Event(ENightSoundEvent Kind,FVector Point);
     void Drive(ANightBuggy& Car,FNightDriveSound& DriveMix,TArray<TObjectPtr<UAudioComponent>>& Voices,
                float Dt,double Dist,uint8 Pedals,float Slip);
+    void Tune(ANightBuggy& Car);
     virtual void Deinitialize() override;
 
 #if !UE_BUILD_SHIPPING
     bool ReportSilent() const
     {
         return Active && ReportMuted && !Focus.IsValid() && !CameraEar && EffectsGain==0.f &&
-            FieldVoices.IsEmpty() && Reports.IsEmpty() && Trails.IsEmpty() && Delayed.IsEmpty();
+            !Broadcast && FieldVoices.IsEmpty() && Reports.IsEmpty() && Trails.IsEmpty() && Delayed.IsEmpty();
     }
     bool ListeningToField() const {return Active && !ReportMuted && Focus.IsValid() && EffectsGain>0.f;}
+    bool PlayingRadio() const;
     void FinishBounce();
     void AudioProof(ANightFighter& Hero);
 #endif
@@ -130,6 +132,11 @@ private:
     bool HeardFinalShot=false;
     bool Active=false,Out=false,CameraEar=false;
     void Lobby(UNightBook& Book,float Desired,float Dt);
+    void Radio(const ANightState& Match,bool Listen,float Gain);
+    TArray<TWeakObjectPtr<ANightBuggy>> Radios;
+    TWeakObjectPtr<ANightBuggy> Station;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Broadcast;
+    int StationTrack=INDEX_NONE;
     int Overture=INDEX_NONE,Outgoing=INDEX_NONE;
     float Remaining=0.f,Transition=0.f;
     void Bed(FName Key,float& Amount,float Desired,float Rate,float Dt);

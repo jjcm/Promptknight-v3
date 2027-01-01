@@ -57,7 +57,7 @@ void UNightFX::Burst(V Point,V Normal,int Count,uint32 Color,float Spread,float 
         Spark(Point+Delta*.018,Delta,Dye(Color,Style.FRandRange(.61,1)),Size*Style.FRandRange(.47,1.2),Life*Style.FRandRange(.68,1.41),.039,3.6,413);
     }
 }
-void UNightFX::Launch(int Gun,int Tier,int Variant,V From,V Aim,int Seed)
+void UNightFX::Launch(int Gun,int Tier,int Variant,V From,V Aim,int Seed,float Cone,int Pellets)
 {
     if(!FApp::CanEverRender())return;
     const uint32 Tint=Tier?NightRules::TierColor(Tier):NightRules::Color(Gun);
@@ -74,12 +74,12 @@ void UNightFX::Launch(int Gun,int Tier,int Variant,V From,V Aim,int Seed)
     Spark(From,Aim*218.,Dye(Tier?Tint:0xffda77),Flash,.086,.043,2.,0.);
     Spark(From+Aim*4.,Aim*541.,Dye(0xfff8bb),Flash*.6,.052,.027,1.,0.);
     Burst(From,Aim,7,Tint,266,1.7,.133);
-    Combat.Gunfire.Launch(Gun,Tier,Variant,From,Aim,Seed);
+    Combat.Gunfire.Launch(Gun,Tier,Variant,From,Aim,Seed,Cone,Pellets);
 }
 
-void UNightFX::Impact(V At,V Normal,int Seed,ENightStrike Contact)
+void UNightFX::Impact(V At,V Normal,int Seed,ENightStrike Contact,bool Pellet)
 {
-    if(FApp::CanEverRender())Combat.Gunfire.Impact(At,Normal,Seed,Contact);
+    if(FApp::CanEverRender())Combat.Gunfire.Impact(At,Normal,Seed,Contact,Pellet);
 }
 
 void UNightFX::Step(V P,V Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent)

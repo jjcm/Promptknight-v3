@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Blossom Wood: an andesite flow that cracked into columns as it cooled.
 // The columns bow and fan out from buried centres in unequal widths. Some
 // joints gape in long staggered lengths while their neighbours stay healed.

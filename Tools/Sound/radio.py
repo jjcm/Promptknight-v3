@@ -1,0 +1,72 @@
+"""Build the four Slop Radio broadcasts from private 48 kHz Suno masters
+(masters/Tide.wav etc.) and fal DJ links (fal/tide.mp3 etc.). No network access.
+Run with the input folder, then NIGHT_ART=sounds.py Tools/ue.sh assets -NightRadioAudio.
+"""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import wave
+
+# Music lives under the entire link. Open up to full level on the last word.
+TITLES = ('Tide', 'Switch', 'Quarry', 'Lagoon')
+DEST = Path('Saved/AudioSource')
+
+def ff(*args):
+    job = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-y', *args],
+                         capture_output=True, text=True)
+    if job.returncode:
+        raise ValueError(job.stderr[-700:])
+    return job.stderr
+
+def measure(path, filters):
+    log = ff('-i', path, '-af', filters + ',loudnorm=print_format=json', '-f', 'null', '-')
+    info = json.JSONDecoder().raw_decode(log[log.rindex('{'):])[0]
+    return float(info['input_i']), float(info['input_tp'])
+
+def build(folder, title):
+    music = folder / 'masters' / (title + '.wav')
+    speech = folder / 'fal' / (title.lower() + '.mp3')
+    with wave.open(str(music)) as song:
+        if (song.getframerate(), song.getnchannels(), song.getsampwidth()) != (48000,2,2):
+            raise ValueError('Expected 48 kHz stereo PCM16')
+        length = song.getnframes()/48000
+    if not 60 < length < 240:
+        raise ValueError('Unexpected song duration')
+    # Use decoded samples, including encoder padding corrections.
+    decoded = subprocess.check_output(['ffmpeg','-v','error','-i',speech,'-ar','48000',
+                                       '-ac','1','-f','s16le','-'])
+    link = len(decoded)/96000
+    if not 4 < link < 16:
+        raise ValueError('Unexpected link duration')
+    bed = 'highpass=f=42,equalizer=f=2300:t=o:w=1.6:g=-1.4'
+    booth = ('aresample=48000,highpass=f=115,lowpass=f=10800,'
+             'acompressor=threshold=0.16:ratio=2.6:attack=5:release=135,'
+             'equalizer=f=2700:t=o:w=1.1:g=1.5,pan=stereo|c0=c0|c1=c0')
+    gain = -17.5 - measure(music,bed)[0]
+    dj = -16.2 - measure(speech,booth)[0]
+    # A smooth cosine lift keeps percussion audible around a punchline.
+    mix = (f"[0:a]{bed},volume={gain:.3f}dB,afade=t=in:d=0.10,"
+           f"volume='0.29+0.355*(1-cos(PI*clip((t-{link-0.22:.3f})/1.25,0,1)))':eval=frame,"
+           f"afade=t=out:st={length-1.1:.4f}:d=1.1[bed];"
+           f"[1:a]{booth},volume={dj:.3f}dB,afade=t=in:d=0.012,"
+           f"afade=t=out:st={link-0.037:.4f}:d=0.035,adelay=180:all=1[voice];"
+           "[bed][voice]amix=inputs=2:duration=first:normalize=0,"
+           "alimiter=limit=0.74:attack=5:release=90:level=false:latency=1[out]")
+    out = DEST / ('Slop'+title+'.wav')
+    ff('-i', music, '-i', speech, '-filter_complex', mix, '-map','[out]',
+       '-ar','48000','-ac','2','-c:a','pcm_s16le',out)
+    with wave.open(str(out)) as show:
+        assert show.getnframes() == round(length*48000)
+    level, peak = measure(out,'anull')
+    print(title, round(length,2), 's /', round(link,2), 's DJ,', level,'LUFS,',peak,'dBTP')
+    if not (-19 < level < -16 and peak < -1):
+        raise ValueError('Check station headroom')
+
+if __name__ == '__main__':
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('folder', type=Path)
+    args = cli.parse_args()
+    DEST.mkdir(parents=True, exist_ok=True)
+    for item in TITLES:
+        build(args.folder, item)

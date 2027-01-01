@@ -1,5 +1,6 @@
 #include "NightCanvas.h"
 #include "NightHunt.h"
+#include "NightEvents.h"
 #include "NightReticle.h"
 #include "NightSquadLayout.h"
 #include "NightCrests.h"
@@ -527,13 +528,21 @@ void FUI::Compass(ANightFighter* Who)
         else if(Nearby && Hunt.Claim<0)
         {
             Point Q;
-            if(!Project(Hunt.Drop,Q))Q=Point(800,400);
-            Q.X=FMath::Clamp(Q.X,220.,1380.);
-            Q.Y=FMath::Clamp(Q.Y,230.,700.);
-            Cut(Q.X-203,Q.Y-122,406,86,Tint(Night,.94),8,9);
-            Text(Hunt.Prize+TEXT("   +   ")+Hunt.Charm,Q.X,Q.Y-95,28,Sun,Tall,Center);
-            Text(FString::Printf(TEXT("E   Collect both    /    %.0f m"),FVector::Dist(Hunt.Drop,Who->GetActorLocation())*.01),Q.X,Q.Y-59,18,Paper,Bold,Center);
-            Sign(Star,Q.X,Q.Y,32,Sun);
+            if(Project(Hunt.Drop+FVector(0,0,83),Q) && Q.X>=0 && Q.X<=1600 && Q.Y<900)
+            {
+                const bool Reach=Who->NearbyPrize()==Hunt.Id;
+                const double Metres=FVector::Dist(Hunt.Drop,Who->GetActorLocation())*.01;
+                const double X=FMath::Clamp(Q.X,182.,1418.);
+                const double Top=FMath::Clamp(Q.Y-88.,85.,730.);
+                Cut(X-166,Top,332,67,Tint(Night,.90),8,8);
+                Text(Hunt.Prize+TEXT("   +   ")+Hunt.Charm,X,Top+20,24,Sun,Tall,Center,307);
+                if(Reach)
+                {
+                    Key(TEXT("E"),X-59,Top+48,26,22);
+                    Text(TEXT("Collect both"),X+18,Top+48,17,Lime,Bold,Center);
+                }
+                else Text(FString::Printf(TEXT("Guardian reward   ·   %.0f m"),Metres),X,Top+48,16,Paper,Bold,Center);
+            }
         }
         else if(Who->Hunt->Carrier)
         {
@@ -562,13 +571,17 @@ void FUI::Compass(ANightFighter* Who)
             if(!Project(CenterPoint,Dot) || Dot.X<L || Dot.X>R || Dot.Y<Y0 || Dot.Y>Y1)return;
             const int N=SignalIndex(Id);
             const C Hue=SignalColor(Id);
+            FVector ViewEye;
+            FRotator ViewLook;
+            P.GetPlayerViewPoint(ViewEye,ViewLook);
+            const bool Occluded=ANightIsland::TerrainHorizon(ViewEye,Location)>CenterPoint.Z;
             const FVector Up=Height>0. && Lift<5.?ANightIsland::Normal(Location.X,Location.Y):FVector::UpVector;
             FVector U,W;
             Up.FindBestAxisVectors(U,W);
             Point A,B;
             // Project a tangent frame once. A gently pulsing ring follows
             // the slope, while the pointer stays legible even at grazing angles.
-            if(Project(CenterPoint+U*62.,A) && Project(CenterPoint+W*62.,B))
+            if(!Occluded && Project(CenterPoint+U*62.,A) && Project(CenterPoint+W*62.,B))
             {
                 A-=Dot;B-=Dot;
                 const double Width=FMath::Max(A.Size(),B.Size());
@@ -894,6 +907,12 @@ void FUI::InGame()
             Text(State.Practice?FString::Printf(TEXT("CLEAR SKIES    %.0f m"),Need):FString::Printf(TEXT("REACH SAFETY    %.0f m"),Need),800,207,27,Paper,Tall,Center);
         }
     }
+    if(P.Service && (P.Service->ResumingRelay() || P.Service->HostAway))
+    {
+        Box(644,Y0+120,312,37,Tint(Night,.9),10.);
+        Text(P.Service->ResumingRelay()?TEXT("RECONNECTING…"):TEXT("WAITING FOR HOST…"),
+             800,Y0+138,23,Sea,Tall,Center);
+    }
     if(P.InputMap)return;
     if(P.InventoryOpen()){Inventory(*Who);return;}
     if(!Who->Downed && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))Reticle(Who);
@@ -1063,7 +1082,7 @@ void FUI::InGame()
     {
         const bool HasRack=Who->Passenger() && !Who->UsingTool();
         const bool Driver=Car->Driver==Who;
-        const double At=HudRight()-369,Top=Y1-(HasRack?386.:Driver?188.:148.);
+        const double At=HudRight()-369,Top=Y1-(HasRack?386.:Driver?227.:148.);
         if(Driver && FVector::DistSquared(Who->GetActorLocation(),Car->GetActorLocation())<600.*600.)
         {
             for(TActorIterator<ANightEvent> Bay(P.GetWorld());Bay;++Bay)
@@ -1078,7 +1097,7 @@ void FUI::InGame()
                 break;
             }
         }
-        Cut(At,Top,322,Driver?153:113,Tint(Night,.86),12,10);
+        Cut(At,Top,322,Driver?192:113,Tint(Night,.86),12,10);
         Text(FString::FromInt(FMath::RoundToInt(FMath::Abs(Car->Speed())*.036)),At+18,Top+37,54,Sun,Tall,Left,85);
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
         const TCHAR* Surface=Car->Airborne()?TEXT("AIR"):Car->Traction()>.72f?TEXT("PAVED"):
@@ -1096,6 +1115,10 @@ void FUI::InGame()
             if(Car->Fuel()>.005f)Cut(At+174,Top+118,122*Car->Fuel(),14,Power,3,4);
             Key(TEXT("Space"),At+55,Top+86,78,28);
             Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
+            Key(TEXT("R"),At+55,Top+164,38,28);
+            Text(TEXT("Slop Radio"),At+106,Top+164,18,Paper,Bold);
+            Text(Car->RadioOn()?TEXT("ON"):TEXT("OFF"),At+296,Top+164,22,
+                 Car->RadioOn()?Lime:Tint(Paper,.72),Tall,Right);
         }
         else Text(TEXT("PASSENGER"),At+20,Top+86,22,Sun,Tall);
         Key(TEXT("E"),At+214,Top+86,33,28);
@@ -1193,6 +1216,13 @@ void FUI::InGame()
             Text(FString::Printf(TEXT("Pack for later    %d / %d"),Packed,FNightFruit::Capacity),950,566,18,TintFruit);
         }
         else Text(TEXT("No room    ·    Hold Tab to manage"),899,566,17,Sun,Bold,Left,279);
+    }
+    else if(ANightEvent::Springboard(*Who))
+    {
+        Cut(876,473,292,78,Tint(Night,.92),9,11);
+        Key(TEXT("Space"),933,512,82,38);
+        Text(TEXT("LAUNCH"),990,497,24,Lime,Tall,Left,168);
+        Text(TEXT("Jump to boost"),990,527,17,Paper,Normal,Left,168);
     }
     else if(const auto* Activity=Interact.Action)
     {

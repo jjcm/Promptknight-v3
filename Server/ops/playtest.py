@@ -72,6 +72,7 @@ def version_of(app):
 def cli(argv=None):
     parser=argparse.ArgumentParser()
     parser.add_argument('tag')
+    parser.add_argument('--interrupt-relay',action='store_true',help="Disconnect host and guest in succession during isolated play, then require both to recover")
     parser.add_argument('--loopback',action='store_true',help="Run a disposable local service with synthetic accounts and no production connections")
     parser.add_argument('--clients',type=int,default=2,choices=range(1,101))
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
@@ -176,6 +177,8 @@ def cli(argv=None):
                                not any((args.medic,args.closing,args.retire,args.fast_return,args.timing,args.road_test))):
         parser.error('--group-aid requires --loopback --clients 3 --party 3')
     if args.medic or args.retire:assert args.mode=='online' and args.clients==args.party==2
+    if args.interrupt_relay and not (args.loopback and args.mode=='online' and args.clients>=2):
+        parser.error('--interrupt-relay needs a loopback match with two or more clients')
     if args.retire:assert not any((args.medic,args.closing,args.fast_return,args.report))
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
     assert args.mode=='online' or args.clients==1
@@ -327,7 +330,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=13',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=14',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:
@@ -486,6 +489,8 @@ def run_game(opts,dest,accounts):
                 assert 'Night online profile verified' in raw
                 print('Profile approved and loaded',i,flush=True)
                 continue
+            if opts.interrupt_relay and any(f'Night relay authorized slot {slot} of' in raw for slot in (0,1)):
+                assert raw.count("Night relay resumed slot ")==1,"Failed to recover a dropped seat"
             assert 'Night online rehearsal completed' in raw
             if opts.fast_return:assert 'completed with instant return' in raw
             assert 'Night online verified' in raw

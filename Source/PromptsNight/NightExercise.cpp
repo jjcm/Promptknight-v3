@@ -677,10 +677,18 @@ void ANightPilot::Exercise(float Dt)
             FPlatformMisc::RequestExitWithStatus(false,1);
             return false;
         };
+        auto* H=Cast<ANightHUD>(GetHUD());
+        auto KeyEvent=[&](FKey Key,EInputEvent Event=IE_Pressed)
+        {
+            FInputKeyEventArgs Args{};
+            Args.Key=Key;
+            Args.Event=Event;
+            InputKey(Args);
+        };
+        auto Stroke=[&](FKey Key){KeyEvent(Key);KeyEvent(Key,IE_Released);};
         if(Match->Phase==ENightPhase::Countdown)
         {
             if(Match->LaunchAt<=0)return;
-            auto* H=Cast<ANightHUD>(GetHUD());
             const float Remain=Match->UntilLaunch();
             if(ScorePhoto==0 && Remain<7.5f)
             {
@@ -699,21 +707,38 @@ void ANightPilot::Exercise(float Dt)
                 Pointer(false);
                 if(!Require(Handled && HasDrop && HasMark && (At-Mark).Size()<105.,TEXT("map coordinate projection")))return;
                 Capture(TEXT("Selected"));
+                // Three ticks can land in the same rendered frame.
+                for(int I=0;I<3;++I)Stroke(EKeys::MouseScrollUp);
                 ++ScorePhoto;
             }
-            if(ScorePhoto==2 && Remain<5.4f)
+            if(ScorePhoto==2 && Remain<6.16f)
             {
+                const auto At=NightDestinations::Districts()[3].At;
+                const auto& Chart=H->ChartView;
+                const FVector2D UV(.5+At.Y/NightRules::MapWidth,.5-At.X/NightRules::MapWidth);
+                if(!Require(FMath::Abs(Chart.Span-.5*NightRules::MapWidth)<.1 &&
+                            Chart.Spot(UV).Equals(At,.1),TEXT("cursor fixed at 2x planning zoom")))return;
+                LastMouse=Chart.Frame.Lo+(Chart.Frame.Hi-Chart.Frame.Lo)*UV;
+                const auto Before=PreviousSignal;
+                Stroke(EKeys::MiddleMouseButton);
+                if(!Require(PreviousSignal>Before && (At-Mark).Size()<105.,TEXT("middle click on zoomed map")))return;
+                Capture(TEXT("Zoomed"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==3 && Remain<5.4f)
+            {
+                for(int I=0;I<3;++I)Stroke(EKeys::MouseScrollDown);
                 Invoke(TEXT("drop.reset"));
                 if(!Require(!HasDrop && HasMark,TEXT("reset to district")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==3 && Remain<4.7f)
+            if(ScorePhoto==4 && Remain<4.7f)
             {
                 Signal(FVector2D(190200.,0.));
                 if(!Require(HasDrop && ANightIsland::Height(Mark.X,Mark.Y)>0.,TEXT("water moved to dry land")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==4 && Remain<3.8f)
+            if(ScorePhoto==5 && Remain<3.8f)
             {
                 Signal(NightDestinations::Districts()[3].At);
                 const auto Prior=Mark;
@@ -721,11 +746,11 @@ void ANightPilot::Exercise(float Dt)
                 if(!Require((Prior-Mark).IsNearlyZero(),TEXT("reject stale round")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==5 && Remain<2.6f){Capture(TEXT("Boarding"));++ScorePhoto;}
+            if(ScorePhoto==6 && Remain<2.6f){Capture(TEXT("Boarding"));++ScorePhoto;}
         }
         else if(Match->Phase==ENightPhase::Drop && F)
         {
-            if(ScorePhoto==6 && Match->Elapsed()>.4f)
+            if(ScorePhoto==7 && Match->Elapsed()>.4f)
             {
                 const double Radius=(Mark-FVector2D(F->GetActorLocation())).Size();
                 if(!Require(!PointerFree && HasMark && FMath::Abs(Radius-980.)<45.,TEXT("deploy beside confirmed pin")))return;
@@ -734,50 +759,99 @@ void ANightPilot::Exercise(float Dt)
                 SetControlRotation(FRotator(-30.,44.,0.f));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==7 && Match->Elapsed()>1.f)
+            if(ScorePhoto==8 && Match->Elapsed()>1.f)
             {
                 const auto Before=Mark;
                 PingSight();
                 if(!Require(HasMark && (Before-Mark).Size()>200.,TEXT("sight marker")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==8 && Match->Elapsed()>1.28f)
+            if(ScorePhoto==9 && Match->Elapsed()>1.28f)
             {
                 if(!Require(Signals.Contains(Book->PlayerId) && Time()-LastPingCue<1.f,TEXT("sight ping cue")))return;
                 Capture(TEXT("PingFirst"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==9 && Match->Elapsed()>1.81f)
+            if(ScorePhoto==10 && Match->Elapsed()>1.81f)
             {
                 Capture(TEXT("Ping"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==10 && Match->Elapsed()>2.1f)
+            if(ScorePhoto==11 && Match->Elapsed()>2.1f)
             {
                 InputMap=true;Focus();Capture(TEXT("Map"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==11 && Match->Elapsed()>2.57f)
+            if(ScorePhoto==12 && Match->Elapsed()>2.28f)
             {
+                if(!Require(H && H->ChartView.Big && H->ChartView.Visible && H->ChartView.Pinned==0.,
+                            TEXT("reset planning zoom after deployment")))return;
+                const auto& Frame=H->ChartView.Frame;
+                LastMouse=(Frame.Hi+Frame.Lo)*.5;
+                for(int J=0;J<6;++J)Stroke(EKeys::MouseScrollUp);
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==13 && Match->Elapsed()>2.57f)
+            {
+                LastMouse=(H->ChartView.Frame.Lo+H->ChartView.Frame.Hi)*.5;
+                const auto Before=PreviousSignal;
+                Stroke(EKeys::MiddleMouseButton);
+                if(!Require(PreviousSignal>Before && Mark.Equals(H->ChartView.Eye,1.) &&
+                            H->ChartView.Pinned>0.,TEXT("full map pin in flight")))return;
+                LastMouse=H->ChartView.Frame.Lo-FVector2D(4.,4.);
+                const double Span=H->ChartView.Pinned;
+                Stroke(EKeys::MouseScrollUp);
+                if(!Require(Span==H->ChartView.Pinned,TEXT("ignore wheel beyond chart border")))return;
                 InputMap=false;Focus();
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==14 && Match->Elapsed()>2.82f)
+            {
                 Signal(Mark,false,843.);
                 if(!Require(Signals.Contains(Book->PlayerId) && Signals[Book->PlayerId].Above==843.,TEXT("roof marker height")))return;
                 ++ScorePhoto;
             }
-            if(ScorePhoto==12 && Match->Elapsed()>4.98f)
+            if(ScorePhoto==15 && Match->Elapsed()>4.98f)
             {
                 Capture(TEXT("PingQuiet"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==13 && Match->Elapsed()>5.38f)
+            if(ScorePhoto==16 && Match->Elapsed()>5.15f)
             {
+                if(!Require(H && H->ChartView.Visible && !H->ChartView.Big,TEXT("minimap visible")))return;
+                KeyEvent(EKeys::T);
+                const int PriorGun=F->Gun;
+                LastMouse=(H->ChartView.Frame.Lo+H->ChartView.Frame.Hi)*.5;
+                for(int J=0;J<3;++J)Stroke(EKeys::MouseScrollUp);
+                if(!Require(MiniHeld && PointerFree && !Playing() && F->Gun==PriorGun,TEXT("hold minimap, no weapon cycling")))return;
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==17 && Match->Elapsed()>5.48f)
+            {
+                const auto& Chart=H->ChartView;
+                if(!Require(Chart.Visible && !Chart.Big && Chart.Steps==3,TEXT("minimap zoom in")))return;
+                const FVector2D UV(.61,.57);
+                LastMouse=Chart.Frame.Lo+(Chart.Frame.Hi-Chart.Frame.Lo)*UV;
+                const auto Before=PreviousSignal;
+                Stroke(EKeys::MiddleMouseButton);
+                if(!Require(PreviousSignal>Before && Mark.Equals(Chart.Eye+FVector2D(-.07,.11)*Chart.Span,1.),
+                            TEXT("minimap world point")))return;
+                Capture(TEXT("MiniZoom"));
+                ++ScorePhoto;
+            }
+            if(ScorePhoto==18 && Match->Elapsed()>5.86f)
+            {
+                const auto& Chart=H->ChartView;
+                for(int J=0;J<3;++J)Stroke(EKeys::MouseScrollDown);
+                KeyEvent(EKeys::T,IE_Released);
+                if(!Require(!MiniHeld && !PointerFree && Playing() && Chart.Steps==0,TEXT("zoom out and release minimap")))return;
                 Invoke(TEXT("remove_mark"));
                 if(!Require(!HasMark && Signals.IsEmpty(),TEXT("clear marker")))return;
                 const FVector2D Start(-12000.,57000.);
                 if(!Require(NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4000.)) &&
                     !NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4001.)) &&
                     NightRules::GroundMarker(Start,Start),TEXT("50 m ground badge boundary")))return;
-                UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear"));
+                UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear, cursor zoom and middle click on both maps"));
                 if(!FParse::Param(FCommandLine::Get(),TEXT("NightReportMute")))FPlatformMisc::RequestExit(false);
                 else
                 {
@@ -789,13 +863,13 @@ void ANightPilot::Exercise(float Dt)
                 ++ScorePhoto;
             }
             auto* Audio=GetWorld()->GetSubsystem<UNightSound>();
-            if(ScorePhoto==14 && Match->Elapsed()>6.21f)
+            if(ScorePhoto==19 && Match->Elapsed()>6.21f)
             {
                 if(!Require(Audio->ReportSilent(),TEXT("match report mutes field mix")))return;
                 Invoke(TEXT("spectate"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==15 && Match->Elapsed()>7.f)
+            if(ScorePhoto==20 && Match->Elapsed()>7.f)
             {
                 if(!Require(Audio->ListeningToField(),TEXT("Watch restores field mix")))return;
                 auto Press=[&](FKey Ch)
@@ -815,7 +889,7 @@ void ANightPilot::Exercise(float Dt)
                 Invoke(TEXT("back"));
                 ++ScorePhoto;
             }
-            if(ScorePhoto==16 && Match->Elapsed()>7.5f)
+            if(ScorePhoto==21 && Match->Elapsed()>7.5f)
             {
                 if(!Require(Audio->ReportSilent(),TEXT("back restores quiet report")))return;
                 UE_LOG(LogTemp,Display,TEXT("Night report mix and spectator keys passed"));
@@ -1914,6 +1988,23 @@ void ANightPilot::Exercise(float Dt)
         {
             const auto Dir=B->GetActorLocation()-F->GetActorLocation();
             SetControlRotation(Dir.Rotation());
+            // Keep a reproducible guest view of both drops, from across
+            // the fight and just before the server accepts the shared claim.
+            static int PrizeViews=0;
+            static double DefeatedAt=0.;
+            if(FApp::CanEverRender() && !AskedForPrize)
+            {
+                if(!PrizeViews){DefeatedAt=Time();PrizeViews=1;}
+                if(Time()-DefeatedAt<.42f)return;
+                if(PrizeViews==1){Capture(TEXT("RewardWide"));++PrizeViews;}
+                if(PrizeViews==2 && Dir.Size2D()<490){Capture(TEXT("RewardNear"));++PrizeViews;}
+                if(PrizeViews==3 && F->NearbyPrize()==Job)
+                {
+                    Capture(TEXT("RewardReach"));
+                    ++PrizeViews;
+                    return;
+                }
+            }
             if(Dir.Size2D()>150)F->AddMovementInput(Dir.GetSafeNormal2D(),1,true);
             if(F->NearbyPrize()==Job && !AskedForPrize)
             {

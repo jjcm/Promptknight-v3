@@ -1,6 +1,5 @@
 #include "NightRockFace.h"
 #include "NightScarpKit.inl"
-
 // Mirror Flats: sea-floor limestone folded on edge beside a salt lake. Tall
 // creased plates stand in ranks, split now and then by a long cleft. Loose
 // flights of cupped ledges climb across them, each shelf its own length and

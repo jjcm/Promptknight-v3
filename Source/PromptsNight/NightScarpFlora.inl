@@ -560,104 +560,24 @@ inline void Vines(FBush& B,int32 N,double Len,const FC& A,const FC& Z)
     }
 }
 
+// Old wild tea of the ledges: a curved trunk on gripping roots, staggered
+// boughs under shingled cushions of leaf, and cascades over the lip.
+// Built in NightTeaBoughs.inl.
+#include "NightTeaBoughs.inl"
+
 inline void Tea(FBush& B)
 {
-    const FRootFrame& F=B.F;
-    const double Tall=B.R(2.3,2.9),Lean=B.Dice.Pm(.35)+.2*F.Wind;
-    B.Heart=B.At(0.,Lean*.5,Tall*.45);
-    const FV Fork=B.At(.1,Lean*.4,Tall*.36);
-    B.Stem(B.Foot(),B.At(.3,-Lean*.5,Tall*.15),Fork,.15,.10);
-    // Crown, two shoulders at unlike heights, and a low skirt.
-    struct FTier { double X,Y,Z,R; };
-    const double W=F.Wind;
-    const FTier Tiers[5]={
-        {.05,Lean,Tall*.92,.78},
-        {.15,Lean+W*.95,Tall*.68,.66},
-        {.05,Lean-W*.85,Tall*.56,.60},
-        {.55,Lean+W*.15,Tall*.50,.52},
-        {.35,-W*1.05+Lean*.3,Tall*.27,.46}};
-    const int32 N=B.Lead()?5:4;
-    for(int32 K=0;K<N;++K)
-    {
-        const FTier& T=Tiers[K];
-        const double Rr=T.R*B.R(.88,1.12);
-        const FV C=B.At(T.X+B.Dice.Pm(.1),T.Y+B.Dice.Pm(.15),T.Z+B.Dice.Pm(.12),Rr*.6);
-        if(K<4)B.Stem(Fork,(Fork+C)*.5-Zup(B.S(.12)),C,K==0?.10:.07,.04);
-        FClump O=B.Mass(C,Rr*.85,Rr*1.1,Rr*.78,B.R(0.,3.));
-        const double Hi=T.Z/Tall;
-        O.Low=Mix(B.L.Deep,B.L.Mid,.3*Hi);
-        O.Mid=Mix(B.L.Mid,B.L.Deep,.5*(1.-Hi));
-        O.High=Mix(B.L.Mid,Mix(B.L.Tip,B.L.Accent,.4*F.Hue),.35+.65*Hi);
-        O.Jag=.38; O.Droop=.3;
-        B.Put(O);
-        B.Fringe(O,B.Lead()?5:3,.5,.17,O.Mid,O.High,.35,K<3 && B.Lead()?2:0);
-        if(!F.bFar && K<2)
-        {
-            // New growth standing off the top.
-            for(int32 J=0;J<3;++J)
-            {
-                const FV P0=C+Zup(O.Rz*.6)+F.Dir(B.Q(-.2,.3),B.Q(-.4,.4),0.)*F.Size;
-                Spray(B.M,P0,P0+F.Dir(.2,B.Q(-.5,.5),1.).GetSafeNormal()*B.S(B.Q(.35,.55)),B.S(.12),B.L.Tip,B.L.Accent,J*2.,.6);
-            }
-        }
-    }
-    Vines(B,B.Lead()?3:2,B.Lead()?2.6:1.7,Mix(B.L.Deep,B.L.Mid,.6),B.L.Tip);
+    TeaGrove::Raise(B);
 }
 
-// Dwarf mountain pine, combed by the wind: a leaning trunk, boughs streaming
-// to leeward in flattening tiers, snow along their backs.
+// Dwarf mountain pine of the rock shelves: twisted warm bark gripping the
+// perch, several boughs each bearing drooping sprays under lobed snow, and
+// a wind-combed habit on exposed faces. Built in NightSnowBoughs.inl.
+#include "NightSnowBoughs.inl"
+
 inline void Pine(FBush& B)
 {
-    const FRootFrame& F=B.F;
-    const double W=F.Wind,Tall=B.R(2.1,2.7),Sweep=B.R(.9,1.4)*W;
-    B.Heart=B.At(0.,Sweep*.5,Tall*.4);
-    const FV A=B.Foot(),Cn=B.At(.45,-.25*W,Tall*.45),Top=B.At(.25,Sweep,Tall*.95,.4);
-    B.Stem(A,Cn,Top,.17,.06);
-    const int32 N=B.Lead()?5:4;
-    for(int32 K=0;K<N;++K)
-    {
-        const double T=K/double(N-1);              // 0 low .. 1 top
-        const FV From=Bez(A,Cn,Top,.3+.68*T);
-        const bool bBack=K==1;
-        const double Reach=(bBack?-.55:Lerp(1.55,.45,T))*B.R(.85,1.15)*W;
-        const double Outw=B.R(.1,.5)*(K%2?1.:.4);
-        const FV C=From+(F.Out*Outw+F.Side*(Reach*.62)+Zup(.12-.1*(1.-T)))*F.Size;
-        const double Len=.5+Ab(Reach)*.48,Rz=Lerp(.30,.36,T)*B.R(.9,1.15);
-        if(K<N-1)B.Stem(From,(From+C)*.5-Zup(B.S(.15)),C+F.Side*(Reach*.3*F.Size),.08,.03);
-        FClump O=B.Mass(C,.55+.15*(1.-T),Len,Rz,B.Dice.Pm(.25));
-        // Pads lift toward their leeward tips.
-        O.Ay=(F.Side+Zup(.16*W)).GetSafeNormal();
-        O.Az=(O.Ax^O.Ay).GetSafeNormal();
-        if(O.Az.Z<0.)O.Az=O.Az*-1.;
-        O.Jag=.45; O.Droop=.55; O.Under=.6;
-        O.Mid=Mix(B.L.Deep,B.L.Mid,.55+.45*T);
-        O.High=Mix(B.L.Mid,B.L.Tip,.4+.6*T);
-        B.Put(O);
-        // Snow lying on the windward half of the pad.
-        const bool bSnow=B.Dice.Odds(.8);
-        if(bSnow && K!=1)
-        {
-            FClump Sn1=O;
-            Sn1.C=C+O.Az*(O.Rz*.62)-F.Side*(W*O.Ry*.15);
-            Sn1.Rx*=.72; Sn1.Ry*=.7; Sn1.Rz*=.5; Sn1.Under=.3; Sn1.Jag=.35; Sn1.Lobes=F.bFar?6:8;
-            Sn1.Low=B.L.Accent2; Sn1.Mid=Mix(B.L.Accent2,B.L.Accent,.6); Sn1.High=B.L.Accent;
-            Sn1.Seed^=0x55u; Sn1.bFull=false;
-            B.Put(Sn1);
-        }
-        // Needles streaming off the tip.
-        FDice D(O.Seed);
-        const int32 Nn=F.bFar?2:5;
-        const double Way=bBack?-W:W;
-        for(int32 J=0;J<Nn;++J)
-        {
-            const double Sp=(J/double(Nn-1)-.5);
-            const FV P0=C+F.Side*(Way*O.Ry*.55)+F.Out*(Sp*O.Rx*1.1);
-            const FV Dir=(F.Side*Way+F.Out*(Sp*.9+.15)+Zup(D.In(-.25,.2))).GetSafeNormal();
-            Spray(B.M,P0,P0+Dir*B.S(D.In(.45,.75)),B.S(F.bFar?.2:.14),O.Mid,O.High,D.In(0.,3.),.6);
-        }
-    }
-    // Leader.
-    Spray(B.M,Top-Zup(B.S(.2)),Top+(F.Side*(.35*W)+Zup(.6))*F.Size,B.S(.2),B.L.Mid,B.L.Tip,.5);
+    SnowPine::Raise(B);
 }
 
 // A head of blossom: a bright lobed knot with petals standing off it.
@@ -947,6 +867,7 @@ inline void Accent(FBush& B,int32 Region)
     const uint32 Sd=F.Seed;
     switch(Region)
     {
+    case 0: TeaGrove::Sapling(B);return;
     case 6:
         for(int32 K=0;K<(F.bFar?2:4);++K)
         {
@@ -999,7 +920,7 @@ inline void Grow(FFloraMesh& M,const FRootFrame& F,int32 Region)
     default: Myrtle(B);break;
     }
     // A fringe of growth along the lip ties root to stone.
-    if(Region!=6 && Region!=4 && B.Lead() && !F.bFar)
+    if(Region!=6 && Region!=4 && Region!=0 && B.Lead() && !F.bFar)
     {
         const FC A=Region==1?B.L.Deep:(Region==3?Mul(B.L.Mantle,.8):B.L.Deep);
         const FC Z=Region==1?B.L.Mid:(Region==3?B.L.Accent:B.L.Tip);
@@ -1015,4 +936,6 @@ inline void Sprout(FFloraMesh& M,const FRootFrame& F,int32 Region)
 }
 }
 }
+
+#include "NightScarpPatina.inl"
 #endif
