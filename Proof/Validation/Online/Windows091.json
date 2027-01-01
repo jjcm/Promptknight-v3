@@ -1,0 +1,168 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.9.1",
+  "sha256": "91a1877338d29fe5578e0fea1ca8055d5ebc53c8e5a583191cde8e95d1553278",
+  "fresh": {
+    "renderer": "Direct3D 11",
+    "runtime": "Wine with DXVK",
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true,
+    "ran_seconds": 15.38,
+    "locker_seconds": 2.04,
+    "lobby_seconds": 5.16,
+    "loaded": [
+      "PromptsNight-Windows.pak",
+      "PromptsNight-Windows.ucas",
+      "PromptsNight-Windows.utoc"
+    ],
+    "trial_count": 35,
+    "archive": "PromptKnight-0.9.1-Windows-x86_64.zip",
+    "version": "0.9.1",
+    "bytes": 1123167989,
+    "sha256": "91a1877338d29fe5578e0fea1ca8055d5ebc53c8e5a583191cde8e95d1553278",
+    "platform": "Windows x86_64",
+    "build": "Shipping",
+    "assets": {
+      "pak": 2224,
+      "utoc": 2024
+    },
+    "loose_files": 37
+  },
+  "authenticode": {
+    "PromptKnight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:38:16 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "b21cd04b77bde90eb83cbda14e94f8f4d1a9cb3c1c4f1ccae5034993f7ed2b12"
+    },
+    "PromptsNight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:42:49 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "e881a0d6d7c446c84232d7a946aa4bd196764a9c4b066a9ff800017418c2bad9"
+    },
+    "PromptsNight-Win64-Shipping.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Jan  1 05:30:03 2027 GMT",
+      "digest": "SHA256",
+      "sha256": "a77010d8f0047aacd8241a27670e94837c304363303a2ee03f232b1005ae1791"
+    }
+  },
+  "nativeWindows": false,
+  "runtime": "Wine with DXVK",
+  "updates": [
+    {
+      "previous": "0.9.0",
+      "bytes": 47743594,
+      "timingSeconds": 10.81,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.9",
+      "bytes": 56054854,
+      "timingSeconds": 11.0,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.8",
+      "bytes": 57859899,
+      "timingSeconds": 10.91,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.7",
+      "bytes": 62885393,
+      "timingSeconds": 11.07,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.6",
+      "bytes": 63419699,
+      "timingSeconds": 11.14,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.5",
+      "bytes": 63432898,
+      "timingSeconds": 10.69,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.4",
+      "bytes": 63466709,
+      "timingSeconds": 10.68,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.3",
+      "bytes": 64226788,
+      "timingSeconds": 11.43,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ]
+}

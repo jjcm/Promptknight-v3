@@ -955,21 +955,22 @@ void FUI::InGame()
         const double A=FMath::FindDeltaAngleDegrees(Who->Sight().Yaw,Burst.Yaw)/360.;
         const double Kick=FMath::Exp(-Age*9.);
         const double Radius=156.+Kick*9.;
-        const double Alpha=(.45+.55*Burst.Strength)*(1.-FMath::SmoothStep(.44,double(NightRules::ShotLife),Age));
+        const double Size=.30+.70*Burst.Strength;
+        const double Alpha=(.29+.71*Burst.Strength)*(1.-FMath::SmoothStep(.44,double(NightRules::ShotLife),Age));
         const Point Forward(sin(2.*PI*A),-cos(2.*PI*A));
         const Point Side(-Forward.Y,Forward.X),At=Point(800,450)+Forward*Radius;
         const C Shade=Tint(Night,.79*Alpha),Amber=Hue(0xffaa35,Alpha),Core=Hue(0xffefbd,Alpha);
-        const double Span=.017+.008*Burst.Strength;
-        Arc(800,450,Radius,Shade,A-Span,A+Span,8.);
-        Arc(800,450,Radius,Amber,A-Span,A+Span,4.);
+        const double Span=.025*Size;
+        Arc(800,450,Radius,Shade,A-Span,A+Span,8.*Size);
+        Arc(800,450,Radius,Amber,A-Span,A+Span,4.*Size);
         auto Arrow=[&](double D,double W,C Color)
         {
-            Tri(At+Forward*D,At-Side*W-Forward*3.,At+Side*W-Forward*3.,Color,Color,Color);
+            Tri(At+Forward*(D*Size),At-(Side*W+Forward*3.)*Size,At+(Side*W-Forward*3.)*Size,Color,Color,Color);
         };
         Arrow(17.+Kick*4.,11.,Shade);
         Arrow(13.+Kick*4.,8.,Amber);
         Arrow(7.+Kick*4.,4.5,Core);
-        if(Kick>.04)Arc(800,450,Radius-12.+5.*Kick,Tint(Core,Kick*Alpha),A-.01,A+.01,2.8);
+        if(Kick>.04)Arc(800,450,Radius-(12.-5.*Kick)*Size,Tint(Core,Kick*Alpha),A-.01*Size,A+.01*Size,2.8*Size);
     }
     Vitals(Who);
     if(!Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);

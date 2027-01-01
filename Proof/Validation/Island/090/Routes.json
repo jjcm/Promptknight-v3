@@ -1,0 +1,817 @@
+{
+  "samples": [
+    {
+      "section": "Jade shoulder",
+      "endpoints": [
+        [
+          392,
+          458
+        ],
+        [
+          462,
+          455
+        ]
+      ],
+      "original": 272.5,
+      "now": 568.4
+    },
+    {
+      "section": "Paired gates",
+      "endpoints": [
+        [
+          446,
+          452
+        ],
+        [
+          482,
+          477
+        ]
+      ],
+      "original": 175.6,
+      "now": 233.7
+    },
+    {
+      "section": "Eaves",
+      "endpoints": [
+        [
+          516,
+          446
+        ],
+        [
+          557,
+          441
+        ]
+      ],
+      "original": 161.7,
+      "now": 255.1
+    },
+    {
+      "section": "Heron's steps",
+      "endpoints": [
+        [
+          410,
+          552
+        ],
+        [
+          446,
+          583
+        ]
+      ],
+      "original": 185.5,
+      "now": 237.7
+    },
+    {
+      "section": "Potter's shelf",
+      "endpoints": [
+        [
+          445,
+          581
+        ],
+        [
+          477,
+          640
+        ]
+      ],
+      "original": 274.6,
+      "now": 352.3
+    },
+    {
+      "section": "Folded fan",
+      "endpoints": [
+        [
+          539,
+          585
+        ],
+        [
+          584,
+          567
+        ]
+      ],
+      "original": 196.8,
+      "now": 354.6
+    },
+    {
+      "section": "First cup",
+      "endpoints": [
+        [
+          614,
+          466
+        ],
+        [
+          568,
+          437
+        ]
+      ],
+      "original": 218.0,
+      "now": 429.2
+    },
+    {
+      "section": "Spillway",
+      "endpoints": [
+        [
+          612,
+          544
+        ],
+        [
+          643,
+          514
+        ]
+      ],
+      "original": 163.0,
+      "now": 179.7
+    },
+    {
+      "section": "Great divide",
+      "endpoints": [
+        [
+          658,
+          159
+        ],
+        [
+          760,
+          130
+        ]
+      ],
+      "original": 434.3,
+      "now": 773.2
+    },
+    {
+      "section": "Call of snow",
+      "endpoints": [
+        [
+          597,
+          139
+        ],
+        [
+          662,
+          134
+        ]
+      ],
+      "original": 260.9,
+      "now": 459.7
+    },
+    {
+      "section": "Cold needle",
+      "endpoints": [
+        [
+          728,
+          203
+        ],
+        [
+          794,
+          137
+        ]
+      ],
+      "original": 411.3,
+      "now": 689.4
+    },
+    {
+      "section": "Sleet saddle",
+      "endpoints": [
+        [
+          560,
+          264
+        ],
+        [
+          646,
+          273
+        ]
+      ],
+      "original": 343.0,
+      "now": 444.2
+    },
+    {
+      "section": "East peak",
+      "endpoints": [
+        [
+          598,
+          444
+        ],
+        [
+          669,
+          391
+        ]
+      ],
+      "original": 371.3,
+      "now": 518.6
+    },
+    {
+      "section": "Signal ice",
+      "endpoints": [
+        [
+          686,
+          291
+        ],
+        [
+          733,
+          287
+        ]
+      ],
+      "original": 186.4,
+      "now": 249.7
+    },
+    {
+      "section": "Glass vanguard",
+      "endpoints": [
+        [
+          525,
+          120
+        ],
+        [
+          574,
+          94
+        ]
+      ],
+      "original": 228.3,
+      "now": 232.4
+    },
+    {
+      "section": "Foxglove gorge",
+      "endpoints": [
+        [
+          223,
+          217
+        ],
+        [
+          317,
+          184
+        ]
+      ],
+      "original": 410.9,
+      "now": 587.2
+    },
+    {
+      "section": "Dry well",
+      "endpoints": [
+        [
+          296,
+          214
+        ],
+        [
+          346,
+          228
+        ]
+      ],
+      "original": 210.5,
+      "now": 379.0
+    },
+    {
+      "section": "Trailing petals",
+      "endpoints": [
+        [
+          329,
+          153
+        ],
+        [
+          404,
+          173
+        ]
+      ],
+      "original": 316.8,
+      "now": 343.3
+    },
+    {
+      "section": "Hidden bridge",
+      "endpoints": [
+        [
+          457,
+          153
+        ],
+        [
+          501,
+          109
+        ]
+      ],
+      "original": 237.5,
+      "now": 381.4
+    },
+    {
+      "section": "Shibori",
+      "endpoints": [
+        [
+          333,
+          305
+        ],
+        [
+          404,
+          284
+        ]
+      ],
+      "original": 303.7,
+      "now": 389.9
+    },
+    {
+      "section": "Three moons",
+      "endpoints": [
+        [
+          454,
+          311
+        ],
+        [
+          503,
+          270
+        ]
+      ],
+      "original": 251.1,
+      "now": 385.6
+    },
+    {
+      "section": "Old silk",
+      "endpoints": [
+        [
+          507,
+          263
+        ],
+        [
+          532,
+          223
+        ]
+      ],
+      "original": 189.4,
+      "now": 344.0
+    },
+    {
+      "section": "Long fire",
+      "endpoints": [
+        [
+          101,
+          441
+        ],
+        [
+          183,
+          429
+        ]
+      ],
+      "original": 329.2,
+      "now": 771.5
+    },
+    {
+      "section": "Fire lookout",
+      "endpoints": [
+        [
+          43,
+          494
+        ],
+        [
+          112,
+          499
+        ]
+      ],
+      "original": 270.8,
+      "now": 474.0
+    },
+    {
+      "section": "Hollow tooth",
+      "endpoints": [
+        [
+          235,
+          421
+        ],
+        [
+          292,
+          393
+        ]
+      ],
+      "original": 258.1,
+      "now": 393.2
+    },
+    {
+      "section": "Badger gulch",
+      "endpoints": [
+        [
+          317,
+          381
+        ],
+        [
+          354,
+          353
+        ]
+      ],
+      "original": 183.7,
+      "now": 254.2
+    },
+    {
+      "section": "Old shingle",
+      "endpoints": [
+        [
+          228,
+          505
+        ],
+        [
+          269,
+          503
+        ]
+      ],
+      "original": 156.9,
+      "now": 269.5
+    },
+    {
+      "section": "Woodcut",
+      "endpoints": [
+        [
+          319,
+          544
+        ],
+        [
+          369,
+          537
+        ]
+      ],
+      "original": 198.5,
+      "now": 218.1
+    },
+    {
+      "section": "Beech bend",
+      "endpoints": [
+        [
+          306,
+          461
+        ],
+        [
+          349,
+          430
+        ]
+      ],
+      "original": 209.6,
+      "now": 265.1
+    },
+    {
+      "section": "Sundial",
+      "endpoints": [
+        [
+          64,
+          695
+        ],
+        [
+          135,
+          627
+        ]
+      ],
+      "original": 388.5,
+      "now": 801.8
+    },
+    {
+      "section": "Shale maze",
+      "endpoints": [
+        [
+          220,
+          704
+        ],
+        [
+          281,
+          647
+        ]
+      ],
+      "original": 326.6,
+      "now": 730.0
+    },
+    {
+      "section": "Salt wind",
+      "endpoints": [
+        [
+          128,
+          575
+        ],
+        [
+          163,
+          547
+        ]
+      ],
+      "original": 175.8,
+      "now": 362.1
+    },
+    {
+      "section": "Pomegranate",
+      "endpoints": [
+        [
+          249,
+          838
+        ],
+        [
+          294,
+          769
+        ]
+      ],
+      "original": 337.1,
+      "now": 565.3
+    },
+    {
+      "section": "Chalice",
+      "endpoints": [
+        [
+          313,
+          678
+        ],
+        [
+          360,
+          684
+        ]
+      ],
+      "original": 188.2,
+      "now": 358.7
+    },
+    {
+      "section": "Sky bowl",
+      "endpoints": [
+        [
+          366,
+          723
+        ],
+        [
+          405,
+          768
+        ]
+      ],
+      "original": 230.5,
+      "now": 582.5
+    },
+    {
+      "section": "Devil's hook",
+      "endpoints": [
+        [
+          385,
+          926
+        ],
+        [
+          384,
+          855
+        ]
+      ],
+      "original": 277.0,
+      "now": 531.5
+    },
+    {
+      "section": "Hill fort",
+      "endpoints": [
+        [
+          445,
+          777
+        ],
+        [
+          462,
+          824
+        ]
+      ],
+      "original": 207.3,
+      "now": 350.3
+    },
+    {
+      "section": "Millstone",
+      "endpoints": [
+        [
+          480,
+          874
+        ],
+        [
+          504,
+          818
+        ]
+      ],
+      "original": 248.4,
+      "now": 350.5
+    },
+    {
+      "section": "Windward",
+      "endpoints": [
+        [
+          596,
+          931
+        ],
+        [
+          577,
+          861
+        ]
+      ],
+      "original": 294.7,
+      "now": 1008.1
+    },
+    {
+      "section": "Rook",
+      "endpoints": [
+        [
+          652,
+          867
+        ],
+        [
+          661,
+          803
+        ]
+      ],
+      "original": 254.2,
+      "now": 403.5
+    },
+    {
+      "section": "Ochre rampart",
+      "endpoints": [
+        [
+          562,
+          739
+        ],
+        [
+          606,
+          775
+        ]
+      ],
+      "original": 222.4,
+      "now": 407.8
+    },
+    {
+      "section": "Thistle",
+      "endpoints": [
+        [
+          535,
+          711
+        ],
+        [
+          581,
+          708
+        ]
+      ],
+      "original": 182.5,
+      "now": 284.6
+    },
+    {
+      "section": "Grass cairn",
+      "endpoints": [
+        [
+          468,
+          731
+        ],
+        [
+          498,
+          686
+        ]
+      ],
+      "original": 215.8,
+      "now": 258.6
+    },
+    {
+      "section": "Blue causeway",
+      "endpoints": [
+        [
+          854,
+          756
+        ],
+        [
+          775,
+          759
+        ]
+      ],
+      "original": 301.6,
+      "now": 450.6
+    },
+    {
+      "section": "Sunken abbey",
+      "endpoints": [
+        [
+          712,
+          794
+        ],
+        [
+          759,
+          808
+        ]
+      ],
+      "original": 198.2,
+      "now": 204.7
+    },
+    {
+      "section": "Split reef",
+      "endpoints": [
+        [
+          842,
+          674
+        ],
+        [
+          912,
+          685
+        ]
+      ],
+      "original": 279.8,
+      "now": 326.5
+    },
+    {
+      "section": "Twin reefs",
+      "endpoints": [
+        [
+          674,
+          605
+        ],
+        [
+          712,
+          640
+        ]
+      ],
+      "original": 197.2,
+      "now": 274.3
+    },
+    {
+      "section": "Green glass",
+      "endpoints": [
+        [
+          638,
+          741
+        ],
+        [
+          684,
+          759
+        ]
+      ],
+      "original": 204.1,
+      "now": 368.0
+    },
+    {
+      "section": "Standing wave",
+      "endpoints": [
+        [
+          748,
+          546
+        ],
+        [
+          804,
+          559
+        ]
+      ],
+      "original": 230.5,
+      "now": 380.4
+    },
+    {
+      "section": "Willow wall",
+      "endpoints": [
+        [
+          721,
+          303
+        ],
+        [
+          784,
+          265
+        ]
+      ],
+      "original": 351.0,
+      "now": 629.8
+    },
+    {
+      "section": "Lantern notch",
+      "endpoints": [
+        [
+          799,
+          331
+        ],
+        [
+          864,
+          280
+        ]
+      ],
+      "original": 325.0,
+      "now": 499.8
+    },
+    {
+      "section": "Crescent",
+      "endpoints": [
+        [
+          763,
+          417
+        ],
+        [
+          811,
+          430
+        ]
+      ],
+      "original": 201.1,
+      "now": 336.0
+    },
+    {
+      "section": "Marsh crown",
+      "endpoints": [
+        [
+          844,
+          501
+        ],
+        [
+          903,
+          488
+        ]
+      ],
+      "original": 243.4,
+      "now": 321.1
+    },
+    {
+      "section": "Night owl",
+      "endpoints": [
+        [
+          700,
+          421
+        ],
+        [
+          742,
+          405
+        ]
+      ],
+      "original": 183.1,
+      "now": 185.6
+    }
+  ],
+  "mainlandFraction": 0.96378,
+  "medianRatio": 1.582,
+  "over25": 46
+}

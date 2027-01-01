@@ -27,15 +27,17 @@ void ANightPilot::Signal(FVector2D Spot,bool Remove,double Above)
     const bool MapOpen=State->Phase==ENightPhase::Countdown;
     if(MapOpen && (State->Practice || !State->CanChooseDrop(Book->PlayerId) ||
                    State->LaunchAt<=0 || State->UntilLaunch()<=0))return;
-    if(!MapOpen && (!Fighter() || Position>0 || Watching))return;
+    if(!MapOpen && (Position>0 || (!SquadWatching && (Watching || !Fighter()))))return;
     if(Spot.ContainsNaN() || !NightRules::CanMark(Spot))return;
     ServerSignal(State->RoundStamp(),FVector(Spot,MapOpen?0.:FMath::Clamp(Above,0.,10000.)),MapOpen,Remove);
 }
 
 void ANightPilot::PingSight()
 {
-    ANightFighter* Self=Fighter();
-    if(!Self || !Self->Alive() || !Playing())return;
+    // Trace from the viewed teammate's camera but send the eliminated
+    // player's own seat and colour. Post-match spectators have no live seat.
+    ANightFighter* Self=SquadWatching?Viewing():Fighter();
+    if(!Self || !Self->Alive() || (!SquadWatching && !Playing()))return;
     FVector Start;
     FRotator Rotation;
     GetPlayerViewPoint(Start,Rotation);
@@ -69,7 +71,8 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
         Mode->SetDrop(*this,FVector2D(Spot),Remove);
     }
     else if((State->Phase==ENightPhase::Battle || State->Phase==ENightPhase::Drop) &&
-        ActiveRound && Fighter() && Fighter()->Alive())
+        ActiveRound && Fighter() && (Fighter()->Alive() ||
+            (SquadId!=0 && Fighter()->Place>0 && !Fighter()->ScoreIssued)))
     {
         PreviousSignal=Now;
         Mode->BroadcastSignal(*this,FVector2D(Spot),Remove,true,Spot.Z);

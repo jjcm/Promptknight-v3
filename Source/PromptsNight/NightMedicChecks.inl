@@ -200,6 +200,11 @@
         if(F->Alive() || State->Alive!=AliveAtStart-1 || ANightAmbulance::PatientFor(*Partner) ||
            Bay->Start(*Partner,830) || F->TokenRecovered)
         {Fail(TEXT("ambulance accepted missing token"));return true;}
+        const FVector2D Pin(Bay->GetActorLocation());
+        P.Signal(Pin);
+        if(!P.SquadWatching || !P.HasMark || !P.Mark.Equals(Pin,1.))
+        {Fail(TEXT("eliminated squadmate could not ping"));return true;}
+        UE_LOG(LogTemp,Display,TEXT("Night rescue verified a ping after elimination"));
         NextDrill();
     }
     else if(Drill==6 && Age>1.5 && !F->TokenRecovered)

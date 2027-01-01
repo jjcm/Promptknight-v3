@@ -1,4 +1,5 @@
 #include "NightOnline.h"
+#include "NightDiagnostics.h"
 #include "NightRemote.h"
 #include "NightBook.h"
 #include "NightPilot.h"
@@ -20,8 +21,41 @@ THIRD_PARTY_INCLUDES_END
 
 using namespace NightRemote;
 
+enum class ENightAssetIssue : uint8
+{
+    None, Transport, Http, Header, Size, Digest, Portrait, Package, Write, Replace
+};
+
 namespace NightCloud
 {
+    using Issue=ENightAssetIssue;
+    static const char* Reason(Issue Problem)
+    {
+        switch(Problem)
+        {
+            case Issue::Transport:return "skin transport failed (http, bytes)";
+            case Issue::Http:return "skin HTTP rejected (http, bytes)";
+            case Issue::Header:return "skin checksum header mismatch (http, bytes)";
+            case Issue::Size:return "skin size rejected (http, bytes)";
+            case Issue::Digest:return "skin data checksum mismatch (http, bytes)";
+            case Issue::Portrait:return "skin PNG rejected (http, bytes)";
+            case Issue::Package:return "skin package rejected (http, bytes)";
+            case Issue::Write:return "skin cache write failed (http, bytes)";
+            case Issue::Replace:return "skin cache replace failed (http, bytes)";
+            default:return "skin verified (http, bytes)";
+        }
+    }
+    static const TCHAR* Notice(Issue Problem)
+    {
+        switch(Problem)
+        {
+            case Issue::Write:
+            case Issue::Replace:return TEXT("Can't save skin. Check disk space and permissions.");
+            case Issue::Transport:
+            case Issue::Http:return TEXT("Skin download interrupted. Retrying…");
+            default:return TEXT("Skin check failed. Downloading again…");
+        }
+    }
     static bool Valid(const FNightJob& Item)
     {
         return Item.Id.StartsWith(TEXT("p")) && Hex(Item.Id.Mid(1),32) &&
@@ -44,18 +78,22 @@ namespace NightCloud
         V.Lane=Str(Row,TEXT("lane"));V.Reference=Flag(Row,TEXT("hasReference"));
         return V;
     }
-    static bool Check(const FNightJob& Item,bool Photo,const TArray<uint8>& Bytes)
+    static Issue Validate(const FNightJob& Item,bool Photo,const TArray<uint8>& Bytes)
     {
-        if(Bytes.Num()<8 || Bytes.Num()>(Photo?2:44)*1024*1024)return false;
+        if(Bytes.Num()<8 || Bytes.Num()>(Photo?2:44)*1024*1024)return Issue::Size;
         uint8 Hash[SHA256_DIGEST_LENGTH];
         if(!SHA256(Bytes.GetData(),Bytes.Num(),Hash) ||
-           !BytesToHex(Hash,UE_ARRAY_COUNT(Hash)).Equals(Photo?Item.Portrait:Item.Digest,ESearchCase::IgnoreCase))return false;
+           !BytesToHex(Hash,UE_ARRAY_COUNT(Hash)).Equals(Photo?Item.Portrait:Item.Digest,ESearchCase::IgnoreCase))return Issue::Digest;
         if(Photo)
         {
             constexpr uint8 Signature[]={137,80,78,71,13,10,26,10};
-            return FMemory::Memcmp(Bytes.GetData(),Signature,8)==0;
+            return FMemory::Memcmp(Bytes.GetData(),Signature,8)==0?Issue::None:Issue::Portrait;
         }
-        return UWardrobe::CheckPackage(Item.Id,Bytes);
+        return UWardrobe::CheckPackage(Item.Id,Bytes)?Issue::None:Issue::Package;
+    }
+    static bool Check(const FNightJob& Item,bool Photo,const TArray<uint8>& Bytes)
+    {
+        return Validate(Item,Photo,Bytes)==Issue::None;
     }
 }
 
@@ -452,6 +490,16 @@ UTexture2D* UNightOnline::LabPortrait(const FString& Key)
     }
     return nullptr;
 }
+// A failed background preview must never replace a party error or leave
+// a warning behind after a later poll, a new selection or a successful retry.
+FString UNightOnline::SkinNotice() const
+{
+    if(!Book || SkinReady() || RetryAssets.IsEmpty())return {};
+    const FString* Keys[]={&Book->Selected,&PendingEquip,&BlenderPick};
+    for(const FString* Key:Keys)
+        if(const auto* Retry=RetryAssets.Find(*Key);Retry && !Retry->Notice.IsEmpty())return Retry->Notice;
+    return {};
+}
 void UNightOnline::Download()
 {
     // The lobby downloads one selection at a time. A large match may need
@@ -462,7 +510,8 @@ void UNightOnline::Download()
     auto Needed=[this,Now](const FString& Key)
     {
         if(Key.IsEmpty() || UWardrobe::IsHouse(Key) || RetiredTrials.Contains(Key) || Downloading.Contains(Key) ||
-           Verified.Contains(Key) || RetryAssets.FindRef(Key)>Now)return false;
+           Verified.Contains(Key))return false;
+        if(const auto* Retry=RetryAssets.Find(Key);Retry && Retry->At>Now)return false;
         if(const auto* Item=Inventory.Find(Key);Item && NightCloud::Valid(*Item))
         {
             Install(*Item);
@@ -500,6 +549,7 @@ void UNightOnline::Install(const FNightJob& Item)
 }
 void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
 {
+    using Issue=ENightAssetIssue;
     // Hash, decompress and validate PNS off the game thread before an
     // atomic rename. A corrupt cache entry is re-fetched once from HTTPS.
     const FString Path=Photo?UWardrobe::CustomRoot()/(Item.Id+TEXT(".png")):UWardrobe::PathFor(Item.Id);
@@ -512,17 +562,18 @@ void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
             auto& Files=IFileManager::Get();
             if(!Network && Files.FileSize(*Path)>0 && Files.FileSize(*Path)<=(Photo?2:44)*1024*1024)
                 FFileHelper::LoadFileToArray(Raw,*Path);
-            bool Valid=NightCloud::Check(Item,Photo,Raw);
-            if(Valid && Network)
+            auto Problem=NightCloud::Validate(Item,Photo,Raw);
+            if(Problem==Issue::None && Network)
             {
                 Files.MakeDirectory(*FPaths::GetPath(Path),true);
                 const FString Temp=Path+TEXT(".")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".part");
-                Valid=FFileHelper::SaveArrayToFile(Raw,*Temp) && Files.Move(*Path,*Temp,true,false,false,true);
-                if(!Valid)Files.Delete(*Temp,false,true);
+                if(!FFileHelper::SaveArrayToFile(Raw,*Temp))Problem=Issue::Write;
+                else if(!Files.Move(*Path,*Temp,true,false,false,true))Problem=Issue::Replace;
+                if(Problem!=Issue::None)Files.Delete(*Temp,false,true);
             }
-            AsyncTask(ENamedThreads::GameThread,[Weak,Generation,Item,Photo,Network,Valid]()
+            AsyncTask(ENamedThreads::GameThread,[Weak,Generation,Item,Photo,Network,Problem,Size=Raw.Num()]()
             {
-                if(auto* Self=Weak.Get();Self && Self->Serial==Generation)Self->Received(Item,Photo,Valid,Network);
+                if(auto* Self=Weak.Get();Self && Self->Serial==Generation)Self->Received(Item,Photo,Problem,Network,Network?200:0,Size);
             });
         });
     };
@@ -531,6 +582,7 @@ void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
     Request->SetURL(NightRemote::Endpoint(Sandbox)+TEXT("/v1/skins/")+Item.Id+(Photo?TEXT("/portrait"):TEXT("/skin")));
     Request->SetVerb(TEXT("GET"));
     Request->SetHeader(TEXT("Authorization"),TEXT("Bearer ")+Auth);
+    if(RetryAssets.Contains(Item.Id))Request->SetHeader(TEXT("Cache-Control"),TEXT("no-cache"));
     Request->SetTimeout(90.f);
     Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
     auto Processed=MakeShared<bool>(false);
@@ -538,11 +590,17 @@ void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
     {
         if(*Processed || Generation!=Serial)return;
         *Processed=true;
-        if(!OK || !Reply || Reply->GetResponseCode()!=200 ||
-           Reply->GetContent().Num()>(Photo?2:44)*1024*1024 ||
-           Reply->GetHeader(TEXT("X-Checksum-SHA256"))!=(Photo?Item.Portrait:Item.Digest))
+        const int HttpCode=Reply?Reply->GetResponseCode():0;
+        const int Size=Reply?Reply->GetContent().Num():0;
+        Issue Problem=Issue::None;
+        if(!OK || !Reply)Problem=Issue::Transport;
+        else if(HttpCode!=200)Problem=Issue::Http;
+        else if(Size>(Photo?2:44)*1024*1024)Problem=Issue::Size;
+        else if(!Reply->GetHeader(TEXT("X-Checksum-SHA256")).Equals(Photo?Item.Portrait:Item.Digest,ESearchCase::IgnoreCase))
+            Problem=Issue::Header;
+        if(Problem!=Issue::None)
         {
-            Received(Item,Photo,false,true);
+            Received(Item,Photo,Problem,true,HttpCode,Size);
             return;
         }
         Check(Reply->GetContent());
@@ -550,8 +608,10 @@ void UNightOnline::Retrieve(FNightJob Item,bool Photo,bool Network)
     Request->OnProcessRequestComplete().BindWeakLambda(this,Finish);
     if(!Request->ProcessRequest())Finish(Request,nullptr,false);
 }
-void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
+void UNightOnline::Received(FNightJob Item,bool Photo,ENightAssetIssue Issue,bool Network,int HttpCode,int Size)
 {
+    using Problem=ENightAssetIssue;
+    const bool Valid=Issue==Problem::None;
     // An older request can finish after the next locker poll. Never mark
     // the replacement ready using the previous download's hashes.
     const auto* Current=Inventory.Find(Item.Id);
@@ -560,11 +620,18 @@ void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
         Downloading.Remove(Item.Id);
         return;
     }
-    if(!Valid && !Network){Retrieve(Item,Photo,true);return;}
+    if(!Valid && !Network)
+    {
+        if(Size>0)NightDiagnostics::Event("skin cache rejected (portrait, bytes)",Photo,Size);
+        Retrieve(Item,Photo,true);
+        return;
+    }
     if(Valid && !Photo){Retrieve(Item,true);return;}
     Downloading.Remove(Item.Id);
     if(Valid)
     {
+        if(const auto* Retry=RetryAssets.Find(Item.Id))
+            NightDiagnostics::Event("skin download recovered (attempts, match)",Retry->Attempts,Matched());
         RetryAssets.Remove(Item.Id);
         // Until both assets pass verification, leave the old actor on the
         // pedestal. Prime will prepare its replacement off the game thread.
@@ -582,8 +649,44 @@ void UNightOnline::Received(FNightJob Item,bool Photo,bool Valid,bool Network)
     }
     else
     {
-        RetryAssets.Add(Item.Id,FPlatformTime::Seconds()+22.);
-        Error(TEXT("Couldn't verify a skin download. It will retry."));
+        const bool InMatch=Matched() && Seats.ContainsByPredicate([&](const auto& Seat)
+            {return Seat.Skin==Item.Id || Seat.Opponent==Item.Id;});
+        const bool Mine=Item.Id==BlenderPick || Item.Id==PendingEquip || (Book && Book->Selected==Item.Id);
+        const bool Preview=Party.ContainsByPredicate([&](const auto& Member){return Member.Id!=Account && Member.Skin==Item.Id;});
+        const bool Lab=Pilot.IsValid() && Pilot->Screen==ENightScreen::Studio && Pilot->StudioKey==Item.Id && MayUseLab();
+        // Party members can change outfits during the request. A revoked
+        // preview is expected. Do not retry it or raise a lobby error.
+        if(!InMatch && !Mine && !Preview && !Lab && Item.Id!=ReturningSkin && !Acquired.Contains(Item.Id) &&
+           !Jobs.ContainsByPredicate([&](const auto& Job){return Job.Id==Item.Id;}))
+        {
+            RetryAssets.Remove(Item.Id);
+            NightDiagnostics::Event("skin preview no longer needed (http, portrait)",HttpCode,Photo);
+            return;
+        }
+        const bool Disk=Issue==Problem::Write || Issue==Problem::Replace;
+        auto& Retry=RetryAssets.FindOrAdd(Item.Id);
+        const int Attempt=++Retry.Attempts;
+        const int Delay=Disk?22:Attempt==1?2:Attempt==2?6:22;
+        Retry.At=FPlatformTime::Seconds()+Delay;
+        // Refresh stale metadata once. The selection priority and the
+        // normal concurrency bounds still apply when the retry is due.
+        if(Attempt==1 && !InMatch && (HttpCode==404 || Issue==Problem::Header))
+        {
+            NextSocial=0.;
+            if(Mine)NextStats=0.;
+        }
+        if(Attempt<=3 || Attempt%10==0)
+        {
+            NightDiagnostics::Event(NightCloud::Reason(Issue),HttpCode,Size);
+            NightDiagnostics::Event(InMatch?"match skin retry (portrait, seconds)":
+                Mine?"local skin retry (portrait, seconds)":Preview?"party preview retry (portrait, seconds)":
+                "background skin retry (portrait, seconds)",Photo,Delay);
+        }
+        // Keep background work quiet. An interrupted transfer often
+        // resolves before the user even opens the locker.
+        if(Disk || Attempt>=2)Retry.Notice=NightCloud::Notice(Issue);
+        if((Disk?Attempt==1:Attempt==2) && (InMatch || Mine || Lab))
+            if(auto* Local=Pilot.Get())Local->Toast(Retry.Notice,4.4f);
     }
 }
 void UNightOnline::InstallResults(ANightPilot& Local)

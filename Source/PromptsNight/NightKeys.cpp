@@ -253,7 +253,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     }
     if(F->Passenger())
     {
-        if(Action==NightKeys::Cycle)F->CycleKey(Value);
+        if(Action==NightKeys::Cycle)F->CycleKey(Value,true);
         if(Action==NightKeys::Reload)F->Reload();
         return;
     }
@@ -283,7 +283,7 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
         case NightKeys::BagAmmo:F->DropHeld(Value,Action==NightKeys::BagAmmo,true);break;
         case NightKeys::MoveGun:F->MoveWeapon(Value);break;
         case NightKeys::SelectSupply:F->SelectSupply(Value);break;
-        case NightKeys::Cycle:F->CycleKey(Value);break;
+        case NightKeys::Cycle:F->CycleKey(Value,true);break;
         case NightKeys::DropGun:
         case NightKeys::DropAmmo:F->DropHeld(Value,Action==NightKeys::DropAmmo);break;
         case NightKeys::Mallet:F->SelectTool(Value!=0);break;
@@ -354,7 +354,7 @@ bool ANightPilot::BagKey(FKey Key)
         if(!Move)BagFocus=HammerFocus;
         if(!Browse && !Move)
         {
-            RequestedUntil=-1.f;
+            WheelUntil=RequestedUntil=-1.f;
             ServerAction(NightKeys::Mallet,1);
         }
         return true;
@@ -399,10 +399,13 @@ void ANightPilot::SetGun(int Slot)
         {
             RequestedUntil=-1.f;
             // Inventory input follows the exact model through a concurrent
-            // reorder. Field cycling still uses the regular draw lock.
+            // reorder. Both paths interrupt the previous draw.
             if(InventoryOpen())ServerAction(NightKeys::DrawModel,F->ModelAt(Slot));
             else ServerAction(NightKeys::Cycle,Slot);
         }
+        else return;
+        WheelRow=Slot;
+        WheelUntil=Time()+NightRules::SwapSeconds;
     }
     else if(Screen==ENightScreen::Studio)
     {
@@ -625,7 +628,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
             Pointer(false);
         }
         if(K==EKeys::SpaceBar && Fighter()){Fighter()->Travel()->Reach=false; Fighter()->StopJumping();}
-        if(K==EKeys::MiddleMouseButton && PointerFree)Pointer(false);
+        if(K==EKeys::MiddleMouseButton && PointerFree && !MouseHold)Pointer(false);
         if(K==EKeys::T && MiniHeld)
         {
             MiniHeld=false;
@@ -802,7 +805,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     if(K==EKeys::MiddleMouseButton && Modal==ENightPopup::None && Screen==ENightScreen::Field)
     {
         if((InputMap || MiniHeld) && PointerFree)PointerPress(true);
-        else if(Playing())PingSight();
+        else if(Playing() || SquadWatching)PingSight();
         return true;
     }
     if(K==EKeys::LeftMouseButton)
@@ -959,7 +962,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(Digit>=0)SetGun(Digit);
         if(K==EKeys::F && !Repeated)
         {
-            RequestedUntil=-1.f;
+            WheelUntil=RequestedUntil=-1.f;
             ServerAction(NightKeys::Mallet,!Fighter()->Mallet);
         }
         if((K==EKeys::Z || K==EKeys::X) && !Repeated)
@@ -973,9 +976,16 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(Wheel || K==EKeys::Q)
         {
             auto* F=Fighter();
-            if(F->Mallet && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped){SetGun(F->Gear[F->Gun].Key());return true;}
             const int Count=NightRules::Ammo;
-            const int Start=F->ActiveRow()==Count?(Wheel>0?0:Count-1):F->ActiveRow();
+            const bool Pending=!HasAuthority() && Time()<WheelUntil &&
+                (F->AtKey(WheelRow) || (!Passenger && F->SupplyAt(WheelRow)));
+            if(!Pending && F->Mallet && F->Gear.IsValidIndex(F->Gun) && F->Gear[F->Gun].Equipped)
+            {
+                SetGun(F->Gear[F->Gun].Key());
+                return true;
+            }
+            const int Row=Pending?WheelRow:F->ActiveRow();
+            const int Start=Row==Count?(Wheel>0?0:Count-1):Row;
             for(int J=1;J<=Count;++J)
             {
                 const int Index=(Start+(Wheel>0?-J:J)+Count)%Count;
@@ -999,7 +1009,7 @@ void ANightPilot::FlushPressedKeys()
 }
 void ANightPilot::Blur()
 {
-    RequestedUntil=-1.f;
+    WheelUntil=RequestedUntil=-1.f;
     DragRow=INDEX_NONE;
     MiniHeld=InventoryHeld=false;
     if(TabMap)InputMap=TabMap=false;
@@ -1094,6 +1104,7 @@ void ANightPilot::Focus()
 {
     if(InventoryHeld && !InventoryOpen()){InventoryHeld=false;DragRow=INDEX_NONE;}
     if(MiniHeld && (Screen!=ENightScreen::Field || InputMap || (!Watching && !CanTravel())))MiniHeld=false;
+    if(Drag==TEXT("pan") && !InputMap && !MiniHeld && Screen==ENightScreen::Field)Pointer(false);
     SetCursorMode(Screen!=ENightScreen::Field || InputMap || MiniHeld || InventoryHeld || Modal!=ENightPopup::None);
     if(!PointerFree)return;
     float MX,MY;
@@ -1125,7 +1136,8 @@ void ANightPilot::MovePointer(FVector2D At)
     if(MouseHold && !Drag.IsEmpty())
     {
         FVector2D Delta=At-LastMouse;
-        if(Drag==TEXT("orbitfit") && Forge->Studying)
+        if(Drag==TEXT("pan") && H)H->ChartView.Pan(Delta);
+        else if(Drag==TEXT("orbitfit") && Forge->Studying)
         {
             Forge->Orbiting=false;
             Forge->Turn=FMath::UnwindDegrees(Forge->Turn+float(Delta.X*.36));
@@ -1190,7 +1202,16 @@ bool ANightPilot::PointerPress(bool MarkOnly)
     FVector2D UV;
     auto Key=H?H->Target(LastMouse,&UV):FString();
     if(MarkOnly && Key!=TEXT("mark"))return false;
-    if(!MarkOnly){MouseHold=true;Drag=Key;}
+    if(!MarkOnly)
+    {
+        MouseHold=true;
+        Drag=Key;
+        if((Key==TEXT("mark") || Key==TEXT("pan")) && H && H->ChartView.CanPan())
+        {
+            Drag=TEXT("pan");
+            return true;
+        }
+    }
     if(Key==TEXT("rotate") && Joints)
     {
         PressedJoint=NearestJoint;
@@ -1521,8 +1542,13 @@ void ANightPilot::Invoke(FString Tag)
             return;
         }
         if(Modal!=ENightPopup::None){Popup(ENightPopup::None);return;}
-        if(MiniHeld || InventoryHeld){MiniHeld=InventoryHeld=false;Focus();return;}
-        if(InputMap){InputMap=TabMap=false;Focus();return;}
+        if(MiniHeld || InputMap || TabMap || InventoryHeld)
+        {
+            Pointer(false);
+            MiniHeld=InputMap=TabMap=InventoryHeld=false;
+            Focus();
+            return;
+        }
         if(Screen==ENightScreen::Result){Invoke(ShowReport?TEXT("report"):TEXT("home"));return;}
         if(Screen==ENightScreen::Field)
         {

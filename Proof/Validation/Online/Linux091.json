@@ -1,0 +1,27 @@
+{
+  "platform": "Linux x86_64 Shipping",
+  "version": "0.9.1",
+  "sha256": "df368bac92c48e11d0ac7c8585c7bbcdb62927c87e4bb4156ffd4e74f2d48b93",
+  "fresh": {
+    "trial_count": 35,
+    "loaded": [
+      "PromptsNight-Linux.pak",
+      "PromptsNight-Linux.ucas"
+    ],
+    "update_receipt": true,
+    "lobby_seconds": 17.22,
+    "locker_seconds": 1.2,
+    "ran_seconds": 17.22,
+    "version": "0.9.1",
+    "platform": "Linux x86_64",
+    "build": "Shipping",
+    "renderer": "Software Vulkan SM5",
+    "archive": "PromptKnight-0.9.1-Linux-x86_64.tar.gz",
+    "bytes": 1202505147,
+    "sha256": "df368bac92c48e11d0ac7c8585c7bbcdb62927c87e4bb4156ffd4e74f2d48b93",
+    "assets": {
+      "pak": 281,
+      "utoc": 866
+    }
+  }
+}

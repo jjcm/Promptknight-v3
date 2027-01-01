@@ -131,7 +131,7 @@ def match(folder):
 
 def report(tags):
     version, = re.findall(r"^VersionInfo=(\d+\.\d+\.\d+)$", (ROOT / "Config/DefaultEngine.ini").read_text(), re.M)
-    wire, = re.findall(r"/v1/party\?game=1&wire=(\d+)&", (ROOT / "Source/PromptsNight/NightOnline.cpp").read_text())
+    wire, = re.findall(r"constexpr int32 Wire = (\d+);", (ROOT / "Source/PromptsNight/NightOnline.cpp").read_text())
     require(tags and all(re.fullmatch("[a-z0-9_]+", tag) for tag in tags), "Invalid run name")
     runs = [match(ROOT / "Saved/QA/LiveGame" / tag) for tag in tags]
     require(len({r["receiptSHA256"] for r in runs}) == len(runs), "Duplicate result")

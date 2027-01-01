@@ -243,6 +243,10 @@ public:
     UFUNCTION(Server,Reliable) void ServerAttack(bool Pressed);
     UFUNCTION(Server,Reliable) void ServerUseHeld(int32 Stack,uint16 Yaw,uint16 Elevation);
     UFUNCTION(Server,Reliable) void ServerHandleSupply(ANightSupply* Item,bool Consume);
+    // Until the equipped row replicates, wheel ticks start at the last
+    // requested slot. Never use this cursor to authorize fire or item use.
+    int WheelRow=INDEX_NONE;
+    float WheelUntil=-1.f;
     int RequestedStack=INDEX_NONE;
     float RequestedUntil=-1.f;
     UFUNCTION(Server,Reliable) void ServerAction(int32 Action,int32 Value);

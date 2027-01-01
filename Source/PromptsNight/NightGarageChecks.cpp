@@ -3,6 +3,7 @@
 #include "NightBuggy.h"
 #include "NightCabin.h"
 #include "NightRadio.h"
+#include "NightUse.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NightMotorTune.h"
 #include "NightSupply.h"
@@ -1362,6 +1363,8 @@ struct FNightMotorCourse
             Check(Cues.Bursts.Num()==1 && Cues.Bursts[0].At==.1f,TEXT("merged shots"));
             Cues.Hear(V(0,56500,0),.2f);
             Check(Cues.Bursts.Num()==2 && FMath::IsNearlyEqual(Cues.Bursts.Last().Yaw,90.,.01),TEXT("east shot"));
+            Check(Cues.Bursts.Num()==2 && Cues.Bursts[0].Strength>.90f &&
+                Cues.Bursts[1].Strength<.30f && Cues.Bursts[1].Strength>.15f,TEXT("gunfire distance contrast"));
             Cues.Hear(V(0,-15500,0),3.f);
             Check(Cues.Bursts.Num()==1 && FMath::IsNearlyEqual(Cues.Bursts[0].Yaw,-90.,.01),TEXT("bearing lifetime"));
             Check(!Car->Board(*Rival),TEXT("out of range"));
@@ -1425,6 +1428,42 @@ struct FNightMotorCourse
             UE_LOG(LogTemp,Display,TEXT("Garage %d Hz distance %.2f m at three seconds, angle %.2f"),Hz,Straight*.01,Car->Angle.Yaw);
             Hero->Destroy();
             Car->Destroy();
+            // Exercise the same seat checks the HUD and authority use. A
+            // passing doorway stays short range at any speed. Roof entry is
+            // possible during suspension travel but not from high above.
+            for(int Count:{1,2,4})
+            {
+                Car=World->SpawnActor<Motor>(Origin+V(0,0,2),FRotator::ZeroRotator);
+                Car->SetLayout(Count);
+                Car->Pace=Count==2?-930.f:1720.f;
+                const auto Momentum=Car->Pace;
+                auto* Driver=Spawn(V(0,-190,90.2));
+                Check(ANightBuggy::Nearby(*Driver)==Car && Car->Board(*Driver) && Car->Pace==Momentum,
+                    TEXT("moving door entry keeps speed"));
+                auto* Roof=Spawn(V(0,0,221.));
+                Roof->SetBase(Car->Hull);
+                if(Count==1)
+                    Check(!Car->CanUse(*Roof) && !Car->Board(*Roof),TEXT("full moving car"));
+                else
+                {
+                    Check(FNightUse(*Roof).Car==Car,TEXT("prompt on moving roof"));
+                    Roof->SetBase(static_cast<UPrimitiveComponent*>(nullptr));
+                    Roof->Travel()->SetMovementMode(MOVE_Falling);
+                    Roof->SetActorLocation(Origin+V(0,0,314.));
+                    Check(!Car->CanUse(*Roof),TEXT("too high above moving roof"));
+                    Roof->SetActorLocation(Origin+V(0,0,221.));
+                    Car->Air=true;
+                    Check(Car->CanUse(*Roof),TEXT("roof landing frame over a crest"));
+                    Car->Air=false;
+                    Roof->Travel()->SetMovementMode(MOVE_Walking);
+                    Roof->SetBase(Car->Hull);
+                    Check(Car->Board(*Roof) && Roof->Passenger() && Car->Rider(0)==Driver && Car->Rider(1)==Roof &&
+                        Car->Pace==Momentum,TEXT("moving roof passenger keeps driver and speed"));
+                }
+                Roof->Destroy();
+                Driver->Destroy();
+                Car->Destroy();
+            }
             for(int Count:{2,4})
             {
                 Car=World->SpawnActor<Motor>(Origin+V(0,0,2),FRotator::ZeroRotator);
@@ -1459,9 +1498,27 @@ struct FNightMotorCourse
                 Check(NightRadio::Level(true,2000.)==1.f && NightRadio::Level(false,240.)>.5f &&
                     NightRadio::Level(false,500.)<.26f && NightRadio::Level(false,900.)<.02f &&
                     NightRadio::Level(false,1000.)==0.f && NightRadio::Level(false,1001.)==0.f,TEXT("radio range"));
-                const float Lengths[]={100.f,129.f,138.f,142.f};
-                float Late=142.f*2+100.f+129.f+138.f+7.5f;
-                Check(NightRadio::Locate(Lengths,3,Late)==0 && Late==7.5f,TEXT("late radio listener across wrap"));
+                // Every starting track must work for a listener entering
+                // partway through a later rotation, including at a seam.
+                float Lengths[NightRadio::Count]={};
+                float Cycle=0.f;
+                for(int I=0;I<NightRadio::Count;++I)
+                {
+                    Lengths[I]=100.f+I*7.f;
+                    Cycle+=Lengths[I];
+                }
+                for(int First=0;First<NightRadio::Count;++First)
+                {
+                    float At=Cycle;
+                    for(int I=0;I<NightRadio::Count;++I)
+                    {
+                        const int Track=(First+I)%NightRadio::Count;
+                        float Edge=At,Late=At+7.5f;
+                        Check(NightRadio::Locate(Lengths,First,Edge)==Track && Edge==0.f &&
+                              NightRadio::Locate(Lengths,First,Late)==Track && Late==7.5f,TEXT("radio rotation"));
+                        At+=Lengths[Track];
+                    }
+                }
                 Check(Car->LeaveRider(*Party[0]) && !Car->HasDriver() && !Car->RadioOn() && Party[1]->DriveTicket==Before &&
                     Car->Riders()==Count-1 && Car->Place(Party[0])==INDEX_NONE && Car->FreeSeat()==0,
                     TEXT("driver leaves an empty wheel"));

@@ -97,6 +97,7 @@ public:
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     static void Park(ANightMode& Match,const ANightIsland& Island);
     static void ParkCoast(ANightMode& Match,const ANightIsland& Island,int I,FRandomStream& Dice);
+    static ANightBuggy* Underfoot(const ANightFighter& Fighter);
     static ANightBuggy* Nearby(const ANightFighter& Fighter);
     enum : uint8 {Gas=1,Back=2,Left=4,Right=8,Brake=16,Boost=32,Horn=64,Controls=Gas|Back|Left|Right|Brake|Boost|Horn};
     static constexpr int MaxHP=460;

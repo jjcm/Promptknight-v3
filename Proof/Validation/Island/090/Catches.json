@@ -1,0 +1,126 @@
+{
+  "version": "0.9.0",
+  "revision": "ebdadfdd0ac574dc8e01a24956a1dc2a9cf66616",
+  "rockCheck": {
+    "activeTiles": 3431,
+    "tiles": 16384,
+    "nearTriangles": 26746625,
+    "farTriangles": 9691358,
+    "edgePairs": 156572,
+    "seams": 0,
+    "inverted": 0,
+    "invalid": 0,
+    "logSHA256": "7ddf8ce6ae0409f17a6f316fd9593488cd3d5ebba17ac45cbddc10268c688833"
+  },
+  "onFoot": [
+    {
+      "seed": 444,
+      "offers": 48844,
+      "failed": 0,
+      "logSHA256": "b2e9728dd92a6029c22d33a4c3c8ec8ee1eb54f92adc3170ba2c2d8735af3e4e"
+    },
+    {
+      "seed": 1324,
+      "offers": 48844,
+      "failed": 0,
+      "logSHA256": "9e6efda3a43988bf97987eb6dde32e0b1651a62081938140e63c68bc7f414589"
+    },
+    {
+      "seed": 9824,
+      "offers": 48844,
+      "failed": 0,
+      "logSHA256": "b1c6702953793483f0ffb27a5d145f1efc22867bca316fdfcdceeb0f00f6d1d7"
+    }
+  ],
+  "jumpAndCatch": [
+    {
+      "hz": 20,
+      "checks": 324,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.64,
+      "rejoinFraction": 0.3669,
+      "liftCentimetres": 141.1,
+      "logSHA256": "720d40aac8ac1a567fd11053f489401088a26c9bbb5ad899f7feeb7af24ab96e"
+    },
+    {
+      "hz": 30,
+      "checks": 324,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.6418,
+      "rejoinFraction": 0.3724,
+      "liftCentimetres": 141.3,
+      "logSHA256": "e102c876f946a94994cffb5c57a4e0c31edb55513cf2c3f73096f166d98986ac"
+    },
+    {
+      "hz": 60,
+      "checks": 324,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.6446,
+      "rejoinFraction": 0.3753,
+      "liftCentimetres": 141.3,
+      "logSHA256": "86ef6fff33addab55ae9494dfb65c6a2c1e1c220582141191d0a8f99fa8acab0"
+    },
+    {
+      "hz": 120,
+      "checks": 324,
+      "hpAfterLanding": 100,
+      "boardWhileHeld": true,
+      "firstDownhillFraction": 0.6446,
+      "rejoinFraction": 0.3762,
+      "liftCentimetres": 141.3,
+      "logSHA256": "b8dacd6922420dd1f54c3deb1b6ee2677cb2185ba7ce756e96adf69259732233"
+    }
+  ],
+  "simulatedNetwork": {
+    "cliffcatch": {
+      "oneWayDelayMs": 175,
+      "varianceMs": 15,
+      "packetLossPercent": 2,
+      "host": {
+        "logSHA256": "d908371fba6ceda013be31c64ff24698fd3590c205ad646a307f1245fb19a9aa",
+        "jumpToCatchSeconds": 1.334,
+        "catchProgressCm": 3587,
+        "peakLiftCm": 128.3,
+        "carryCm": 168
+      },
+      "guest": {
+        "logSHA256": "dc78b68f13f05d429b5a4378d47c8740951dbd3a0b6d8eef16ea13a88b2ba8b6",
+        "jumpToCatchSeconds": 1.312,
+        "catchProgressCm": 3584,
+        "peakLiftCm": 141.3,
+        "carryCm": 168
+      }
+    },
+    "cliffjump": {
+      "oneWayDelayMs": 110,
+      "varianceMs": 15,
+      "packetLossPercent": 2,
+      "host": {
+        "logSHA256": "93ee8dfaf9150daa36cf212c99afbf80149ed98a1229334cb885f521d1f67e64",
+        "dropMetres": 80.8,
+        "hpAfterLanding": 100
+      },
+      "guest": {
+        "logSHA256": "45a6102769bcfc02b6801bfdc8d61864e81282ef335f954a2cca8e20794d98dd",
+        "dropMetres": 80.7,
+        "hpAfterLanding": 100
+      }
+    },
+    "stationhop": {
+      "oneWayDelayMs": 100,
+      "varianceMs": 15,
+      "packetLossPercent": 2,
+      "host": {
+        "logSHA256": "764e7f111592f5b17db7b3fa5fa4c5ad4b1ed11508277f69dd79bd1c8eb2482f",
+        "carryCm": 203
+      },
+      "guest": {
+        "logSHA256": "85c2463622b8fbce27084c95d995d08bcc1b38f56149aef9d7a2a297ab4ba7ef",
+        "carryCm": 201
+      }
+    }
+  }
+}

@@ -3,7 +3,10 @@
 
 namespace NightRadio
 {
-    inline constexpr const TCHAR* Songs[]={TEXT("SlopTide"),TEXT("SlopSwitch"),TEXT("SlopQuarry"),TEXT("SlopLagoon")};
+    inline constexpr const TCHAR* Songs[]={
+        TEXT("SlopTide"),TEXT("SlopSwitch"),TEXT("SlopSiren"),
+        TEXT("SlopQuarry"),TEXT("SlopFoil"),TEXT("SlopLagoon")
+    };
     inline constexpr int Count=UE_ARRAY_COUNT(Songs);
 
     // In a seat the stereo stays close. Outside, attenuate rapidly with true

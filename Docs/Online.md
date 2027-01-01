@@ -55,9 +55,15 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-The island playtest uses `wire=16` and the Unreal handshake `0.9.0-island.2`. It changes the car movement frame, breakable chests, impact effects, island collision and Bounceberry launches. Test with matching builds. The lobby must accept wire 16 before online rollout. The earlier wire 15 prototype sends roof decisions separately and has its own pool. The 0.9.0 release stays on wire 14 in a separate 100-player pool.
+The island playtest uses `wire=16` and the Unreal handshake `0.9.0-island.2`. All peers need the new vehicle snapshots, breakable lofts, chest effects and wind-driven Bounceberry jumps. The lobby must accept wire 16 before online rollout. It keeps the 0.9.1 and 0.9.0 releases on wires 15 and 14 in separate 100-player pools.
 
-0.8.9 uses `wire=13` and the Unreal handshake `0.8.9`. The server must accept wire 13 before rollout. Each player in a match needs the same collision surface, chest sites and zipline paths. Both 12 and 13 still seat 100 fighters in separate pools.
+0.9.1 uses `wire=15` and the Unreal handshake `0.9.1`. Supply selection and midair boosts changed how clients communicate with the host. The service keeps earlier versions in separate 100-fighter pools. Update everyone in your party before you queue.
+
+If an established relay connection drops, keep the game open. The client tries to reclaim its seat for up to 17 seconds. When the host is reconnecting, the lobby reports `hostAway` to the other players. A host who quits or exits the game entirely can’t resume that match.
+
+To test skin download recovery, run `.venv/bin/python -Bu Server/ops/playtest.py recovery_skin --loopback --clients 1 --party 1 --render 0 --mode onlinesolo --imperfect-trial --interrupt-skin`. The isolated service returns a temporary model error, then a damaged portrait. The client must reject both, recover the verified trial and finish the match. The player log records the affected asset, HTTP status, byte counts and attempt number.
+
+To check a temporary outage on a local relay, run `.venv/bin/python -Bu Server/ops/playtest.py recovery --loopback --clients 4 --party 4 --render 0 --interrupt-relay`. The test interrupts the host first, then a teammate, and verifies both seats reconnect and finish. The default outage is 1.3 seconds per seat. Add `--relay-outage-ms 8000` for a longer interruption after the squad drop. In the four-client loopback run, each interrupted seat reconnected on its seventh attempt and all four clients finished. The two uninterrupted players kept their connections.
 
 0.8.8 uses `wire=12` and the Unreal handshake `0.8.8`. Both halves of a match must agree on inventory, wildlife, new terrain and shared rescue progress. Earlier clients still match within their own version.
 

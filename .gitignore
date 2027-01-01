@@ -144,6 +144,14 @@ __pycache__/
 !/Proof/Validation/Island/089/Rides.json
 !/Proof/Validation/Island/089/*.webp
 !/Proof/Validation/Island/089/Traverse.mp4
+!/Proof/Validation/Island/090/
+/Proof/Validation/Island/090/*
+!/Proof/Validation/Island/090/Lifts.html
+!/Proof/Validation/Island/090/Catches.json
+!/Proof/Validation/Island/090/Routes.json
+!/Proof/Validation/Island/090/Rides.json
+!/Proof/Validation/Island/090/*.webp
+!/Proof/Validation/Island/090/Traverse.mp4
 !/Proof/Validation/Island/Botwatch.json
 !/Proof/Validation/Island/Paths071.json
 !/Proof/Validation/Island/Sightlines072.json

@@ -17,8 +17,8 @@ import (
 // Wire 12 combines the two protocols with the new terrain, weapons and final shot.
 // Wire 13 separates the new playable cliff contours, ledges and cable network.
 // Wire 14 carries the shotgun cone, new traversal paths and snow collision.
-// Wire 15 adds wind-driven jumps, preannounced ramp impacts and breakable lofts.
-// Wire 16 carries the roof decision with each motor timestamp.
+// Wire 15 adds supply selection, chained boosts and new use actions.
+// Wire 16 adds wind-driven jumps, breakable lofts and roof decisions in motor snapshots.
 const (
 	fullWire    = "16"
 	fullField   = 100

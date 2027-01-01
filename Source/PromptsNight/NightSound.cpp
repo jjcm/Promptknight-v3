@@ -218,13 +218,15 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         Horizon=Attenuation(2100.f,91400.f,541.f);
         Street->Attenuation.bEnableLogFrequencyScaling=true;
         Horizon->Attenuation.bEnableLogFrequencyScaling=true;
-        Far=Attenuation(620.f,NightRules::ShotRange-620.f,650.f);
+        Far=Attenuation(620.f,NightRules::ShotRange-620.f,380.f);
         // A single gain curve. Applying another manual inverse-distance
         // multiplier here used to bury reports under the island ambience.
         auto& Field=Far->Attenuation;
         Field.bEnableLogFrequencyScaling=true;
         Field.LPFRadiusMin=1300.f;
-        Field.LPFRadiusMax=NightRules::ShotRange*.86f;
+        // Roll the crack off well before the audible limit. Keep close
+        // shots bright and leave passing rounds on their own short curve.
+        Field.LPFRadiusMax=NightRules::ShotRange*.57f;
         Field.LPFFrequencyAtMin=17500.f;
         Field.DistanceAlgorithm=EAttenuationDistanceModel::Custom;
         auto* Curve=Field.CustomAttenuationCurve.GetRichCurve();
@@ -554,9 +556,9 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
 }
 
 #if !UE_BUILD_SHIPPING
-bool UNightSound::PlayingRadio() const
+bool UNightSound::PlayingRadio(int Expected) const
 {
-    return IsValid(Broadcast) && Broadcast->IsPlaying();
+    return IsValid(Broadcast) && Broadcast->IsPlaying() && (Expected==INDEX_NONE || Expected==StationTrack);
 }
 void UNightSound::FinishBounce()
 {

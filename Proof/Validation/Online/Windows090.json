@@ -1,0 +1,244 @@
+{
+  "platform": "Windows x86_64 Shipping",
+  "version": "0.9.0",
+  "sha256": "c95213a3df01c7068ba798c28bcbbad13ee965514f0925b88ec53f524225ec82",
+  "runtime": "Wine with DXVK",
+  "renderer": "Direct3D 11",
+  "nativeWindows": false,
+  "cache": "Local signed patch in an isolated Wine prefix",
+  "fresh": {
+    "trial_count": 35,
+    "ran_seconds": 14.34,
+    "lobby_seconds": 4.13,
+    "locker_seconds": 2.04,
+    "update_receipt": true,
+    "display_mode": true,
+    "live_after_ten_seconds": true
+  },
+  "updates": [
+    {
+      "previous": "0.8.9",
+      "bytes": 56725701,
+      "timingSeconds": 13.99,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.8",
+      "bytes": 57817933,
+      "timingSeconds": 12.34,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.7",
+      "bytes": 62861493,
+      "timingSeconds": 14.0,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.6",
+      "bytes": 63122199,
+      "timingSeconds": 14.94,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.5",
+      "bytes": 63135734,
+      "timingSeconds": 14.6,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.4",
+      "bytes": 63147749,
+      "timingSeconds": 13.97,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.3",
+      "bytes": 64039417,
+      "timingSeconds": 13.37,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    },
+    {
+      "previous": "0.8.2",
+      "bytes": 63702201,
+      "timingSeconds": 11.97,
+      "files": 39,
+      "restoredAfterFailedLaunch": true,
+      "archivedLauncher": true,
+      "launcherUnchanged": true,
+      "parentExit": true,
+      "reachedLobby": true,
+      "verifiedBytes": true,
+      "displayMode": true,
+      "liveAfterTenSeconds": true
+    }
+  ],
+  "authenticode": {
+    "PromptKnight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:38:16 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "b21cd04b77bde90eb83cbda14e94f8f4d1a9cb3c1c4f1ccae5034993f7ed2b12"
+    },
+    "PromptsNight.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Dec 31 01:42:49 2026 GMT",
+      "digest": "SHA256",
+      "sha256": "e881a0d6d7c446c84232d7a946aa4bd196764a9c4b066a9ff800017418c2bad9"
+    },
+    "PromptsNight-Win64-Shipping.exe": {
+      "publisher": "Diffui, Inc.",
+      "timestamp": "Jan  1 04:17:01 2027 GMT",
+      "digest": "SHA256",
+      "sha256": "810779a15444ccbfb16a1d53035836443febab60f29e0e1faf4fccb5e352035b"
+    }
+  },
+  "multiplayer": {
+    "host": "Linux 0.9.0 Shipping, NVIDIA Vulkan",
+    "guest": "Windows 0.9.0 Shipping, Wine with DXVK",
+    "revision": "2f6bc3f12176d41ad20a7c265d72d5bb5524f066",
+    "wire": 14,
+    "privatePool": true,
+    "humans": 2,
+    "bots": 98,
+    "location": "Sunwash",
+    "bothReachedBattle": true,
+    "guestPhaseAfterHostMilliseconds": {
+      "board": 3,
+      "drop": 33,
+      "land": -120,
+      "combat": 42,
+      "report": 101
+    },
+    "relayCounters": {
+      "Linux": {
+        "sent": 20054,
+        "received": 13680
+      },
+      "Windows": {
+        "sent": 13680,
+        "received": 19993
+      }
+    },
+    "aliveAtIndependentLogSamples": {
+      "Linux": [
+        100,
+        99,
+        99,
+        98,
+        95,
+        89,
+        84,
+        79,
+        76,
+        73,
+        67,
+        66,
+        62,
+        60,
+        58,
+        57,
+        54
+      ],
+      "Windows": [
+        100,
+        99,
+        99,
+        98,
+        95,
+        89,
+        84,
+        79,
+        76,
+        73,
+        67,
+        66,
+        66,
+        65,
+        60,
+        60,
+        57,
+        54
+      ]
+    },
+    "phaseReceiptSHA256": {
+      "Linux": "f16b3ab901e89a05eac36bc97a0d66c0bb88596b4fdf5cc1d68a076ed1a51fd6",
+      "Windows": "5065193dff713d9370503652a8d25c2fea79301066a1c50a7f8e73ffa128dd02"
+    },
+    "visualReceiptSHA256": {
+      "partylin": "9b34a554615a0e27d0a638d1a1b3ebce40ee7b9c82bd621a5a21616daa0b366e",
+      "resultlin": "397d29a5ce80f6f0399f693b514fa4d3c43eada0956b4d29031f5b759160bdc4",
+      "returnedlin": "f147641f5543ae932583d934616f65a8ea37e75cc1fab32930e8d4bccb0a6768",
+      "partywin": "a9bdca1f9c75bcdcf21a84bec254405a46160d7668155deafec404d8d94598c3",
+      "resultwin": "06cffb80e43e59b90fbff3b31dff16e84c367c85b167a6cd154928cb58a36021",
+      "returnedwin": "f3e2d24487a8ea6d2d79977cf28319189dfb707210b19c6c1e8e2c50a1e13a9e"
+    },
+    "observations": {
+      "place": 58,
+      "sharedPings": true,
+      "bothReachedMatchReport": true,
+      "returnedToParty": true
+    },
+    "limits": [
+      "The two clients ran on one Linux machine with separate profiles and shared the production relay.",
+      "These are independent state samples. They measure neither ping nor frame rate.",
+      "The Windows client ran under Wine."
+    ]
+  }
+}

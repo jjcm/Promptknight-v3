@@ -161,7 +161,22 @@ namespace
             if(Tick==22 && Row==0)Capture(TEXT("TabCompare"));
             if(Tick==23)Input(Pilot,EKeys::Tab,IE_Released);
         }
-        if(Frame==End)Tap(Pilot,EKeys::F);
+        if(Frame==End)
+        {
+            // Several inputs in one simulation frame must finish on the last
+            // row, even when the gun we started drawing is still holstered.
+            Tap(Pilot,EKeys::Two);
+            Tap(Pilot,EKeys::Four);
+            if(Hero.ActiveRow()!=3 || Hero.SwapAt<0 || Hero.ReadyToFire())return Fail(TEXT("field number interrupt"));
+            Tap(Pilot,EKeys::MouseScrollDown);
+            Tap(Pilot,EKeys::MouseScrollDown);
+            if(Hero.ActiveRow()!=0)return Fail(TEXT("rapid wheel wrap"));
+            Tap(Pilot,EKeys::MouseScrollUp);
+            Tap(Pilot,EKeys::Q);
+            if(Hero.ActiveRow()!=0 || Hero.ReadyToFire())return Fail(TEXT("wheel reverse and Q"));
+            Tap(Pilot,EKeys::F);
+            if(Hero.SwapAt>=0 || Hero.ReadyToFire())return Fail(TEXT("hammer interrupt"));
+        }
         if(Frame==End+5)
         {
             if(!Hero.Mallet)return Fail(TEXT("hammer selection"));
@@ -171,7 +186,7 @@ namespace
         if(Frame==End+8)Capture(TEXT("Controls"));
         if(Frame==End+10)
         {
-            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release, click, five ammo types and rarity selection in both views"));
+            UE_LOG(LogTemp,Display,TEXT("Hotbar passed field numbers, wheel, Q, hammer interrupts, five supplies, rapid gun draws, reorder, Tab release, click, five ammo types and rarity selection in both views"));
             FPlatformMisc::RequestExit(false);
         }
     }

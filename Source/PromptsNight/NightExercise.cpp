@@ -794,7 +794,23 @@ void ANightPilot::Exercise(float Dt)
                 const auto& Frame=H->ChartView.Frame;
                 LastMouse=(Frame.Hi+Frame.Lo)*.5;
                 for(int J=0;J<6;++J)Stroke(EKeys::MouseScrollUp);
-                ++ScorePhoto;
+                ScorePhoto=120;
+                return;
+            }
+            if(ScorePhoto==120)
+            {
+                const auto& Chart=H->ChartView;
+                const auto Before=PreviousSignal;
+                LastMouse=(Chart.Frame.Hi+Chart.Frame.Lo)*.5;
+                const auto Delta=(Chart.Frame.Hi-Chart.Frame.Lo)*FVector2D(.10,.05);
+                KeyEvent(EKeys::LeftMouseButton);
+                MovePointer(LastMouse+Delta*.4);
+                MovePointer(LastMouse+Delta*.6);
+                KeyEvent(EKeys::LeftMouseButton,IE_Released);
+                if(!Require(PreviousSignal==Before && Chart.PinnedEye.Equals(Chart.Eye+FVector2D(.05,-.10)*Chart.Span,1.),
+                            TEXT("drag chart without placing a mark")))return;
+                ScorePhoto=13;
+                return;
             }
             if(ScorePhoto==13 && Match->Elapsed()>2.57f)
             {
@@ -807,7 +823,12 @@ void ANightPilot::Exercise(float Dt)
                 const double Span=H->ChartView.Pinned;
                 Stroke(EKeys::MouseScrollUp);
                 if(!Require(Span==H->ChartView.Pinned,TEXT("ignore wheel beyond chart border")))return;
-                InputMap=false;Focus();
+                LastMouse=(H->ChartView.Frame.Lo+H->ChartView.Frame.Hi)*.5;
+                KeyEvent(EKeys::LeftMouseButton);
+                Stroke(EKeys::Escape);
+                KeyEvent(EKeys::LeftMouseButton,IE_Released);
+                if(!Require(!InputMap && !MouseHold && Drag.IsEmpty() && !PointerFree && Playing() &&
+                            Modal==ENightPopup::None,TEXT("Esc closes chart during drag")))return;
                 ++ScorePhoto;
             }
             if(ScorePhoto==14 && Match->Elapsed()>2.82f)
@@ -842,6 +863,11 @@ void ANightPilot::Exercise(float Dt)
                 if(!Require(PreviousSignal>Before && Mark.Equals(Chart.Eye+FVector2D(-.07,.11)*Chart.Span,1.),
                             TEXT("minimap world point")))return;
                 Capture(TEXT("MiniZoom"));
+                KeyEvent(EKeys::LeftMouseButton);
+                MovePointer(LastMouse+(Chart.Frame.Hi-Chart.Frame.Lo)*.05);
+                KeyEvent(EKeys::LeftMouseButton,IE_Released);
+                if(!Require(Chart.PinnedEye.Equals(Chart.Eye+FVector2D(.05,-.05)*Chart.Span,1.),
+                            TEXT("mini drag follows cursor")))return;
                 ++ScorePhoto;
             }
             if(ScorePhoto==18 && Match->Elapsed()>5.86f)
@@ -850,13 +876,17 @@ void ANightPilot::Exercise(float Dt)
                 for(int J=0;J<3;++J)Stroke(EKeys::MouseScrollDown);
                 KeyEvent(EKeys::T,IE_Released);
                 if(!Require(!MiniHeld && !PointerFree && Playing() && Chart.Steps==0,TEXT("zoom out and release minimap")))return;
+                KeyEvent(EKeys::T);
+                Stroke(EKeys::Escape);
+                KeyEvent(EKeys::T,IE_Released);
+                if(!Require(!MiniHeld && !PointerFree && Playing() && Modal==ENightPopup::None,TEXT("Esc closes held minimap")))return;
                 Invoke(TEXT("remove_mark"));
                 if(!Require(!HasMark && Signals.IsEmpty(),TEXT("clear marker")))return;
                 const FVector2D Start(-12000.,57000.);
                 if(!Require(NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4000.)) &&
                     !NightRules::GroundMarker(Start,Start+FVector2D(-3000.,4001.)) &&
                     NightRules::GroundMarker(Start,Start),TEXT("50 m ground badge boundary")))return;
-                UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear, cursor zoom and middle click on both maps"));
+                UE_LOG(LogTemp,Display,TEXT("Night signal verified eight-second map, placement, reset, water, deploy, sight ping, clear, cursor zoom, pan, Esc and middle click on both maps"));
                 if(!FParse::Param(FCommandLine::Get(),TEXT("NightReportMute")))FPlatformMisc::RequestExit(false);
                 else
                 {

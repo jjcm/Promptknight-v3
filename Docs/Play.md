@@ -24,7 +24,7 @@ Bots in Solo and Multiplayer split up over the island’s 18 towns and forts. St
 
 [Browse the island field guide](../Proof/Excursion.html) with the arrow keys or swipe on a phone.
 
-* **Climb the ridges.** [Find a cliff zipline](../Proof/Validation/Island/089/Lifts.html) or look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
+* **Climb the ridges.** [Find a cliff zipline](../Proof/Validation/Island/090/Lifts.html) or look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
 * **Ride the express.** Watch for the cyan train on the map. Glide onto a roof or ride a zipline to a platform. The train pauses for 12 seconds at each of eight stations. The three cars behind the locomotive carry chests. You can walk, fight and loot while the train moves.
 * **Chase the caravan.** Follow the red marker and look for guards wearing a crest. Fight them or pull them away. After the opening grace period, the chest unlocks when there are no standing guards within 40 m. In practice you can board the wagon without fighting the escort.
 * **Race a supply drop.** Gold on the map marks a parachute descending for 23 seconds. The smoke also tells nearby squads where to look. Find cover before it touches down.
@@ -39,7 +39,9 @@ Read how [rivals choose their routes](Bots.md), [what each sound means](Sound.md
 
 When the island is ready, the map opens for eight seconds. In solo, click to choose your landing or right-click to return to the assigned location. In a party, only the leader chooses. Everyone sees the same destination. Your squad lands nearby with room to move, and you can steer during the glide. The landing point clears automatically, leaving your personal marker free.
 
-Middle-click in the world to mark what you are looking at. Middle-click the open map to set a distant point. Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
+Middle-click in the world to mark what you’re looking at. To ping a distant point, open the map with **M** or hold **T** to use the minimap. Scroll to zoom. When zoomed in, hold the left mouse button and drag to pan. Middle-click to ping without moving the map. **Esc** closes the map or releases the minimap cursor. Releasing **T** also returns to aiming. If you’re eliminated and a squadmate is still playing, you can still mark the map or middle-click in their view. Your pings keep your own colour and squad number. The terrain hides the bottom of a distant beam, so look above the skyline if your teammate marked a spot behind a hill.
+
+Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
 
 Sound continues when you switch apps. Turn on **Mute when unfocused** in sound settings if you want the game to go quiet in the background.
 
@@ -80,9 +82,9 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Right mouse button | Aim. The sniper has a tighter zoom. |
 | Hold either Shift while scoped on foot | Steady a sniper after a quarter second standing still or crouched. Moving brings the sway back. |
 | Left Shift / Left Option | Sprint or boost while driving / walk |
-| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
+| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline or jump on a launch pad to take off. |
 | C or Left Control | Crouch. You can still aim and fire, including with Control and left click on Mac. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
-| E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
+| E | Open a chest or shutter, take a zipline, pick up an item, or enter or leave a vehicle. You can board a moving car from beside it or on its roof. |
 | B near a supply | Use one directly, even when your bag is full. Stay near a bottle until the drink finishes. |
 | Hold E | Revive a downed teammate, bring back a teammate at an ambulance or upgrade an exact match or replace the selected gun when all five slots are full. |
 | F | Equip or put away Tidebreaker |
@@ -91,9 +93,10 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | V | Take one quick swing, even with a gun equipped |
 | 1–5 | Select the gun or supply in that slot. Left-click to use it. |
 | Q or mouse wheel | Cycle equipped guns and supplies |
-| R | Reload |
+| R | Toggle Slop Radio while driving. Reload on foot or as a passenger. |
 | G or H | Use the first health item in slot order, or the first shield item at full health |
-| Middle mouse button | Place a party marker in the world or on the map |
+| Middle mouse button | Place a party marker in the world or on either map |
+| Hold T | Move the pointer over the minimap. Scroll to zoom. |
 | Hold Tab | Drag to reorder. Hover to use or drop items, inspect guns or share ammo. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
@@ -122,7 +125,7 @@ Press **G** or **H** to use the first health item in slots 1–5. At full health
 
 Hold **Tab** and use **Up / Down** to browse. **Enter** draws the highlighted gun or uses the highlighted stack. **Left / Right** moves the selection one slot, swapping with any occupant. While holding **Tab**, **6** drinks Nectar and **7–9** use restorative fruit in collection order.
 
-Press **1–5** to equip a gun or supply, including while holding **Tab**. The last occupied slot you choose stays equipped when you release **Tab**. Changing guns mid-draw restarts the draw time. Selecting a supply spends nothing. Release **Tab** and left-click to use one. Each gun shows its loaded rounds at the top right and its ammo type at the bottom right, even when empty. Match that symbol to the reserves under **Tab**. The HUD and **Tab** use the same rarity color. It fills the bottom edge of a holstered gun and outlines the whole slot when equipped. A white outline marks an equipped supply. Supply slots show the next fruit in each stack, a green cross for Nectar or a blue shield for Shells. **Q** cycles guns and supplies and **F** selects Tidebreaker.
+Press **1–5** to equip a gun or supply, including while holding **Tab**. The last occupied slot you choose stays equipped when you release **Tab**. Press another number, tap **Q** or scroll during a draw to switch immediately. Only the final weapon needs to finish its draw before you can fire. Selecting a supply spends nothing. Release **Tab** and left-click to use one. Each gun shows its loaded rounds at the top right and its ammo type at the bottom right, even when empty. Match that symbol to the reserves under **Tab**. The HUD and **Tab** use the same rarity color. It fills the bottom edge of a holstered gun and outlines the whole slot when equipped. A white outline marks an equipped supply. Supply slots show the next fruit in each stack, a green cross for Nectar or a blue shield for Shells. **Q** cycles guns and supplies and **F** selects Tidebreaker.
 
 Drag any gun or stack onto a numbered row to move it or swap places. Release outside the rack, right-click or press **Escape** to cancel. Different models of the same class can occupy separate slots. The ammo panel shows all five reserves and lets you drop rounds for teammates. Hover a row or select it with the arrow keys to see actions and a summary on the right. Click the row, select **Details** or press **I** to toggle a full comparison on the left. Each time you open the inventory the left side starts clear. Hover an ammo class to share rounds. Click **Drop gun** to share a weapon. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** restores up to 55 HP after 2.05 seconds. Restorative fruit gives up to 25 HP or shield instantly. The summary shows what one use would restore now. **Details** shows consecutive uses in order, capped at 100. For example, two Shell shields take 30 shield to 80, then to 100. **Drop** puts one fruit, bottle or shell on the ground. You can pick your dropped bottle back up with **E** if you have space.
 
@@ -148,6 +151,10 @@ Press **Tab** for the full breakdown. The first row is yours. The squad total co
 
 ## Getting around
 
+**Slop Radio** plays six tracks with breaks from DJ Dipstick. The mix includes *Siren Stabs* and *Bless the Foil x Quantum Hologram 6000 (Mashup)*, which contains explicit lyrics. The driver controls the radio with **R**. Everyone in the car hears the same part of the show. People nearby can hear it too, but the sound fades out within ten metres of the car. It stops when the driver gets out.
+
+**Launch pads** have a bright ring and floating arrows. Stand on the pad and jump with **Space** to launch.
+
 Look around freely on a zipline. Press **Space** or **E** to jump off with momentum, or ride to the end for a short forward hop. Cyan and gold sparkles mean your next landing is safe from any height. They disappear when you touch down. On foot, landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
 
 **Watch the cross above the service bay.** Drive into the marked lane and stop over the floor marking with a driver in the car. The workshop repairs the hull automatically. Follow the HUD until it says **Hull restored**. The rear shutter opens with **E**. Use the painted number on the side when giving directions to a teammate.
@@ -164,7 +171,7 @@ Look around freely on a zipline. Press **Space** or **E** to jump off with momen
 * Run toward the wall and hold **Space**. The pull starts when your character finds a reachable edge with enough space to land. A wall extending above a balcony can block the grab. Try the open side or knock out a railing.
 * Press **E** to take a free seat in a [Dune Buggy](../Proof/Motors/Buggy.png) (one), [Tide Runner](../Proof/Motors/Runner.png) (two) or [Reef Rover](../Proof/Motors/Rover.png) (four). [Look inside a full Rover](../Proof/Motors/Cabin.png) or [compare the lighting before and after boarding](../Proof/Boarding.html#0/2). The first person drives. If the driver gets out, passengers keep their seats. Board from outside to take the open driver’s seat. Use **W** and **S** for forward and reverse, **A** and **D** to steer, **Space** to brake and **E** to get out. Passengers can aim, fire, change guns and reload. Check the vehicle's health beside the speedometer. After you stop on open ground, you can get right back in with **E**. Look for paired tire marks on soft ground. They fade after a few seconds. [Ride along from the chalet](../Proof/Hills.html#chalet) or [see how the driving camera handles low branches](../Proof/Canopy.mp4).
 * In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
-* [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
+* [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. Farther shots sound more muffled and show a smaller, fainter arrow and arc. A burst from one direction produces one marker. Up to four directions can show at once.
 * If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **F** to draw Tidebreaker.
 * Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. An eliminated player drops each gun with its loaded magazine. Spare ammunition lands in separate piles by weapon class. Walk over a pile to pick up the rounds that fit your weapons. Press **E** to start a new stack of Nectar in a free slot.
 * Hold **E** over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).

@@ -74,7 +74,7 @@ struct FFieldTrip
             Set=true;
             return;
         }
-        if(D==482 || D==565 || D==601)Capture(*FString::Printf(TEXT("Bearing%03d"),D));
+        if(D==45 || D==126 || D==274 || D==482 || D==565 || D==601)Capture(*FString::Printf(TEXT("Bearing%03d"),D));
         Mark=Now+1.71f;
         Set=false;
         ++Step;

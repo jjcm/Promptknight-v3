@@ -233,15 +233,17 @@ void FUI::Social()
         const FString Friends=Net.Invites.IsEmpty()?TEXT("Friends"):Net.Invites.Num()==1?FString(TEXT("1 invite")):FString::Printf(TEXT("%d invites"),Net.Invites.Num());
         Button(TEXT("net.friends"),Friends,X,557,268,55,false,People);
         Button(TEXT("net.jobs"),TEXT("My skins"),X+288,557,270,55,false,Wand);
+        const FString SkinNotice=Net.SkinNotice();
         const FString Tip=Net.Queued?TEXT("Searching for other parties…"):
             !Net.LastError.IsEmpty()?Net.LastError:
             !Net.Online?TEXT("Connecting…"):
             Net.Saving()?TEXT("Saving match results…"):
+            !SkinNotice.IsEmpty()?SkinNotice:
             !Net.SkinReady()?TEXT("Syncing your draw and earned skins…"):
             !Net.Captain()?TEXT("Your leader starts matchmaking"):
             !Net.CanPlay()?TEXT("Waiting for every party member to ready up."):
             TEXT("100 fighters   •   Parties of 1–4   •   Bots fill open spots");
-        Text(Tip,X,656,20,Net.LastError.IsEmpty()?Sea:Sun,Bold,Left,W);
+        Text(Tip,X,656,20,Net.LastError.IsEmpty() && SkinNotice.IsEmpty()?Sea:Sun,Bold,Left,W);
         Button(TEXT("net.queue"),Entry,X,690,W,75,true,Net.Queued?Close:Arrow,!Net.Requesting && (Net.Queued || Ready || Net.CanPlay()));
         Button(TEXT("net.lan"),TEXT("Local network"),X,804,271,50,false,Network,!Net.Locked());
         Button(TEXT("net.logout"),TEXT("Sign out"),X+291,804,267,50,false,Back,!Net.InParty() && !Net.Locked());
