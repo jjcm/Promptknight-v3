@@ -17,6 +17,44 @@ class UBoxComponent;
 class UProceduralMeshComponent;
 class UAudioComponent;
 
+// The driver needs the decision on the next movement update even if the
+// packet that announced it was lost. Keep it atomic with the timestamp.
+// Otherwise field deltas can deliver newer positions with the previous call.
+USTRUCT()
+struct FNightMotorSample
+{
+    GENERATED_BODY()
+    UPROPERTY() float Stamp=0;
+    // One-based pavilion index, positive for through and negative for stop.
+    UPROPERTY() int16 Ramp=0;
+    UPROPERTY() bool Launched=false;
+
+    bool NetSerialize(FArchive& Ar,UPackageMap*,bool& Success)
+    {
+        Ar<<Stamp;
+        uint8 Active=Ramp!=0;
+        Ar.SerializeBits(&Active,1);
+        if(Active)
+        {
+            Ar<<Ramp;
+            uint8 Lift=Launched;
+            Ar.SerializeBits(&Lift,1);
+            Launched=Lift!=0;
+        }
+        else
+        {
+            Ramp=0;
+            Launched=false;
+        }
+        Success=!Ar.IsError();
+        return Success;
+    }
+};
+template<> struct TStructOpsTypeTraits<FNightMotorSample> : TStructOpsTypeTraitsBase2<FNightMotorSample>
+{
+    enum {WithNetSerializer=true};
+};
+
 USTRUCT()
 struct FNightMotorFrame
 {
@@ -29,9 +67,6 @@ struct FNightMotorFrame
     UPROPERTY() int8 Steer=0;
     UPROPERTY() uint8 Keys=0;
     UPROPERTY() bool Air=false;
-    // One-based pavilion index, positive for through and negative for stop.
-    UPROPERTY() int16 Ramp=0;
-    UPROPERTY() bool Launched=false;
     UPROPERTY() uint16 Charge=65535;
     UPROPERTY() uint8 Cool=0;
     UPROPERTY() bool Exhausted=false;
@@ -43,7 +78,7 @@ struct FNightMotorFrame
     UPROPERTY() int16 NoseLift=0;
     UPROPERTY() int16 Heel=0;
     UPROPERTY() uint16 Drift=0;
-    UPROPERTY() float Stamp=0;
+    UPROPERTY() FNightMotorSample Sample;
     UPROPERTY() uint16 Ticket=0;
     UPROPERTY() uint16 Through=0;
 };
@@ -180,6 +215,9 @@ private:
     FNightSteeringHistory History;
     uint64 LastDriveFrame=0;
     FNightMotorSmoothing Correction;
+    FNightRunUp RunUp;
+    FNightRampPrediction RampView;
+    float ApproachStep(FVector Heading,float Dt);
     float LastPedals=0;
     uint8 Pedals=0;
     void Advance(float Dt);
@@ -189,6 +227,11 @@ private:
     bool Launched=false;
     FVector PreviewAt=FVector::ZeroVector;
     enum class ERoofHit {Miss,Stop,Through};
+    // Compare at the same whole cm/s precision as the replicated motor.
+    static bool AtRampSpeed(double SpeedCmS)
+    {
+        return FMath::RoundToInt(SpeedCmS)>=FMath::RoundToInt(RampKmh/.036);
+    }
     void ReadRamp(FVector Direction,float Before,float Dt);
     void LaunchRamp();
     ERoofHit MeetRoof(const FHitResult& Hit,FVector Direction,FVector Next);

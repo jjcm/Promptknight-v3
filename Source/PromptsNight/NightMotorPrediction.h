@@ -119,6 +119,53 @@ struct FNightSteeringBuffer
     }
 };
 
+// The chassis advances by the end speed of each wheel step. Compared
+// with one full step, two half steps travel slightly less under throttle.
+// Track the missing distance on the run-up so that splitting an input
+// cannot buy extra acceleration room. Never change the physical sweep.
+struct FNightRunUp
+{
+    static constexpr float Step=.016667f;
+    float Gap=0.f;
+
+    void Advance(float Before,float After,float Dt)
+    {
+        if(Before<=0.f || After<=Before)Gap=0.f;
+        if(After>Before && Before>=0.f)
+            Gap=FMath::Min(.5f*After*Step,Gap+.5f*(After-Before)*FMath::Max(0.f,Step-Dt));
+    }
+};
+
+// Local to the remote driver. A replication callback can replay a whole
+// approach before the HUD gets its first frame with the host's decision.
+struct FNightRampPrediction
+{
+    int16 Shown=0,Ready=0;
+    bool Easing=false;
+
+    void Receive(int16 Call)
+    {
+        if(Shown!=Call)Shown=Ready=0;
+    }
+
+    void BeginTick(int16 Call)
+    {
+        // Several snapshots can arrive between driver ticks. Release
+        // the last stretch only on the tick after the call was shown.
+        Ready=Shown==Call?Call:0;
+        Shown=Call;
+    }
+
+    float Travel(float Dt,double Room,double Closing)
+    {
+        // Ease the predicted bumper towards the lip over the final
+        // 0.2 seconds. Leave the input clock and motor speed alone.
+        if(Closing<=0. || Room>=.2*Closing)return Dt;
+        Easing=true;
+        return Dt*float(FMath::Max(0.,Room)/(.2*Closing));
+    }
+};
+
 // Analytic critical damping. Retain the rate across packets so a correction
 // doesn't produce a new kick in the seat camera every time a frame arrives.
 struct FNightMotorSmoothing

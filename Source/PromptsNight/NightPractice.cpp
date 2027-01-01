@@ -17,6 +17,36 @@
 // Neither entry point is an RPC. A listen host cannot move another player.
 namespace
 {
+    // A straight run can point the driver into a cliff hidden by the loft.
+    // Sample the rise over a buggy length through the normal landing zone.
+    // Keep the usual line unless a shallow turn gives a gentler landing.
+    FVector2D JumpHeading(const FNightPavilion& Loft)
+    {
+        auto Grade=[&](FVector2D Along)
+        {
+            auto Height=[&](double Range)
+            {
+                const auto P=Loft.Toe+Along*Range;
+                return ANightIsland::Height(P.X,P.Y);
+            };
+            double Last=Height(3000.),Rise=0.;
+            for(double Range=3200.;Range<=6200.;Range+=200.)
+            {
+                const double Next=Height(Range);
+                Rise=FMath::Max(Rise,(Next-Last)/200.);
+                Last=Next;
+            }
+            return Rise;
+        };
+        const FVector2D Straight=-Loft.Out;
+        if(Grade(Straight)<=1.)return Straight;
+        // At 16 degrees a centred entry still crosses the top within
+        // the breakable span. Favour a clear side on either handed mill.
+        const FVector2D Left=Straight.GetRotated(-16.),Right=Straight.GetRotated(16.);
+        const double A=Grade(Left),B=Grade(Right);
+        return FMath::Min(A,B)<.65?(A<B?Left:Right):Straight;
+    }
+
     bool CanPractice(const ANightMode& Session,ANightPilot* Pilot)
     {
         const ANightState* State=Session.Match;
@@ -201,9 +231,14 @@ bool ANightMode::Visit(ANightPilot* Pilot,int Destination)
                 {
                     if(Stocked.Contains(Loft.Deck)!=Prize || Spent(Loft.Deck) ||
                        Loft.Ramp.ContainsByPredicate(Spent) || Loft.Members.ContainsByPredicate(Spent))continue;
-                    const FVector2D Goal=Loft.Toe-Loft.Out*950.;
-                    for(double RunUp:{1900.,900.})
-                        if(LineUp(Loft.Toe+Loft.Out*RunUp,Goal)){Found=true;break;}
+                    auto TryLine=[&](FVector2D Along)
+                    {
+                        for(double RunUp:{1900.,900.})
+                            if(LineUp(Loft.Toe-Along*RunUp,Loft.Toe+Along*950.))return true;
+                        return false;
+                    };
+                    const FVector2D Approach=JumpHeading(Loft);
+                    Found=TryLine(Approach) || (!Approach.Equals(-Loft.Out) && TryLine(-Loft.Out));
                     if(Found)break;
                 }
                 if(Found)break;

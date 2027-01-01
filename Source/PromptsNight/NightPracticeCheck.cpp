@@ -274,6 +274,10 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             if(!Car || Car->Seats()!=1 || ANightBuggy::Nearby(*Hero)!=Car)return Fail(TEXT("Buggy door"));
             Roof=Plan.Pavilions.FindByPredicate([&](const auto& Loft){return FVector2D::Distance(Loft.Toe,Last)<1200.;});
             if(!Roof)return Fail(TEXT("Jump marker"));
+            const FVector2D Line=(Last-Roof->Toe).GetSafeNormal();
+            const double Turns=FMath::RadiansToDegrees(FMath::Atan2((-Roof->Out)^Line,(-Roof->Out)|Line));
+            UE_LOG(LogTemp,Display,TEXT("Night practice line %d run=%.1f turn=%.1f"),Lap,
+                (Roof->Toe-FVector2D(Car->GetActorLocation()))|Line,Turns);
             Box.Reset();
             for(ANightChest* Chest:Mode->Chests)
                 if(IsValid(Chest) && Chest->Closed() && Chest->Footing==Roof->Deck)
@@ -315,6 +319,8 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             NextPhoto=TestClock;
             if(Car->Airborne())return;
             if(Mode->Items.Num()!=Count+(Box.IsValid()?2:0))return Fail(TEXT("Jump drops"));
+            UE_LOG(LogTemp,Display,TEXT("Night practice landing %d hp=%d"),Lap,Car->HP);
+            if(Car->HP!=Car->MaxHP)return Fail(TEXT("Damaged jump landing"));
             HeldKeys.Remove(EKeys::W);
             HeldKeys.Remove(EKeys::LeftShift);
             HeldKeys.Add(EKeys::SpaceBar);

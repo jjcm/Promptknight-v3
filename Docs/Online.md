@@ -55,7 +55,7 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-The island playtest uses `wire=15` and the Unreal handshake `0.9.0-island`. It changes the car movement frame, breakable chests, impact effects, island collision and Bounceberry launches. Test with matching builds. The lobby must accept wire 15 before online rollout. The 0.9.0 release stays on wire 14 in a separate 100-player pool.
+The island playtest uses `wire=16` and the Unreal handshake `0.9.0-island.2`. It changes the car movement frame, breakable chests, impact effects, island collision and Bounceberry launches. Test with matching builds. The lobby must accept wire 16 before online rollout. The earlier wire 15 prototype sends roof decisions separately and has its own pool. The 0.9.0 release stays on wire 14 in a separate 100-player pool.
 
 0.8.9 uses `wire=13` and the Unreal handshake `0.8.9`. The server must accept wire 13 before rollout. Each player in a match needs the same collision surface, chest sites and zipline paths. Both 12 and 13 still seat 100 fighters in separate pools.
 

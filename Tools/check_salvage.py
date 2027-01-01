@@ -1,5 +1,6 @@
 """Two temporary Unreal processes. Send only through a loopback listen socket."""
 from pathlib import Path
+from datetime import datetime
 import argparse,json,os,re,shutil,subprocess,time
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -27,7 +28,21 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False):
+def shared_ramp_lead(host,guest):
+    # Both Unreal processes run on this machine. World time and frame
+    # numbers have separate origins, so compare the log timestamps.
+    calls=[]
+    hits=[]
+    for raw in (host,guest):
+        def first(event):
+            stamp=re.search(r'^\[([\d.:-]+)\]\[\s*\d+\]LogTemp: Display: Ramp crew '+event+' time=',raw,re.M)
+            assert stamp,('Missing timestamp for ramp event',event)
+            return datetime.strptime(stamp[1],'%Y.%m.%d-%H.%M.%S:%f')
+        calls.append(first('decision'))
+        hits.append(first('contact'))
+    return round((min(hits)-max(calls)).total_seconds()*1000)
+
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False,*,boundary=False,rates=(45,45),seed=1324,reaction_ms=0):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -48,16 +63,17 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                       '-DefaultViewportMouseCaptureMode=NoCapture','-RenderOffscreen','-NoFocus','-nosound','-NoSplash',
                       '-NoCrashReports','-unattended','-unattendedscript','-windowed','-ResX=1600','-ResY=900',
                       '-NoScreenMessages','-stdout',f'-UserDir={paths}/']
-            args+=['-NightSandbox','-NightCrewEvents' if transit else '-NightCrewDrops','-NightCrew=2','-NightSeed=1324','-NightSkin=sol','-NightLimit=240',
+            args+=['-NightSandbox','-NightCrewEvents' if transit else '-NightCrewDrops','-NightCrew=2',f'-NightSeed={seed}','-NightSkin=sol','-NightLimit=240',
                    '-MULTIHOME=127.0.0.1',f'-port={port}',f'-NightCache={name}',f'-NightOut={name}',f'-NightExercise={side}',
-                   '-ExecCmds=t.MaxFPS 45',f'-abslog={paths}/ue.log']
+                   f'-ExecCmds=t.MaxFPS {rates[0 if host else 1]}',f'-abslog={paths}/ue.log']
             if host or not visible:args.append('-nullrhi')
             if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
             if chain:args+=['-NightCrewChain']
             if ramp is not None:
                 args+=['-NightCrewRamp',f'-NightRampSlot={ramp}',f'-NightRunup={runup}','-NightDriveTrace','-NightAuditLoot']
+                if boundary:args.append('-NightRampBoundary')
                 if stop:args.append('-NightRampStop')
-                if brake:args.append('-NightRampAbort')
+                if brake:args+=['-NightRampAbort',f'-NightReactionMs={reaction_ms}']
                 if timing:args.append('-NightTiming')
                 if hitch:args.append('-NightRampHitch')
                 if late_wear and not host:args.append('-NightLateWear')
@@ -87,9 +103,11 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             time.sleep(.42)
         info={'transport':'loopback','render_guest':visible,'lag_ms':delay if lag else 0,
               'lag_variance_ms':15 if lag else 0,'loss_percent':2 if lag else 0}
+        ramp_events=[]
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
             if ramp is not None:
+                ramp_events.append(raw)
                 events=[row.split('Ramp crew ',1)[1] for row in raw.splitlines() if 'Ramp crew ' in row]
                 print(side,*events,sep='\n')
                 assert not re.search('Fatal error:|Ensure condition failed|Ramp crew failed',raw)
@@ -111,17 +129,30 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                     [report]=[row for row in events if row.startswith(f"cancelled server={int(side=='host')} ")]
                     assert code>0 and 'speed=0.0' in report and all('stop=1' in c for c in contacts),events
                     assert info.setdefault('socket',room)==room and f'Night chest loot {room} ' not in raw
-                    if side=='guest':assert 'brake on call' in events
+                    assert float(report.split('setback=')[1])<40,report
+                    if side=='guest':
+                        [press]=[row for row in events if row.startswith('brake on call ')]
+                        timing=lambda event:float(event.split('time=')[1].split()[0])
+                        info['brake_ms']=round(1000*(timing(press)-timing(decision)))
+                        assert info['brake_ms']>=reaction_ms,press
                     info[side]=events
                     continue
                 assert contacts,(side,events)
                 contact=contacts[0]
-                assert (code<0)==stop and f'call={code} stop={int(stop)} ' in contact,events
+                short=code<0
+                assert (boundary or short==stop) and f'call={code} stop={int(short)} ' in contact,events
                 when=lambda row:float(row.split('time=')[1].split()[0])
                 lead=round((when(contact)-when(decision))*1000)
                 assert lead>0,(side,lead,events)
+                if side=='guest':
+                    # A car can bounce off the rail before the host call
+                    # and still pass the final exit and loot checks.
+                    approach=raw.split('Ramp crew decision ',1)[0]
+                    speeds=[float(line.split('Night wheel ',1)[1].split()[8])
+                            for line in approach.splitlines() if 'Night wheel ' in line]
+                    assert speeds and min(speeds)>=-1.,('reversed before call',speeds[-8:])
                 info[side+'_lead_ms']=lead
-                if stop:
+                if short:
                     [report]=[row for row in events if row.startswith(f"stopped server={int(side=='host')} ")]
                     assert info.setdefault('socket',room)==room and f'Night chest loot {room} ' not in raw
                     assert 'speed=0.0 ' in report and float(report.split('setback=')[1])<40,report
@@ -226,6 +257,9 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             else:
                 assert not figures,('headless renderer built a fracture',side)
             info[side]=markers
+        if ramp is not None and not brake:
+            info['shared_lead_ms']=shared_ramp_lead(*ramp_events)
+            assert info['shared_lead_ms']>0,('Both peers need the call before either hits the roof',info)
         if chain:
             def distance(side):
                 [metres]=[float(v.split('metres=')[1].split()[0]) for v in info[side] if v.startswith('chain landed metres=')]
@@ -260,12 +294,23 @@ if __name__=='__main__':
     cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
     cli.add_argument('--runup',type=int,default=1900,help='Approach distance in cm')
     cli.add_argument('--stop',action='store_true',help='Require an intact roof and a full second stopped against the rail')
-    cli.add_argument('--brake',action='store_true',help='Have the remote driver brake when the launch call arrives')
+    cli.add_argument('--brake',action='store_true',help='Have the remote driver brake after the launch call arrives')
+    cli.add_argument('--reaction-ms',type=int,default=0,help='Minimum time from JUMP to brake input for --brake, in ms')
     cli.add_argument('--late-wear',action='store_true',help='Delay panel wear on the driving client by 1.25 s')
     cli.add_argument('--timing',action='store_true',help='Suppress screenshots during the ramp ride')
     cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and at least one prize to be claimed before landing')
+    cli.add_argument('--boundary',action='store_true',help='Use W alone and verify the outcome of the first shared call on a marginal start')
+    cli.add_argument('--rates',nargs=2,type=int,metavar=('HOST','DRIVER'),help='Frame caps for the two processes, in Hz')
+    cli.add_argument('--seed',type=int,default=1324,help='Match seed for a stocked ramp')
     options=cli.parse_args()
+    if options.rates and not all(15<=rate<=240 for rate in options.rates):cli.error('Frame caps must be 15 to 240 Hz')
+    if (options.boundary or options.rates or options.seed!=1324) and options.ramp is None:
+        cli.error('Rate and boundary checks require --ramp')
+    if options.boundary and (options.stop or options.brake or options.contested or options.late_wear):
+        cli.error('Use an untouched roof and allow either call on a boundary run')
     if options.late_wear and options.stop:cli.error('Delayed wear requires a launch')
+    if options.reaction_ms<0 or (options.reaction_ms and not options.brake):
+        cli.error('Use --reaction-ms with --brake and a nonnegative delay')
     if options.brake and (options.contested or options.stop or options.late_wear):
         cli.error('Brake after a positive call on an untouched roof')
     if (options.brake or options.contested or options.late_wear or options.stop or options.timing or options.runup!=1900) and options.ramp is None:
@@ -283,5 +328,6 @@ if __name__=='__main__':
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing,options.late_wear,options.brake)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing,options.late_wear,options.brake,
+           boundary=options.boundary,rates=options.rates or (45,45),seed=options.seed,reaction_ms=options.reaction_ms)
     if options.publish:publish(options.tag,options.app)

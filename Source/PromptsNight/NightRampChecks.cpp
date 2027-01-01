@@ -208,9 +208,9 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     }
     const FVector D=Car->GetActorLocation()-Route.Toe;
     const double U=D|Forward;
-    if(!Call && Car->Motor.Ramp)
+    if(!Call && Car->Motor.Sample.Ramp)
     {
-        Call=Car->Motor.Ramp;
+        Call=Car->Motor.Sample.Ramp;
         UE_LOG(LogTemp,Display,TEXT("Ramp call route=%d plan=%d u=%.1f speed=%.1f frame=%d"),
             Index,Call,U,Car->Speed(),Age);
     }
@@ -222,7 +222,7 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     // Wait for steering alone to cancel the call. Only then brake, so
     // the fixture won't keep circling back into the mill.
     if((Abort && Call>0 && Attempt==EAttempt::Driving) ||
-       (Attempt==EAttempt::Turning && !Car->Motor.Ramp && Car->Speed()>0.f && U<0.))
+       (Attempt==EAttempt::Turning && !Car->Motor.Sample.Ramp && Car->Speed()>0.f && U<0.))
     {
         if(TurnAway)Input(EKeys::D,false);
         Input(EKeys::W,false);
@@ -243,7 +243,7 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     }
     if(Attempt==EAttempt::Backing && U< -740.)
     {
-        if(Car->Motor.Ramp)return Fail(TEXT("stale decision in reverse"));
+        if(Car->Motor.Sample.Ramp)return Fail(TEXT("stale decision in reverse"));
         Input(EKeys::S,false);
         Input(EKeys::W,true);
         Input(EKeys::LeftShift,true);
@@ -320,7 +320,7 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     if(Safe && (Burst || Broken==Loft->Members.Num()))return Fail(TEXT("false positive"));
     // A stop at the toe may have a new negative call. Only an armed
     // launch or a real break would mean that the brake was ignored.
-    if((Abort || TurnAway) && (Attempt!=EAttempt::Braking || Broken || Burst || Car->Motor.Ramp>0 ||
+    if((Abort || TurnAway) && (Attempt!=EAttempt::Braking || Broken || Burst || Car->Motor.Sample.Ramp>0 ||
        FMath::Abs(Car->Speed())>1.f || Car->HP!=InitialHP))return Fail(TEXT("braking after the call"));
     if(Retry && (Attempt!=EAttempt::Retrying || Call<=0 || !Through || !Landed))
         return Fail(TEXT("reverse and retry"));
@@ -387,8 +387,10 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     static bool Held=false,Passed=false,Seen=false;
     static int Call=0;
     static double Stationary=-1.;
-    static const bool Stop=FParse::Param(FCommandLine::Get(),TEXT("NightRampStop"));
+    static const bool Boundary=FParse::Param(FCommandLine::Get(),TEXT("NightRampBoundary"));
+    static const bool ExpectStop=FParse::Param(FCommandLine::Get(),TEXT("NightRampStop"));
     static const bool Cancel=FParse::Param(FCommandLine::Get(),TEXT("NightRampAbort"));
+    static double BrakeDue=-1.;
     const double Now=World->GetTimeSeconds();
     if(Done>=0.)
     {
@@ -483,7 +485,7 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
         if(!FApp::CanEverRender())UE_LOG(LogTemp,Display,TEXT("Ramp crew rollback passed"));
         Pilot.SetControlRotation(FRotator(-10.,Route.Forward.Rotation().Yaw,0.));
         Input(EKeys::W,true);
-        Input(EKeys::LeftShift,true);
+        if(!Boundary)Input(EKeys::LeftShift,true);
         // The next tick sees the whole stall and the new throttle
         // together, before the host can acknowledge the first input.
         if(Stalls)
@@ -493,31 +495,45 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
         }
         Held=true;
     }
-    if(!Call && Car->Motor.Ramp)
+    if(Boundary && U>-1250. && U<2400.)
+        UE_LOG(LogTemp,Display,TEXT("Ramp sample s=%d time=%.4f u=%.2f speed=%.2f dt=%.6f call=%d keys=%d"),
+            int(Server),Now,U,Car->Speed(),World->GetDeltaSeconds(),int(Car->Motor.Sample.Ramp),int(Car->Motor.Keys));
+    if(!Call && Car->Motor.Sample.Ramp)
     {
-        Call=Car->Motor.Ramp;
+        Call=Car->Motor.Sample.Ramp;
         UE_LOG(LogTemp,Display,TEXT("Ramp crew decision time=%.4f call=%d u=%.1f speed=%.1f"),
             Now,Call,U,Car->Speed());
-        if((Call<0)!=Stop || !Land.Architecture.Pavilions.IsValidIndex(FMath::Abs(Call)-1) ||
+        if((!Boundary && (Call<0)!=ExpectStop) || !Land.Architecture.Pavilions.IsValidIndex(FMath::Abs(Call)-1) ||
             &Land.Architecture.Pavilions[FMath::Abs(Call)-1]!=Loft)return Fail(TEXT("wrong call"));
         if(!Server && Cancel)
         {
-            Input(EKeys::W,false);
-            Input(EKeys::LeftShift,false);
-            Input(EKeys::SpaceBar,true);
-            UE_LOG(LogTemp,Display,TEXT("Ramp crew brake on call"));
+            int Delay=0;
+            FParse::Value(FCommandLine::Get(),TEXT("NightReactionMs="),Delay);
+            BrakeDue=Now+.001*Delay;
         }
     }
     if(Cancel)
     {
-        if(Car->Motor.Launched || U>620. || Car->HP!=ANightBuggy::MaxHP || !Box->Closed() || !Bodies(true))
+        if(BrakeDue>=0. && Now>=BrakeDue)
+        {
+            Input(EKeys::W,false);
+            Input(EKeys::LeftShift,false);
+            Input(EKeys::SpaceBar,true);
+            UE_LOG(LogTemp,Display,TEXT("Ramp crew brake on call time=%.4f u=%.1f"),Now,U);
+            BrakeDue=-1.;
+        }
+        // Identical resting positions can hide a long backwards correction.
+        // Watch the drawn car from the call through its last second at rest.
+        Snap=FMath::Max(Snap,Last-U);
+        Last=FMath::Max(Last,U);
+        if(Car->Motor.Sample.Launched || U>620. || Car->HP!=ANightBuggy::MaxHP || !Box->Closed() || !Bodies(true))
             return Fail(TEXT("brake ignored"));
-        if(Call>0 && Car->Motor.Ramp<=0 && (Car->Motor.Keys&ANightBuggy::Brake) && FMath::Abs(Car->Speed())<1.f)
+        if(Call>0 && Car->Motor.Sample.Ramp<=0 && (Car->Motor.Keys&ANightBuggy::Brake) && FMath::Abs(Car->Speed())<1.f)
         {
             if(Stationary<0.)Stationary=Now;
             if(Now-Stationary>1.)
             {
-                UE_LOG(LogTemp,Display,TEXT("Ramp crew cancelled server=%d u=%.1f speed=%.1f"),int(Server),U,Car->Speed());
+                UE_LOG(LogTemp,Display,TEXT("Ramp crew cancelled server=%d u=%.1f speed=%.1f setback=%.1f"),int(Server),U,Car->Speed(),Snap);
                 Done=Now;
             }
         }
@@ -529,7 +545,7 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     if(!Server && Held && Now<Land.CheckWearAfter)
     {
         static bool Confirmed=false,Checked=false;
-        if(Car->Motor.Launched && Car->Motor.Ramp==Call && Call>0)Confirmed=true;
+        if(Car->Motor.Sample.Launched && Car->Motor.Sample.Ramp==Call && Call>0)Confirmed=true;
         if(Confirmed && !Bodies(false))return Fail(TEXT("roof returned during launch"));
         if(Confirmed && !Checked && Land.CheckWearAfter-Now<.35)
         {
@@ -540,7 +556,8 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     }
     if(U>0. && U<2400.)Snap=FMath::Max(Snap,Last-U);
     Last=FMath::Max(Last,U);
-    if(Stop)
+    if(Boundary && Call && U<460. && Car->Motor.Sample.Ramp!=Call)return Fail(TEXT("call changed on approach"));
+    if(Boundary?Call<0:ExpectStop)
     {
         if(!Box->Closed() || !Bodies(true) || U>620. || Car->HP!=ANightBuggy::MaxHP)
             return Fail(*FString::Printf(TEXT("bad stop u=%.1f speed=%.1f closed=%d solid=%d hp=%d"),

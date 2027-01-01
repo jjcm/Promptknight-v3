@@ -1131,8 +1131,8 @@ void FUI::InGame()
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
         const TCHAR* Surface=Car->Airborne()?TEXT("AIR"):Car->Traction()>.72f?TEXT("PAVED"):
             Car->Traction()>.17f?TEXT("DIRT"):TEXT("FIELD");
-        const bool Short=Driver && Car->Motor.Ramp<0;
-        const bool Jump=Driver && Car->Motor.Ramp>0 && !Car->Airborne();
+        const bool Short=Driver && Car->Motor.Sample.Ramp<0;
+        const bool Jump=Driver && Car->Motor.Sample.Ramp>0 && !Car->Airborne();
         Text(Short?TEXT("SHORT"):Jump?TEXT("JUMP"):Surface,At+98,Top+22,15,
              Short?Sun:(Jump || Car->Airborne())?Lime:Sea,Bold,Left,54);
         Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,132);
