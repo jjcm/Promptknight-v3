@@ -89,7 +89,8 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 assert not re.search('Fatal error:|Ensure condition failed|Ramp crew failed',raw)
                 [report]=[row for row in events if row.startswith(f"passed server={int(side=='host')} ")]
                 [room]=[int(event.split('=')[1]) for event in events if event.startswith('socket=')]
-                assert f'drops={1 if contested else 2} ' in report,report
+                left=int(report.split('drops=')[1].split()[0])
+                assert left in ((0,1) if contested else (2,)),report
                 if side=='host':
                     assert raw.count(f'Night chest loot {room} ')==1,'Chest must roll once'
                     parcels=re.findall(rf'Chest parcel {room} (\S+) car=(\d) bot=(\d)',raw)
@@ -97,9 +98,9 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                     assert len(parcels)==len(ids)==2,parcels
                     assert all(int(car)==int(not contested) and int(bot)==int(contested) for _,car,bot in parcels),parcels
                     pickups=[name for name in re.findall(r'Loot collected (\S+) ',raw.split('Ramp crew passed')[0]) if name in ids]
-                    assert len(pickups)==int(contested),(parcels,pickups)
-                    info.update(socket=room,parcels=parcels,collected=pickups)
-                else:assert info['socket']==room
+                    assert len(pickups)==len(set(pickups))==2-left,(parcels,pickups,left)
+                    info.update(socket=room,parcels=parcels,collected=pickups,remaining=left)
+                else:assert info['socket']==room and info['remaining']==left,report
                 if side=='guest' and not visible:assert 'rollback passed' in events
                 assert float(report.split('setback=')[1])<40,report
                 info[side]=events
@@ -219,7 +220,7 @@ if __name__=='__main__':
     cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     cli.add_argument('--chain',action='store_true',help='Pick up and click a shell, then chain all three berries before the hunt')
     cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
-    cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and one prize to be claimed before landing')
+    cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and at least one prize to be claimed before landing')
     options=cli.parse_args()
     if options.contested and options.ramp is None:cli.error('--contested requires --ramp')
     if options.ramp is not None and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish):

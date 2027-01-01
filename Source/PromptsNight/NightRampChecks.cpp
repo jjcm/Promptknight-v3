@@ -413,10 +413,9 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     int Items=0;
     for(TActorIterator<ANightSupply> It(World);It;++It)
         if(!It->InFlight() && FVector::Dist(It->GetActorLocation(),Socket.Foot)<162.)++Items;
-    // In a contested run a bot must open the case and claim exactly one
-    // parcel. The runner reconciles both IDs against authority pickup logs.
-    const int Expected=FParse::Param(FCommandLine::Get(),TEXT("NightRampContested"))?1:2;
-    if(Items!=Expected)return;
+    // In a race the opener sometimes grabs both items. The runner must
+    // reconcile every absent parcel by ID and match both peers' counts.
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightRampContested"))?Items>=2:Items!=2)return;
     UE_LOG(LogTemp,Display,TEXT("Ramp crew passed server=%d panels=%d drops=%d setback=%.1f"),int(Server),Loft->Members.Num(),Items,Snap);
     Done=Now;
 }
