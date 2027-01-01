@@ -1,6 +1,8 @@
 #include "NightOrchard.h"
 #include "NightAtlas.h"
 #include "NightBrooks.h"
+#include "NightBounce.h"
+#include "NightBuggy.h"
 #include "NightFighter.h"
 #include "NightFX.h"
 #include "NightFruitArt.h"
@@ -60,6 +62,20 @@ static bool Visible(const UWorld* World,V From,V To,const AActor* Ignore)
 {
     FCollisionQueryParams Query(SCENE_QUERY_STAT(OrchardReach),false,Ignore);
     return !World->LineTraceTestByChannel(From,To,ECC_Visibility,Query);
+}
+
+// Hand picking and a vehicle impact share the same remainder and timer.
+static void Harvest(ANightState& State,int Id,int Remaining)
+{
+    const uint32 Stamp=State.RoundStamp();
+    auto* Prior=State.Harvest.FindByPredicate([=](const FNightHarvest& H){return H.Id==Id && H.Round==Stamp;});
+    auto& Taken=Prior?*Prior:State.Harvest.AddDefaulted_GetRef();
+    Taken.Remaining=Remaining;
+    Taken.Id=Id;
+    Taken.Until=NightRules::Now(State.GetWorld())+FNightFruit::Regrow;
+    Taken.Round=Stamp;
+    State.ForceNetUpdate();
+    State.Harvested(Stamp,Id);
 }
 }
 
@@ -223,20 +239,31 @@ bool FNightFruit::Pick(ANightFighter& Fighter,int32 Expected,bool Save)
             FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
     }
     else if(Choice.Bounce || !Choice.Restore(Fighter))return false;
-    auto* State=Fighter.GetWorld()->GetGameState<ANightState>();
-    const uint32 Stamp=State->RoundStamp();
-    // One shared remainder per bush. A nearly full stack leaves the rest
-    // on the plant for a teammate instead of destroying spare berries.
-    auto* Prior=State->Harvest.FindByPredicate([=](const FNightHarvest& H){return H.Id==Expected && H.Round==Stamp;});
-    auto& Taken=Prior?*Prior:State->Harvest.AddDefaulted_GetRef();
-    Taken.Remaining=Choice.Available-Quantity;
-    Taken.Id=Choice.Id;
-    Taken.Until=Fighter.Now()+Regrow;
-    Taken.Round=Stamp;
+    NightOrchard::Harvest(*Fighter.GetWorld()->GetGameState<ANightState>(),Choice.Id,Choice.Available-Quantity);
     Fighter.ForceNetUpdate();
-    State->ForceNetUpdate();
-    State->Harvested(Stamp,Taken.Id);
     return true;
+}
+
+void FNightOrchard::DriveThrough(ANightState& State,ANightBuggy& Car,const FTransform& From,const FTransform& To,FVector Extent) const
+{
+    // One plant per 60 m cell, at least 7.6 m inside it. Even the longest
+    // chassis plus one motor substep fits in that margin.
+    const FVector End=To.GetLocation();
+    const int Id=Index(Bin(End.X),Bin(End.Y));
+    if(!Beds.IsValidIndex(Id))return;
+    const auto& Plant=Beds[Id];
+    if(Plant.Id!=Id || Plant.Bounce)return;
+    const FVector Point=Plant.Reach();
+    const FVector A=From.InverseTransformPosition(Point),B=To.InverseTransformPosition(Point);
+    const FBox Hull(-Extent,Extent);
+    // Only an entry counts. Staying over a regrowing plant cannot farm it.
+    if(Hull.IsInsideOrOn(A) || !FMath::LineBoxIntersection(Hull,A,B,B-A) || !Ripe(State,Id))return;
+    const FNightFruit Fruit{Id,Plant.Region,Plant.Blue};
+    if(!ANightBounce::Crush(Car,Point,Fruit.Kind()))return;
+    NightOrchard::Harvest(State,Id,0);
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Bush splash bush=%d kind=%d %s"),Id,Fruit.Kind(),*Point.ToString());
+#endif
 }
 
 void FNightOrchard::Splash(ANightIsland& Island,int Panel) const

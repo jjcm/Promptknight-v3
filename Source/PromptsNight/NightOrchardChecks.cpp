@@ -1,6 +1,7 @@
 #include "NightOrchard.h"
 #if !UE_BUILD_SHIPPING
 #include "NightFruitArt.h"
+#include "NightBuggy.h"
 #include "NightAtlas.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -12,6 +13,187 @@
 #include "InputKeyEventArgs.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+
+static const FNightOrchard::FRoot* DrivePlant(const ANightState& State,int Color)
+{
+    using V=FVector;
+    const auto& Island=*State.Island;
+    const auto& Patch=Island.Orchard;
+    return Patch.Beds.FindByPredicate([&](const FNightOrchard::FRoot& Root)
+    {
+        if(Root.Id==INDEX_NONE || (Root.Bounce?2:int(Root.Blue))!=Color || !Patch.Ripe(State,Root.Id))return false;
+        const V Point=Root.Reach();
+        for(int X=-1300;X<=1300;X+=200)
+        {
+            const V Ground=Island.At(Point.X+X,Point.Y);
+            if(!Island.Room(Ground,510.) || Island.Normal(Ground.X,Ground.Y).Z<.998)return false;
+        }
+        return true;
+    });
+}
+
+// A real guest drives while the listen host rides. Both peers must see
+// the same gain on both seats and the same harvested bush.
+void NightDriveHarvestCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightState& State,ANightMode* Host,
+    double& FinishAt,TFunctionRef<void(const TCHAR*)> Capture)
+{
+    static int Step=0;
+    static const double Start=FPlatformTime::Seconds();
+    static double Since=Start;
+    const double Now=FPlatformTime::Seconds();
+    auto Fail=[](const TCHAR* Why)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Harvest crew failed %s"),Why);
+        FPlatformMisc::RequestExitWithStatus(false,19);
+    };
+    if(Now-Start>15.)return Fail(TEXT("timeout"));
+    const bool Blue=FParse::Param(FCommandLine::Get(),TEXT("NightBlueBush"));
+    if(!Step && Host)
+    {
+        const auto* Plant=DrivePlant(State,int(Blue));
+        if(!Plant)return Fail(TEXT("no bush"));
+        const FVector At=Plant->Reach();
+        auto* Car=Hero.GetWorld()->SpawnActor<ANightBuggy>(ANightIsland::At(At.X-1100.,At.Y,2.),FRotator::ZeroRotator);
+        if(!Car)return Fail(TEXT("no car"));
+        Car->SetLayout(2);
+        ANightFighter* Guest=nullptr;
+        for(ANightPilot* P:Host->Pilots)if(P!=&Pilot)Guest=P->Fighter();
+        if(!Guest)return Fail(TEXT("no guest"));
+        for(auto* Who:{Guest,&Hero})
+        {
+            Who->SetActorLocation(Car->GetActorLocation()+FVector(0,Who==Guest?-220.:220.,90.),false,nullptr,ETeleportType::TeleportPhysics);
+            Who->Gliding=false;
+            Who->GetCharacterMovement()->StopMovementImmediately();
+            Who->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+            Who->Health=Who->Shield=50;
+            if(!Car->Board(*Who))return Fail(TEXT("board"));
+        }
+        Step=1;
+    }
+    auto* Car=Hero.Ride.Get();
+    if(!IsValid(Car) || !Car->Rider(0) || !Car->Rider(1))return;
+    auto Key=[&](EInputEvent Event)
+    {
+        FInputKeyEventArgs Args{};
+        Args.Key=EKeys::W;
+        Args.Event=Event;
+        Args.AmountDepressed=Event==IE_Pressed?1.f:0.f;
+        Pilot.InputKey(Args);
+    };
+    if(!Host && !Step)
+    {
+        if(Car->Driver!=&Hero || Hero.Health!=50 || Hero.Shield!=50)return;
+        Pilot.SetControlRotation(FRotator(-14.,0.,0.));
+        Key(IE_Pressed);
+        Capture(TEXT("Approach"));
+        Step=1;
+    }
+    if(Step==1)
+    {
+        for(int I=0;I<2;++I)
+        {
+            auto* Rider=Car->Rider(I);
+            if(Rider->Health!=(Blue?50:65) || Rider->Shield!=(Blue?65:50))return;
+        }
+        const auto& Patch=State.Island->Orchard;
+        const auto Pos=Car->GetActorLocation();
+        const int Id=FNightOrchard::Index(FNightOrchard::Bin(Pos.X),FNightOrchard::Bin(Pos.Y));
+        if(!Patch.Beds.IsValidIndex(Id) || Patch.Beds[Id].Id!=Id || Patch.Beds[Id].Blue!=Blue || Patch.Ripe(State,Id))return;
+        if(!Host)Key(IE_Released);
+        UE_LOG(LogTemp,Display,TEXT("Harvest crew bush=%d both=%d/%d"),Id,Hero.Health,Hero.Shield);
+        Since=Now;
+        Step=2;
+    }
+    if(Step==2 && Now-Since>.11)
+    {
+        Capture(TEXT("Splash"));
+        Step=3;
+    }
+    if(Step==3 && Now-Since>.65)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Harvest crew passed %s"),Host?TEXT("host"):TEXT("guest"));
+        FinishAt=Now+(Host?2.:.05);
+    }
+}
+
+// Drive the real motor through seeded plants. Only the regrowth clock is advanced.
+// The witnesses stay clear of the wheels and straddle the splash boundary.
+static bool CheckDriveHarvest(ANightMode& Mode)
+{
+    using V=FVector;
+    auto* World=Mode.GetWorld();
+    auto& State=*Mode.Match;
+    const auto& Island=*State.Island;
+    const auto& Patch=Island.Orchard;
+    FActorSpawnParameters Spawn;
+    Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    int Cases=0;
+    for(int Color:{0,1,2})
+    {
+        const auto* Plant=DrivePlant(State,Color);
+        if(!Plant)return false;
+        const V Center=Plant->Reach();
+        for(int Pass=0;Pass<4;++Pass)
+        {
+            const bool Miss=Pass==0,Reverse=Pass==2;
+            const int Seats=Miss?1:Reverse?2:4;
+            const double Sign=Reverse?-1.:1.;
+            const V Start=Island.At(Center.X-Sign*910.,Center.Y+(Miss?240.:0.),2.);
+            auto* Car=World->SpawnActor<ANightBuggy>(Start,FRotator::ZeroRotator,Spawn);
+            if(!Car)return false;
+            Car->SetLayout(Seats);
+            TArray<ANightFighter*> Crew;
+            for(int I=0;I<Seats+2;++I)
+            {
+                const V At=I<Seats?Start+V(0,-220,90):Center+V(0,I==Seats?-360.:-560.,0);
+                auto* F=World->SpawnActor<ANightFighter>(At,FRotator::ZeroRotator,Spawn);
+                if(!F)return false;
+                F->Enter(FString::Printf(TEXT("drive%d"),I),TEXT("Tester"),TEXT("sol"),true,I+1);
+                F->Gliding=false;
+                F->GetCharacterMovement()->StopMovementImmediately();
+                F->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+                F->Health=F->Shield=I==1?94:50;
+                Mode.Fighters.Add(F);
+                Crew.Add(F);
+                if(I<Seats && !Car->Board(*F))return false;
+            }
+            const int Before=Patch.Remaining(State,Plant->Id);
+            const float Dt=Reverse?1.f/60.f:1.f/24.f;
+            const uint8 Buttons=Reverse?ANightBuggy::Back:ANightBuggy::Gas|ANightBuggy::Boost;
+            int Steps=0;
+            while((Car->GetActorLocation().X-Center.X)*Sign<400. && ++Steps<3./Dt)
+            {
+                Car->SetPedals(Buttons);
+                Car->Tick(Dt);
+            }
+            const int After=Patch.Remaining(State,Plant->Id);
+            const bool Splash=Color!=2 && !Miss && Before>0;
+            UE_LOG(LogTemp,Display,TEXT("Harvest drive color=%d pass=%d seats=%d travel=%.0f speed=%.0f stock=%d/%d hp=%d shield=%d"),
+                Color,Pass,Seats,Car->GetActorLocation().X-Start.X,Car->Speed(),Before,After,Crew[0]->Health,Crew[0]->Shield);
+            if((Car->GetActorLocation().X-Center.X)*Sign<400. || After!=Before-int(Splash) ||
+               (Color!=2 && (Before>0)!=(Pass!=2)) || (Color==2 && After!=FNightFruit::Bunch))return false;
+            for(int I=0;I<Crew.Num();++I)
+            {
+                auto* F=Crew[I];
+                const int Base=I==1?94:50;
+                const int Gain=Splash && I<=Seats?FMath::Min(15,100-Base):0;
+                if(F->Health!=Base+(Color==0?Gain:0) || F->Shield!=Base+(Color==1?Gain:0) || F->FruitBag.Num())return false;
+                Mode.Fighters.RemoveSingleSwap(F);
+                F->Destroy();
+            }
+            Car->Destroy();
+            if(Pass==2 && Color!=2)
+            {
+                auto* Taken=State.Harvest.FindByPredicate([&](const FNightHarvest& H){return H.Id==Plant->Id;});
+                if(!Taken || !FMath::IsNearlyEqual(Taken->Until,NightRules::Now(World)+FNightFruit::Regrow,.01f))return false;
+                Taken->Until=NightRules::Now(World)-1.f;
+            }
+            ++Cases;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Drive harvest passed %d passes including near misses, reverse, passengers, radius, caps, repeats and regrowth"),Cases);
+    return Cases==12;
+}
 
 void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,TFunctionRef<void(const TCHAR*)> Capture)
 {
@@ -79,6 +261,13 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
     Until=T+Interval;
     if(Step==0)
     {
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightDriveHarvest")))
+        {
+            if(!CheckDriveHarvest(Mode))return Fail(TEXT("vehicle splash"));
+            Step=-1;
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
         FNightRecharge Test;
         if(Test.Advance(0,1.,true) || Test.Advance(0,12.999,true) || Test.Advance(0,13.,true)!=1 ||
            Test.Advance(1,23.4,true)!=11 || Test.Advance(11,47.,true)!=25 ||

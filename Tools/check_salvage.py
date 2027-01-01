@@ -42,7 +42,7 @@ def shared_ramp_lead(host,guest):
         hits.append(first('contact'))
     return round((min(hits)-max(calls)).total_seconds()*1000)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False,*,waters=False,pipe=False,boundary=False,rates=(45,45),seed=1324,reaction_ms=0):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False,*,drive_harvest=None,waters=False,pipe=False,boundary=False,rates=(45,45),seed=1324,reaction_ms=0):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -67,6 +67,9 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                    '-MULTIHOME=127.0.0.1',f'-port={port}',f'-NightCache={name}',f'-NightOut={name}',f'-NightExercise={side}',
                    f'-ExecCmds=t.MaxFPS {rates[0 if host else 1]}',f'-abslog={paths}/ue.log']
             if host or not visible:args.append('-nullrhi')
+            if drive_harvest:
+                args+=['-NightCrewHunt','-NightDriveHarvest','-ShowHud']
+                if drive_harvest=='shield':args.append('-NightBlueBush')
             if waters:args+=['-NightCrewWaters','-NightCrewHunt','-NightAuditLoot','-ShowHud']
             if pipe and not host:args.append('-NightPipe')
             if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
@@ -93,7 +96,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 while 'Night exercise host' not in log.read_text(errors='replace'):
                     assert jobs[0].poll() is None and time.monotonic()<deadline,'Could not start host'
                     time.sleep(.4)
-                if waters or hunt or ramp is not None:
+                if drive_harvest or waters or hunt or ramp is not None:
                     bound=re.search(r'IpNetDriver listening on port (\d+)',(paths/'ue.log').read_text(errors='replace'))
                     assert bound and int(bound[1])==port,'Host bound a different port'
         while any(p.poll() is None for p in jobs):
@@ -108,6 +111,17 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
         ramp_events=[]
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
+            if drive_harvest:
+                assert not re.search('Fatal error:|Ensure condition failed|Harvest crew failed',raw)
+                assert 'Harvest crew passed '+side in raw
+                [reading]=re.findall(r'Harvest crew bush=(\d+) both=(\d+/\d+)',raw)
+                assert reading[1]==('50/65' if drive_harvest=='shield' else '65/50')
+                assert info.setdefault('bed',reading[0])==reading[0]
+                # Bots can drive through other bushes in the same match.
+                assert raw.count(f'Bush splash bush={reading[0]} ')==int(side=='host')
+                info[side]=reading[1]
+                print(side,drive_harvest,*reading)
+                continue
             if waters:
                 info['seed']=seed
                 events=[line.split('Water crew ',1)[1] for line in raw.splitlines() if 'Water crew ' in line]
@@ -316,6 +330,7 @@ if __name__=='__main__':
     cli.add_argument('--rejoin',action='store_true',help='Jump over the ravine, hold E midair and ride back to the foot of the line')
     cli.add_argument('--ravine',action='store_true',help='Use a mid-ride jump over the ravine in the network transit test')
     cli.add_argument('--pipe',action='store_true',help='Stream the rendered water exercise to an existing guest frame pipe')
+    cli.add_argument('--drive-harvest',choices=('health','shield'),help='Drive through a ripe bush with a passenger')
     cli.add_argument('--waters',action='store_true',help='Aimed duo throws and an island cache (use --seed 12 to 15)')
     cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     cli.add_argument('--chain',action='store_true',help='Pick up and click a shell, then chain all three berries before the hunt')
@@ -333,8 +348,9 @@ if __name__=='__main__':
     options=cli.parse_args()
     if options.rates and not all(15<=rate<=240 for rate in options.rates):cli.error('Frame caps must be 15 to 240 Hz')
     if options.pipe and not (options.waters and options.render):cli.error('--pipe requires --waters --render')
-    if options.waters and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish or options.ramp is not None):
-        cli.error('Use --waters alone')
+    if options.drive_harvest and options.waters:cli.error('Choose one exercise')
+    if (options.drive_harvest or options.waters) and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish or options.ramp is not None):
+        cli.error('Run the water or drive harvest exercise alone')
     if (options.boundary or options.rates or (options.seed!=1324 and not options.waters)) and options.ramp is None:
         cli.error('Rate and boundary checks require --ramp')
     if options.boundary and (options.stop or options.brake or options.contested or options.late_wear):
@@ -360,5 +376,5 @@ if __name__=='__main__':
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
     launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing,options.late_wear,options.brake,
-           waters=options.waters,pipe=options.pipe,boundary=options.boundary,rates=options.rates or (45,45),seed=options.seed,reaction_ms=options.reaction_ms)
+           drive_harvest=options.drive_harvest,waters=options.waters,pipe=options.pipe,boundary=options.boundary,rates=options.rates or (45,45),seed=options.seed,reaction_ms=options.reaction_ms)
     if options.publish:publish(options.tag,options.app)

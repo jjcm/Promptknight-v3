@@ -4,6 +4,7 @@
 #include "NightBounce.generated.h"
 
 class ANightFighter;
+class ANightBuggy;
 
 // The authority owns the swept arc and applies the launch once. Clients only
 // interpolate the fruit and display its contact ring.
@@ -18,6 +19,7 @@ public:
     static constexpr double SplashRadius=475.,BerryRadius=650.;
     static bool Toss(ANightFighter& From,const FRotator* Aim,int Kind,bool Aimed=false);
     static bool Preview(const ANightFighter& From,FRotator Look,TArray<FVector>& Path);
+    static bool Crush(ANightBuggy& Car,FVector Point,int Kind);
     static void Push(UWorld& World,FVector Center,AActor* Ignore,bool Arrival);
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
