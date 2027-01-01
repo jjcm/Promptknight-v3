@@ -224,6 +224,8 @@ Step out with **E** and choose **Wall run** again. If the wall is still standing
 
 Hold **W** and **Shift** for up to **3.2 seconds** of boost. It raises the speed limit by 32%, up to about **148 km/h** on pavement. The gauge starts recovering after 0.8 seconds and takes 6.4 seconds to refill from empty. The charge stays with the car when you get out.
 
+**Jump a tea mill.** Line up with the wide sloping roof that reaches the ground. Leave about nine metres to accelerate, hold **W** and **Shift** and drive straight up. Hit the upper railing on the rise at about 45 km/h or more to send the roof flying. The loft floor stays up. A sealed loot chest there breaks open and leaves both drops on the deck. Swing back or have a teammate collect them. Ramming an ordinary unlocked chest directly also breaks it open.
+
 A fast head-on hit sends an opponent farther and deals more damage than a glancing hit. Your car loses some speed and keeps moving. The same rule applies in reverse.
 
 A car has **460 HP**. Gunfire, hammer blows and hard crashes can destroy it. Glance off a rock and the car can spin or roll. The harder you hit a solid object head-on, the more speed and health you lose. Everyone still aboard gets thrown clear when the vehicle breaks apart.

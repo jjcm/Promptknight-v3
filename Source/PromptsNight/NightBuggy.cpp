@@ -1,4 +1,5 @@
 #include "NightBuggy.h"
+#include "NightChest.h"
 #include "NightProfiling.h"
 #include "Async/Async.h"
 #include <atomic>
@@ -605,7 +606,9 @@ void ANightBuggy::DriveView(FRotator Look,FMinimalViewInfo& View)
     // Leave room for trim that projects past the collision box.
     View.Location=Short>0. && World->SweepSingleByChannel(Hit,Aim,End,FQuat::Identity,ECC_Camera,
         FCollisionShape::MakeSphere(Lens+8.*Low),Q)?Hit.Location:End;
-    View.FOV=84.f+10.f*Rush+float(11.*Short);
+    const double Pop=T-BurstTime;
+    const double Kick=FMath::SmoothStep(0.,.07,Pop)*(1.-FMath::SmoothStep(.07,.57,Pop));
+    View.FOV=84.f+10.f*Rush+float(11.*Short+7.*Kick);
     View.Rotation=Look;
     const double Field=FMath::Tan(FMath::DegreesToRadians(.5*View.FOV));
     const double Frame=FMath::RadiansToDegrees(FMath::Atan(Field*(.112+.055*Rush-.129*Short)));
@@ -807,9 +810,46 @@ bool ANightBuggy::PassFighter(ANightFighter& Foot,const FHitResult& Hit,V Direct
     return true;
 }
 
+bool ANightBuggy::BreakPavilion(const FHitResult& Hit,V Direction)
+{
+    // Pitch changes as the rear wheels climb. A rotating hull can arrive
+    // just inside a sill even when last tick's body was clear. Allow this
+    // shallow contact only on the uphill side of a breakaway assembly.
+    if(Pace<1240.f || Fall<=260.f || Hit.ImpactNormal.Z>=.55)return false;
+    // The tip of a long chassis sweeps a wider arc for a given pitch.
+    if(Hit.bStartPenetrating && (Hit.PenetrationDepth>.07*NightCabin::Bounds(Capacity).X ||
+       (Hit.ImpactNormal|Direction)>-.25))return false;
+    auto* Site=Cast<ANightIsland>(Hit.GetActor());
+    if(!Site)return false;
+    const int Id=Site->Breakable(Hit);
+    const auto& Plan=Site->Architecture;
+    if(!Plan.IsLive(Id))return false;
+    for(const auto& Loft:Plan.Pavilions)
+    {
+        if(!Loft.Members.Contains(Id) || !Plan.IsLive(Loft.Deck))continue;
+        const V Point=Hit.ImpactPoint;
+        if(HasAuthority())
+        {
+            if(!Site->Strike(Id,Plan.Panels[Id].Remaining,Point,-Direction,Loft.Members))return false;
+            if(auto* Host=GetWorld()->GetAuthGameMode<ANightMode>())
+                for(ANightChest* Chest:Host->Chests)
+                    if(IsValid(Chest) && Chest->Footing==Loft.Deck)Chest->Smash(*this);
+            BreakThrough(Point);
+        }
+        else if(!Driver->IsLocallyControlled() || !Site->PreviewBurst(Loft,Id,Point,-Direction))return false;
+        Pace*=.95f;
+        Fall=FMath::Max(Fall,1120.f);
+        UntilHit=.26f;
+        return true;
+    }
+    return false;
+}
+
 bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSpeed)
 {
-    if(!HasAuthority() || !HasDriver() || !Hit.IsValidBlockingHit() || ImpactLock>0.f)return false;
+    if(!HasDriver() || ImpactLock>0.f)return false;
+    if(BreakPavilion(Hit,Direction))return true;
+    if(!HasAuthority() || !Hit.IsValidBlockingHit())return false;
     const bool Crown=Air && Fall<0 && Hit.ImpactNormal.Z>.64 && StruckStem(Hit);
     if(FMath::Abs(Hit.ImpactNormal.Z)>.64 && !Crown)return false;
     V Travel=Direction*(SharedSpeed!=0.f?SharedSpeed:Pace);
@@ -844,6 +884,12 @@ bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSp
         Clear=!Site->Architecture.IsLive(Id);
         if(Id==PracticePanel)PracticeImpact(NormalSpeed,Damage,Piece.Remaining);
         Loss=FMath::Min(1.,double(Resist)/Damage)*(SharedSpeed==0.f?1.:.35);
+    }
+    else if(auto* Chest=Cast<ANightChest>(Hit.GetActor()))
+    {
+        if(NormalSpeed<1120. || !Chest->Smash(*this))return false;
+        Pace*=.97f;
+        return true;
     }
     else if(auto* Obstacle=Cast<ANightEvent>(Hit.GetActor());Obstacle && Obstacle->Breakable())
     {
@@ -1158,7 +1204,7 @@ void ANightBuggy::Advance(float Dt)
     ImpactLock=FMath::Max(0.f,ImpactLock-Dt);
     auto ContactReady=[&]()
     {
-        return Hit.IsValidBlockingHit() || (Hit.bStartPenetrating && Cast<ANightFighter>(Hit.GetActor()));
+        return Hit.IsValidBlockingHit() || Hit.bStartPenetrating;
     };
     if(Block && ContactReady())
     {
@@ -1662,6 +1708,19 @@ void ANightBuggy::Dent(int Damage)
     Crash(Chassis().TransformPosition(V(0,0,98)),true);
     SetActorHiddenInGame(true);
     SetLifeSpan(.22f);
+}
+
+void ANightBuggy::BreakThrough_Implementation(FVector_NetQuantize Where)
+{
+    if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
+    BurstTime=GetWorld()->GetTimeSeconds();
+    if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
+    {
+        const V Spray=(GetActorForwardVector()+V::UpVector).GetSafeNormal();
+        FX->Burst(Where,Spray,36,0xffbe57,930,4.8f,.48f);
+        FX->Burst(Where,Spray,21,0xfff1bd,1260,2.8f,.32f);
+    }
+    GetWorld()->GetSubsystem<UNightSound>()->At(Driver,"MotorBump",Where,.91f,.81f);
 }
 
 void ANightBuggy::Crash_Implementation(FVector_NetQuantize Where,bool Total)

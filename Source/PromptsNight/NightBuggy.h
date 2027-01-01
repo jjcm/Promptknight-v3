@@ -112,6 +112,7 @@ public:
     UFUNCTION() void OnRep_Motor();
     UFUNCTION() void OnRep_Driver();
     UFUNCTION(NetMulticast,Unreliable) void Crash(FVector_NetQuantize Where,bool Total);
+    UFUNCTION(NetMulticast,Unreliable) void BreakThrough(FVector_NetQuantize Where);
 #if !UE_BUILD_SHIPPING
     friend struct FNightMotorCourse;
     friend struct FNightRoofReview;
@@ -166,6 +167,7 @@ private:
     bool Burning=false,Exhausted=false;
     void Reservoir(float Dt,bool Request);
     float Touchdown=0,LandingCooldown=0;
+    double BurstTime=-1.;
     // Motor.Fall is vertical velocity. The suspension transmits uphill
     // velocity before the last tire releases the crest.
     float Shocks[4]{};
@@ -178,6 +180,7 @@ private:
     void Advance(float Dt);
     bool FindExit(FVector& To,bool Forced,const ANightFighter* Who=nullptr) const;
     FTransform SeatAt(int Index) const;
+    bool BreakPavilion(const FHitResult& Hit,FVector Direction);
     bool ResolveImpact(const FHitResult& Hit,FVector Direction,float SharedSpeed=0.f);
     bool PassFighter(ANightFighter& Foot,const FHitResult& Hit,FVector Direction);
     TMap<TWeakObjectPtr<ANightFighter>,double> Bumped;

@@ -122,7 +122,7 @@ static bool Dormant(const USceneComponent* Host)
 struct FBlow
 {
     FNightBlock Box;
-    V Hit,Out;
+    V Hit,Out,Wake;
     ENightPart Kind=ENightPart::Timber;
     int Seed=0;
     bool Broken=false;
@@ -585,7 +585,7 @@ public:
     ~FRubble(){if(auto* Mesh=Canvas.Get())Mesh->DestroyComponent();}
     UE_NONCOPYABLE(FRubble)
 
-    void Record(USceneComponent* Root,const FNightBlock& Box,ENightPart Kind,V Hit,V Outward,int Seed,bool Broken)
+    void Record(USceneComponent* Root,const FNightBlock& Box,ENightPart Kind,V Hit,V Outward,int Seed,bool Broken,V Wake)
     {
         if(!Anchor.IsValid() || Anchor->GetOwner()!=Root->GetOwner())Anchor=Root;
         int Twins=0;
@@ -608,6 +608,7 @@ public:
         Blow.Box.Extent=Box.Extent.GetAbs().ComponentMax(V(1.));
         Blow.Hit=Hit;
         Blow.Out=Outward.GetSafeNormal();
+        Blow.Wake=Wake;
         Blow.Kind=Kind;
         Blow.Seed=int(HashCombineFast(Salt,uint32(Box.Panel)*2u+uint32(Broken)));
         Blow.Broken=Broken;
@@ -1679,10 +1680,13 @@ private:
             if(S.At.Z<K.Ground.Under(S.At)-12.)continue;    // part of the foundations
             // Joints stand open from the first frame, for the light to come
             // through. Behind its face a piece is broken off smaller.
-            const double Half=.5*(Front-Rear)+.6;
+            const bool Tiles=!K.Blow.Wake.IsNearlyZero() && K.Blow.Kind==ENightPart::Roof;
+            const double Half=Tiles?FMath::Clamp(.5*(Front-Rear),3.,7.):.5*(Front-Rear)+.6;
             double Across=1.;
             for(const XY& Tip:Cells[J].Corner)Across=FMath::Max(Across,XY::Distance(Tip,Spot.At));
-            const double Face=1.-FMath::Min(.3,Joint/Across);
+            // With an entire roof in a single frame, each slot represents
+            // a patch of tiles. Throw one broken tile from each patch.
+            const double Face=FMath::Min(1.-FMath::Min(.3,Joint/Across),Tiles?74./Across:1.);
             const double Taper=Face*(1.-FMath::Min(double(R.FRandRange(.04,.32)),1.6*Half/Across));
             for(int I=0;I<4;++I)
             {
@@ -1725,6 +1729,17 @@ private:
             S.Axis=((Radial^K.N)+R.VRand()*.5).GetSafeNormal();
             S.Spin=K.Kit.Turn*R.FRandRange(.55,1.35)*(.35+.65*Close);
             S.Age=-(K.Fuse(S.At)+R.FRandRange(0.f,.012f));
+            // A car peels the roof open along its path. Send panels past
+            // either shoulder, leaving a gap through the middle of the shot.
+            if(!K.Blow.Wake.IsNearlyZero())
+            {
+                const V Right=V::UpVector^K.Blow.Wake;
+                const double Side=((S.At-K.Blow.Box.Center)|Right)>0.?1.:-1.;
+                S.Velocity+=K.Blow.Wake*R.FRandRange(720.,1430.)+Right*(Side*R.FRandRange(530.,1040.))
+                            +V::UpVector*R.FRandRange(650.,1280.);
+                S.Spin*=Tiles?2.6:1.6;
+                S.Age*=.2f;
+            }
             // What was in front of the hammer clears out furthest.
             S.Snap=K.Loose?.5f:float(FMath::Lerp(.4,.66,(Close-.38)/.62));
             S.Heat=K.Loose?.5f:1.f;
@@ -1912,7 +1927,7 @@ private:
             const bool Timber=Kind==ENightPart::Timber;
             const bool Laid=Kind==ENightPart::Roof || Kind==ENightPart::Floor || Kind==ENightPart::Stair || (Timber && !K.Scar);
             const bool Stars=!K.Loose && !Laid && Main.Long<3.2*Main.Wide && Large>=(Kind==ENightPart::Glass?12:8);
-            if(Stars)Star(K,Main,Large,Cells);
+            if(Stars || (Kind==ENightPart::Roof && !K.Blow.Wake.IsNearlyZero() && Large>=8))Star(K,Main,Large,Cells);
             else Course(K,Main,Large,Cells);
             Part(K,Main,Cells,0.,Timber && !Stars);
         }
@@ -2057,7 +2072,7 @@ FBreakFX::FBreakFX()=default;
 FBreakFX::~FBreakFX()=default;
 
 void FBreakFX::Impact(USceneComponent* Root,const FNightBlock& Block,ENightPart Kind,
-                      FVector Hit,FVector Outward,int Seed,bool Broken)
+                      FVector Hit,FVector Outward,int Seed,bool Broken,FVector Wake)
 {
     if(!FApp::CanEverRender() || !IsValid(Root) || !Root->GetOwner() || BreakArt::Dormant(Root))return;
     if((Block.Center+Block.Extent+Hit+Outward).ContainsNaN() || Block.Rotation.ContainsNaN())return;
@@ -2065,7 +2080,7 @@ void FBreakFX::Impact(USceneComponent* Root,const FNightBlock& Block,ENightPart 
     // A felled tree comes apart into its own wood and leaves. A blow that it
     // survives chips it like anything else.
     if(Broken && Kind==ENightPart::Timber && Yard->Woods.Take(Root,Block,Hit,Outward,Seed))return;
-    Yard->Record(Root,Block,Kind,Hit,Outward,Seed,Broken);
+    Yard->Record(Root,Block,Kind,Hit,Outward,Seed,Broken,Wake);
 }
 void FBreakFX::Tick(float Dt)
 {

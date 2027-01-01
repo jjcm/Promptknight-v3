@@ -49,6 +49,20 @@ void UNightFX::Spark(V Point,V Velocity,C Hue,float Size,float Duration,float Tr
     if(Sprites.Num()>1600 || !FApp::CanEverRender())return;
     Sprites.Add(FNightSpark{Point,Velocity,Hue,Size,Duration,0.f,Trail,Drag,Gravity});
 }
+void UNightFX::Treasure(V Point)
+{
+    // A fan of gold rising clear of the broken sill. Keep it on the same
+    // budget as the normal impact sparks, even if several cases break.
+    Burst(Point,V::UpVector,26,0xffb222,560,7.f,.54f);
+    for(int I=0;I<15 && Sprites.Num()<1600;++I)
+    {
+        const double Angle=2.4*I;
+        const double Side=210.+92.*(I%5);
+        const V Speed=V(cos(Angle)*Side,sin(Angle)*Side,790.+(I%4)*140.);
+        Sprites.Add(FNightSpark{Point,Speed,Dye(I%3?0xffac17:0xffed7e),I%3?15.f:27.f,.73f,0.f,.054f,.88f,1350.f,true});
+    }
+}
+
 void UNightFX::Burst(V Point,V Normal,int Count,uint32 Color,float Spread,float Size,float Life)
 {
     for(int I=0;I<Count;++I)
@@ -296,6 +310,13 @@ void UNightFX::Tick(float Dt)
         }
         C Color=S.Color;
         Color.A*=Fade*FMath::Lerp(.24,1.,FMath::SmoothStep(1.5,5.4,Meters));
+        if(S.Star)
+        {
+            const double Scale=Width*(1.15+.33*FMath::Sin(23.*S.Age));
+            Glint(M,P,Up*Scale*1.45,Right*Scale,Color,Color.A);
+            Lat*=.27;
+            Ax*=.27;
+        }
         auto Facet=[&](V A,V B,V C0,float A0,float A1,float A2)
         {
             int J=M.P.Num();

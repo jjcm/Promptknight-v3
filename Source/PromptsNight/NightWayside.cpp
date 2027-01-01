@@ -6155,6 +6155,7 @@ struct FScout
     // Whether a scene would stand in somebody's way in, or on loose provisions.
     bool Trespass(V2 P,double Reach) const
     {
+        if(Island.Architecture.InRunUp(P,Reach))return true;
         for(const V& Cache:Island.Caches)if(V2::DistSquared(P,V2(Cache))<FMath::Square(Reach+300.))return true;
         for(const FNightChestSocket& Case:Island.Architecture.Rooms)if(V2::DistSquared(P,V2(Case.Foot))<FMath::Square(Reach+400.))return true;
         for(const TArray<V>& Route:Island.Architecture.Walks)for(int K=1;K<Route.Num();++K)

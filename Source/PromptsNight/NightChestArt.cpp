@@ -968,6 +968,26 @@ void FChestArt::Kindle(USceneComponent* Root)
     Lamp=Light;
 }
 
+// Pop the real shell off its hinge. Reuse only already-visible pieces,
+// including the gilded finish. No new physics bodies or replicated debris.
+bool FChestArt::Scatter(double Age)
+{
+    using namespace ChestArt;
+    if(Shown!=EShown::Shut || Age>=.81 || !Hull.IsValid() || !Lid.IsValid() || !Helm.IsValid())return false;
+    auto Toss=[Age](UProceduralMeshComponent& Part,V At,V Pivot,V Velocity,FRotator Spin,double End)
+    {
+        const double T=FMath::Clamp(Age,0.,End);
+        const double Size=FMath::Max(.001,1.-FMath::SmoothStep(.46*End,End,T));
+        const auto Twist=(Spin*T).Quaternion();
+        const V Offset=Pivot-Twist.RotateVector(Pivot*Size);
+        Part.SetRelativeTransform(FTransform(Twist,At+Offset+Velocity*T-V(0,0,780.*T*T),V(Size)));
+    };
+    Toss(*Lid.Get(),Pin,V(41,0,6),V(-95,294,659),FRotator(521,-165,380),.81);
+    Toss(*Hull.Get(),V::ZeroVector,V(2,0,20),V(-155,-239,393),FRotator(-155,257,364),.48);
+    Toss(*Helm.Get(),Axle,V::ZeroVector,V(332,-163,561),FRotator(252,177,827),.69);
+    return true;
+}
+
 void FChestArt::Pose(float OpenSeconds,float Clock)
 {
     static const FName Lux(TEXT("Lux"));

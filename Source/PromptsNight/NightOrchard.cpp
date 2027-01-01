@@ -107,6 +107,9 @@ void FNightOrchard::Sow(FNightLandscape& Site)
             const double Facing=R.FRand()*2.*UE_DOUBLE_PI;
             if(Jar && !Placed && Site.Normal(Soil.X,Soil.Y).Z>.979)
             {
+                // A jar can block the door before the driver can even board.
+                // Try the next site in this cell. Bushes have no solid body.
+                if(Site.Architecture.InRunUp(FVector2D(Soil),58.))continue;
                 FNightBuild Kit(Site,Soil,Facing);
                 const int Panel=Kit.Panel(ENightPart::Prop,40);
                 Vessel(Kit,Panel);

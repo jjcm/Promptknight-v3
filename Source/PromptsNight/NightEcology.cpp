@@ -286,7 +286,6 @@ void FNightEcology::Plant(FNightLandscape& Land)
         FTransform Pose;
         if(Rock)
         {
-            ++Stones;
             const auto Lean=FQuat::FindBetweenNormals(Up,FMath::Lerp(Up,Land.Normal(X,Y),.53).GetSafeNormal());
             Turn=Lean*Turn;
             // The visual and solid share the same anchor on the slope.
@@ -297,13 +296,14 @@ void FNightEcology::Plant(FNightLandscape& Land)
         }
         else
         {
-            ++Trunks;
             const double Breadth=Height*Width;
             Pose=FTransform(Turn,Base,V(Breadth,Breadth,Height));
             const double Stem=StemHalf(Region,Choice);
             Center=Base+V(0,0,(Stem-StemRoot)*Height);
             Half=V(31.*Breadth,31.*Breadth,Stem*Height);
         }
+        if(Land.Architecture.InRunUp(Foot,Half.Size2D()))continue;
+        if(Rock)++Stones;else ++Trunks;
         // Trunks and outcrops share the same log and collapse rules as
         // buildings. Geometry is instanced, one collider per object.
         const int Id=Parts.AddDefaulted();

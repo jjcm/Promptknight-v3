@@ -324,7 +324,7 @@ public:
     UFUNCTION(NetMulticast,Unreliable)
     void Harvested(uint32 Round,int32 Bed);
     UFUNCTION(NetMulticast,Unreliable)
-    void Splinters(uint32 Round,const TArray<uint16>& Groups,FVector_NetQuantize Point,FVector_NetQuantizeNormal Normal,bool Broken);
+    void Splinters(uint32 Round,const TArray<uint16>& Groups,FVector_NetQuantize Point,FVector_NetQuantizeNormal Normal,bool Broken,bool Drive);
     uint32 RoundStamp() const {return FCrc::StrCrc32(*Match);}
     UPROPERTY(Replicated) FString Champion;
     UPROPERTY(Replicated) FString ChampionName;

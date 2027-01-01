@@ -1,4 +1,6 @@
 #include "NightChest.h"
+#include "NightBuggy.h"
+#include "NightFX.h"
 #include "NightRoomLoot.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -58,6 +60,7 @@ void ANightChest::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(ANightChest,Legendary,COND_InitialOnly);
     DOREPLIFETIME(ANightChest,Opened);
+    DOREPLIFETIME(ANightChest,Shattered);
     DOREPLIFETIME(ANightChest,Descent);
     DOREPLIFETIME(ANightChest,Locked);
 }
@@ -157,12 +160,29 @@ ANightChest* ANightChest::Nearby(const ANightFighter& Fighter)
 void ANightChest::Refresh()
 {
     if(Closed())return;
-    Case->SetRelativeLocation(FVector(0,0,19));
-    Case->SetBoxExtent(FVector(43,51,19));
-    PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
-    SetActorTickEnabled(true);
-    if(!Played && NightRules::Now(GetWorld())-Opened<.83f)
+    const float Age=NightRules::Now(GetWorld())-Opened;
+    if(Shattered)
     {
+        Case->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        const bool Scatter=Opened>=0 && Display && Display->Scatter(Age);
+        if(Scatter)PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
+        else Load->SetVisibility(false,true);
+        SetActorTickEnabled(Scatter);
+    }
+    else
+    {
+        Case->SetRelativeLocation(FVector(0,0,19));
+        Case->SetBoxExtent(FVector(43,51,19));
+        PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
+        SetActorTickEnabled(true);
+    }
+    if(!Played && Opened>=0 && Age<.83f)
+    {
+        if(Shattered && FApp::CanEverRender() && GetNetMode()!=NM_DedicatedServer)
+            if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
+            {
+                FX->Treasure(GetActorLocation()+FVector(0,0,64));
+            }
         GetWorld()->GetSubsystem<UNightSound>()->At(nullptr,TEXT("Coffer"),GetActorLocation(),.71f,.998f);
         Played=true;
     }
@@ -170,27 +190,47 @@ void ANightChest::Refresh()
 bool ANightChest::Open(ANightFighter* Fighter)
 {
     if(!HasAuthority() || !IsValid(Fighter) || !CanReach(*Fighter))return false;
+    return Spill(Fighter,nullptr);
+}
+
+bool ANightChest::Smash(ANightBuggy& Car)
+{
+    // Event prizes and mobile or falling chests have their own release rules.
+    if(!HasAuthority() || !Car.HasDriver() || Shattered || Locked || Falling ||
+       Socket==INDEX_NONE || GetAttachParentActor())return false;
+    return Spill(Car.Driver,&Car);
+}
+
+bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
+{
     auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Host || !Host->Match || !Host->Match->OnIsland() || Host->Match->Phase==ENightPhase::Results)return false;
     // Reserve before spawning the first drop. A second player interacting in
     // the same server tick can neither reopen nor duplicate the contents.
-    Opened=NightRules::Now(GetWorld());
-    ++Fighter->Performance.Chests;
+    const bool Fresh=Closed();
+    Shattered=Car!=nullptr;
+    if(Fresh)
+    {
+        Opened=NightRules::Now(GetWorld());
+        ++Fighter->Performance.Chests;
 #if !UE_BUILD_SHIPPING
-    ++Fighter->RoomOpens;
+        ++Fighter->RoomOpens;
 #endif
+    }
     Refresh();
     ForceNetUpdate();
-    // Opening lowers the lid by 30 cm. A neighbouring loft may have
-    // already spilled items onto it. Keep those on the moving surface.
+    // A neighbouring loft may have already spilled items onto the lid.
+    // Move them to the new support even if the case was already looted.
+    const double Lid=Fresh?71.:41.;
     for(auto& Parcel:Host->Items)
     {
         if(!IsValid(Parcel))continue;
         const FVector Spot=Parcel->GetActorLocation();
         const FVector Local=GetActorTransform().InverseTransformPosition(Spot);
-        if(FMath::Abs(Local.Z-71.)>4. || FMath::Abs(Local.X)>43.1 || FMath::Abs(Local.Y)>51.1)continue;
-        Parcel->DropTo(Spot-FVector(0,0,30));
+        if(FMath::Abs(Local.Z-Lid)>4. || FMath::Abs(Local.X)>43.1 || FMath::Abs(Local.Y)>51.1)continue;
+        Parcel->DropTo(Spot-FVector(0,0,Shattered?Lid-3.:30.));
     }
+    if(!Fresh)return true;
     FRandomStream Dice(Salt);
     const auto* Island=Host->Match->Island.Get();
     const int Gun=!Legendary && Island && Island->RoomLoot?Island->RoomLoot->Weapon(Dice,Socket):
@@ -206,12 +246,13 @@ bool ANightChest::Open(ANightFighter* Fighter)
     FVector Base=GetActorLocation();
     FCollisionQueryParams Filter(SCENE_QUERY_STAT(Spill),false,this);
     Filter.AddIgnoredActor(Fighter);
+    if(Car)Filter.AddIgnoredActor(Car);
     const FVector Up(0,0,69);
     const auto Parcel=FCollisionShape::MakeSphere(19.f);
     auto Ground=FCollisionObjectQueryParams(ECC_WorldStatic);
     auto* Vehicle=Cast<ANightEvent>(GetAttachParentActor());
     if(Vehicle && Vehicle->Mobile())Ground.AddObjectTypesToQuery(ECC_WorldDynamic);
-    const FVector Hand=Fighter->GetActorLocation();
+    const FVector Hand=Car?Base+Up:Fighter->GetActorLocation();
     FVector FirstDrop=Base;
     for(int J=0;J<2;++J)
     {
@@ -220,7 +261,7 @@ bool ANightChest::Open(ANightFighter* Fighter)
         // Prefer an open patch of floor the player can reach immediately.
         const double Side=J?1.:-1.;
         const FVector Along=GetActorForwardVector(),Across=GetActorRightVector()*Side;
-        FVector Target=Base+Along*15.+Across*31.+FVector(0,0,49);
+        FVector Target=Base+Along*15.+Across*31.+FVector(0,0,Car?2.:49.);
         for(FVector2D Choice:{FVector2D(104,56),FVector2D(94,12),FVector2D(50,86),
             FVector2D(-14,96),FVector2D(-81,69),FVector2D(-105,23),FVector2D(100,-47)})
         {
@@ -239,10 +280,11 @@ bool ANightChest::Open(ANightFighter* Fighter)
         if(!J)FirstDrop=Target;
         auto* Drop=Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
                                J==0?NightChestLoot::Tier(Salt,Legendary):0);
+        if(Car && Drop)Drop->TossFrom(Base+Up,J?535.f:650.f);
         if(Vehicle && Vehicle->Mobile() && Drop)
             Drop->AttachToActor(Vehicle,FAttachmentTransformRules::KeepWorldTransform);
     }
-    if(Fighter->Pilot)Fighter->Pilot->ClientNotice(TEXT("Chest opened"));
+    if(!Car && Fighter->Pilot)Fighter->Pilot->ClientNotice(TEXT("Chest opened"));
     return true;
 }
 #if !UE_BUILD_SHIPPING
@@ -318,7 +360,7 @@ void ANightChest::PinLanding()
 }
 void ANightChest::Settle(ANightIsland& Land)
 {
-    if(!HasAuthority() || Footing==INDEX_NONE || Land.Architecture.IsLive(Footing))return;
+    if(Shattered || !HasAuthority() || Footing==INDEX_NONE || Land.Architecture.IsLive(Footing))return;
     const FVector Old=GetActorLocation();
     FHitResult Floor;
     if(GetWorld()->LineTraceSingleByObjectType(Floor,Old+FVector(0,0,4),Old-FVector(0,0,40000),
@@ -409,6 +451,7 @@ FVector ANightChest::FootPosition() const
 
 void ANightChest::BeginFall()
 {
+    if(Shattered)return;
     if(Descent.Start<0.f || Descent.Duration<=0.f)
     {
         Falling=false;
@@ -465,6 +508,13 @@ void ANightChest::Tick(float Seconds)
 #if !UE_BUILD_SHIPPING
     CSV_CUSTOM_STAT(PromptKnight,ChestCalls,1,ECsvCustomStatOp::Accumulate);
 #endif
+    if(Shattered)
+    {
+        if(Display && Display->Scatter(NightRules::Now(GetWorld())-Opened))return;
+        Load->SetVisibility(false,true);
+        SetActorTickEnabled(false);
+        return;
+    }
     if(Falling)UpdateFall(NightRules::Now(GetWorld()),true);
     if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)
     {

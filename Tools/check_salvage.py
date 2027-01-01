@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -54,6 +54,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             if host or not visible:args.append('-nullrhi')
             if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
             if chain:args+=['-NightCrewChain']
+            if ramp is not None:args+=['-NightCrewRamp',f'-NightRampSlot={ramp}','-NightDriveTrace']
             if aim:args.append('-NightCrewAim')
             if ravine:args.append('-NightCrewRavine')
             if rejoin:args.extend(('-NightCrewRejoin','-NightCatchTrace'))
@@ -67,7 +68,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 while 'Night exercise host' not in log.read_text(errors='replace'):
                     assert jobs[0].poll() is None and time.monotonic()<deadline,'Could not start host'
                     time.sleep(.4)
-                if hunt:
+                if hunt or ramp is not None:
                     bound=re.search(r'IpNetDriver listening on port (\d+)',(paths/'ue.log').read_text(errors='replace'))
                     assert bound and int(bound[1])==port,'Host bound a different port'
         while any(p.poll() is None for p in jobs):
@@ -81,6 +82,16 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
               'lag_variance_ms':15 if lag else 0,'loss_percent':2 if lag else 0}
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
+            if ramp is not None:
+                events=[row.split('Ramp crew ',1)[1] for row in raw.splitlines() if 'Ramp crew ' in row]
+                print(side,*events,sep='\n')
+                assert not re.search('Fatal error:|Ensure condition failed|Ramp crew failed',raw)
+                [report]=[row for row in events if row.startswith(f"passed server={int(side=='host')} ")]
+                assert 'drops=2 ' in report,report
+                if side=='guest' and not visible:assert 'rollback passed' in events
+                assert float(report.split('setback=')[1])<40,report
+                info[side]=events
+                continue
             if hunt:
                 events=[line.split('Hunt crew ',1)[1] for line in raw.splitlines() if 'Hunt crew ' in line]
                 print(side,*events,sep='\n')
@@ -195,7 +206,10 @@ if __name__=='__main__':
     cli.add_argument('--ravine',action='store_true',help='Use a mid-ride jump over the ravine in the network transit test')
     cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     cli.add_argument('--chain',action='store_true',help='Pick up and click a shell, then chain all three berries before the hunt')
+    cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
     options=cli.parse_args()
+    if options.ramp is not None and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish):
+        cli.error('Run ramp drives separately')
     if options.rejoin:options.ravine=True
     if options.chain and not options.hunt:cli.error('--chain requires --hunt')
     if options.hunt and (options.aim or options.transit or options.ravine or options.publish):
@@ -206,5 +220,5 @@ if __name__=='__main__':
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp)
     if options.publish:publish(options.tag,options.app)

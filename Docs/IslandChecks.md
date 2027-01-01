@@ -1,0 +1,52 @@
+# Driving and wind checks
+
+Run from the game root in a Mac Development checkout with the island content. Use fresh output names for new runs. The QA routes drive the existing pawn, controller, vehicle and pickup code in a private sandbox.
+
+```bash
+bash Tools/ue.sh editor
+run_island_check() {
+    local tag="$1"
+    shift
+    bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightFly -ShowHud \
+        -NightSkin=sol -NightSeed=1324 -NightHz=30 -NightLimit=6000 -NoVSync \
+        -NightOut="$tag" -NightCache="$tag" "$@"
+}
+```
+
+## Roofs and chests
+
+```bash
+run_island_check mill -nullrhi -NightRampCheck -NightAuditLoot -NightSeats=1 -NightExpectBreak
+run_island_check wide -nullrhi -NightRampCheck -NightAuditLoot -NightSeats=4 -NightApproach=-12 -NightExpectBreak
+run_island_check rail -nullrhi -NightRampCheck -NightAuditLoot -NightSeats=2 -NightRampNoRail -NightExpectBreak
+run_island_check spent -nullrhi -NightRampCheck -NightAuditLoot -NightRampSpent -NightExpectBreak
+run_island_check slow -nullrhi -NightRampCheck -NightAuditLoot -NightRunup=1 -NightCoast -NightExpectIntact
+```
+
+The check finds the ramps from the island collision geometry and loft sockets. It starts the car 900 cm back by default. `-NightOffset` shifts the line in centimetres toward the chest. `-NightApproach` turns the approach in degrees. `-NightCoast` omits Shift. Use `-NightSeats=1`, `2` or `4` and change the fixed rate in the helper for a wider sweep.
+
+Look for a final `Ramp result` and one `Ramp route=` line per attempt. A clean jump requires flight, at least 8.5 m/s on exit, a landing and a live car. The check requires the loft floor to survive, all linked parts to go and other chests to stay closed. Each stocked case must leave two reachable items, including on a second attempt to open it. The spent run opens the chest before the car boards and checks that only the original two drops remain.
+
+For a replay, choose a stocked index from the route log. This example uses the Tea Terraces line. Add `-NightRampTrack` for the trackside camera or `-NightRampLoot` for the chest camera. Inspect the frames under `Saved/Shots`.
+
+```bash
+run_island_check flight -NightRampCheck -NightAuditLoot -NightRampSlot=3 -NightRunup=2700 \
+    -NightRampFilm -NightFront=1 -NightExpectBreak
+python3 Tools/check_salvage.py millnet --port 23704 --lag --delay 85 --ramp 3
+```
+
+The network check uses a listen host and a remote driver on loopback. Both must see the broken parts, an intact deck, no chest collision and exactly two settled drops. The headless guest first predicts a break without any action by the server, then verifies collision is restored. Add `--render` for a flight still in a separate run.
+
+## Bounceberries and air
+
+```bash
+for bearing in 29.45 119.45 -150.55; do
+    run_island_check "gust${bearing//[.-]/}" -nullrhi -NightUtilityCheck -NightChain \
+        -NightWindLaunch -NightBearing="$bearing" -NightBoosts=1
+done
+run_island_check chain -nullrhi -NightUtilityCheck -NightChain -NightBoosts=3
+```
+
+The first three launches start in the same part of Goldwind Downs. Compare the logged wind, launch speed, actual next-frame velocity and landing. Heading and wind are sampled at the click, so alignment can vary slightly after the run-up. Keep moving for all three. Even with a zero forward impulse a player can steer in the air. Try three throws in the same field to see the band move between clicks. Remove `-nullrhi` and add `-NightChainFilm` for a rendered pass.
+
+For matched lighting checks, use the same view, seed and front. Compare Quality with and without `-NightClearAir` in Development. Try `-NightFront=1` for sun, `2` for sunset and `7` for a fog bank. Check sky transitions above the island and keep the same sight lines on Balanced and Performance. Those two presets retain height fog with the volume disabled. The regional tint and shafts alone do not change what bots can see.

@@ -200,6 +200,25 @@ int FNightBuild::Tether(int First,int Second)
     RestOn(Id,Second);
     return Id;
 }
+void FNightBuild::Pavilion(int Deck,V Toe,V Top,TArray<int> Members)
+{
+    const FVector2D Start(At(Toe));
+    Site.Architecture.Pavilions.Add({Deck,Start,(Start-FVector2D(At(Top))).GetSafeNormal(),MoveTemp(Members)});
+}
+
+bool FNightArchitecture::InRunUp(FVector2D Point,double Radius) const
+{
+    // Leave one wide car and a little steering room in front of the
+    // ramp. Terrain still sets how far back a driver can start.
+    for(const auto& Ramp:Pavilions)
+    {
+        const FVector2D Offset=Point-Ramp.Toe;
+        const double Along=Offset|Ramp.Out;
+        if(Along>=-Radius && Along<=3000.+Radius && FMath::Abs(Offset^Ramp.Out)<221.+Radius)return true;
+    }
+    return false;
+}
+
 void FNightBuild::RestOn(int Id,int Support)
 {
     auto& Parts=Site.Architecture.Panels;

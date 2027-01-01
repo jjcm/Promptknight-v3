@@ -26,7 +26,7 @@ namespace ShoalArt
         // the attacker. Pass zero for a part that lost its support: it drops.
         // Hit may then be the failed support. Cracks start at the nearest edge.
         void Impact(USceneComponent* Root,const FNightBlock& Block,ENightPart Kind,
-                    FVector Hit,FVector Outward,int Seed,bool Broken);
+                    FVector Hit,FVector Outward,int Seed,bool Broken,FVector Wake=FVector::ZeroVector);
         // Once a frame, after that frame's impacts, and also while the island
         // is closed so it can let go of its debris. Returns at once when idle.
         void Tick(float Dt);
