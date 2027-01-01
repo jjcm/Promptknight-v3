@@ -39,6 +39,8 @@ Follow the [paved circuit](Proof/Motors/Highway.png) for the best steering and b
 
 Watch the [amber marks](Proof/Motors/Bearing.png) around your crosshair for distant gunfire. Hold **E** over an exact duplicate to upgrade a gun. Each tier adds a [weapon perk](Docs/Combat.md), such as a larger magazine or a scope. Look for the upgrade card below the compass. It moves to the left edge when you aim. Open **Settings → Video settings** to choose a window mode, resolution, render scale, frame cap and vertical sync. Enable **Show FPS** to check performance while you play. For a 5120 × 1440 display on an M2 Ultra, [start at 90% render scale](Docs/Play.md#video-settings).
 
+To jump through a tea mill, choose **Island practice**. Press **M**, then **J** for **Roof jump**. Press **E** to get in and hold **W + Shift** up the ramp. Look back for loot on the upper deck.
+
 To try a full car by yourself, choose **Island practice**. Press **M**, then **B** to start a wall run. Press **E** to take the wheel, then hold **W**. The first run leads straight to a breakable wall at Beacon Hill. Three animated passengers ride along.
 
 [Controls, multiplayer and the Motion Lab](Docs/Play.md) · [Make your own character](Docs/Studio.md) · [Production target](Docs/Production.md)

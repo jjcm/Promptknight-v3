@@ -1155,7 +1155,7 @@ static void TeaMill(FNightBuild& Kit,FRandomStream& Dice)
     const Vec Setting(-235,-200,310);
     J.Rest(Table,{Deck});
     Kit.Pavilion(Deck,J.Mirror(Slide.At(0.,642.)),J.Mirror(Slide.At(0.,0.)),
-                 {Frame[0],Frame[1],Flank,Gate,Brow,Lee,Wheel,Table});
+                 {Frame[0],Frame[1],Flank,Gate,Brow,Lee,Wheel,Table},{Fall[0],Fall[1],Fall[2]});
     J.Solid(Table,Setting+Vec(0,0,21),Vec(46,46,21),Oak);
     // Its board has round corners and a soft edge.
     Kerb(J,Table,Setting+Vec(0,0,45),FVector2D(54,54),8.,{{-3.4,-4.,Shade(Cedar,.52f)},{-.4,-2.8,Shade(Cedar,.78f)},{0.,.4,Cedar},

@@ -75,7 +75,7 @@ struct FNightPavilion
 {
     int Deck;
     FVector2D Toe,Out;
-    TArray<int> Members;
+    TArray<int> Members,Ramp;
 };
 
 struct FNightArchitecture
@@ -145,7 +145,7 @@ struct FNightBuild
     // Upper panels survive while ANY support is standing. Use roots only
     // for things touching terrain. Multiple calls add alternative supports.
     void RestOn(int Id,int Support);
-    void Pavilion(int Deck,V Toe,V Top,TArray<int> Members);
+    void Pavilion(int Deck,V Toe,V Top,TArray<int> Members,TArray<int> Ramp);
     // A cord is cut when either end breaks. It never blocks movement.
     int Tether(int First,int Second);
     // Chest faces local +X, yaw from that direction, base centered on the

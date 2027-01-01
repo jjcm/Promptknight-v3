@@ -38,6 +38,18 @@ python3 Tools/check_salvage.py race --port 23705 --lag --delay 85 --ramp 5 --con
 
 The network check uses a listen host and a remote driver on loopback. Both must see the broken parts, an intact deck and no chest collision. The ordinary run requires two settled drops from the car. On the second line a bot can beat the buggy to the lid. `--contested` requires the bot to open it, at least one of its two item IDs to be collected, and both peers to see exactly the unclaimed count. The check fails if the bot loses the race. Both runs require exactly one roll. The headless guest first predicts a break without any action by the server, then verifies collision is restored. Add `--render` for a flight still in a separate run.
 
+## Practice map
+
+Use a full reset between seeds. Leave the practice session running between jumps so that the next press must find a fresh roof and retire just the previous course car.
+
+```bash
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=practice -NightFly -ShowHud \
+    -NightSkin=sol -NightSeed=1324 -NightHz=30 -NightLimit=6000 -NoVSync \
+    -NightOut=roofs -NightCache=roofs -NightPracticeJump -NightPracticeLaps=3
+```
+
+The rendered check alternates **J** with a click on the map button, boards and drives each buggy, brakes on landing and gets back out. Inspect `Jump0Map`, `Jump0Start` and `Jump0Flight` in `Saved/Shots/roofs`. Add `-nullrhi` and set the lap count to the number of intact ramps for a full sweep using the keyboard and the button action. Look for both `Night practice jumps passed` and `Night practice passed` after the temporary locker returns to a regular Solo drop. Run the same command with `-NightWallRun` in place of the two jump switches to cover the other practice trips.
+
 ## Bounceberries and air
 
 ```bash

@@ -1057,12 +1057,16 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Garage(TEXT("visit_rover"),2,TEXT("Rover"),TEXT("4 SEATS"));
         const auto* Run=State.Island?NightDestinations::NextWall(*State.Island):nullptr;
         const bool RunHover=Run && Hot(TEXT("wall_run"));
-        if(Run)Tap(TEXT("wall_run"),CX,Y+496,CW,39.);
-        Box(CX,Y+496,CW,39.,RunHover?Hue(0x34558d):Tint(Night,.78),6.);
+        if(Run)Tap(TEXT("wall_run"),CX,Y+496,132.,39.);
+        Box(CX,Y+496,132.,39.,RunHover?Hue(0x34558d):Tint(Night,.78),6.);
         Text(TEXT("B"),CX+15,Y+515,22,Run?Lime:Soft,Tall,Center);
         const FString RunTitle=Run?FString::Printf(TEXT("Wall run  %d/4"),Run->Number):FString(TEXT("Wall run"));
-        Text(RunTitle,CX+35,Y+515,20,Run?Paper:Soft,Bold,Left,121.);
-        Text(Run?TEXT("FULL ROVER"):TEXT("CLEARED"),End-10,Y+515,18,!Run || RunHover?Lime:Sea,Tall,Right,90.);
+        Text(Run?RunTitle:TEXT("Cleared"),CX+28,Y+515,20,Run?Paper:Soft,Bold,Left,97.);
+        const bool JumpHover=Hot(TEXT("roof_jump"));
+        Tap(TEXT("roof_jump"),CX+139,Y+496,CW-139.,39.);
+        Box(CX+139,Y+496,CW-139.,39.,JumpHover?Hue(0x34558d):Tint(Night,.78),6.);
+        Text(TEXT("J"),CX+154,Y+515,22,Lime,Tall,Center);
+        Text(TEXT("Roof jump"),CX+167,Y+515,20,Paper,Bold,Left,CW-173.);
         if(RunHover)
         {
             const Point A=Chart(Run->Start),B=Chart(Run->Mark());
@@ -1094,7 +1098,8 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         };
         PassButton(TEXT("pass_up"),CX,116.,TEXT("9"),TEXT("Drive up"));
         PassButton(TEXT("pass_down"),CX+123.,CW-123.,TEXT("0"),TEXT("Slide down"));
-        const FString Hint=P.HasMark?Reference(P.Mark)+TEXT("    ")+Metres((Stand-P.Mark).Size()):
+        const FString Hint=JumpHover?TEXT("BUGGY   ·   W + SHIFT"):RunHover?TEXT("FULL ROVER   ·   HOLD W"):
+            P.HasMark?Reference(P.Mark)+TEXT("    ")+Metres((Stand-P.Mark).Size()):
             FString(TEXT("CLICK THE MAP TO MARK"));
         Text(Hint,CX,Y+641,21,Sun,Tall,Left,CW);
         Button(TEXT("visit_mark"),TEXT("Travel to mark"),CX,Y+660,CW,44,false,Pin,P.HasMark);
