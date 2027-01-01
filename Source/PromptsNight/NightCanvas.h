@@ -107,6 +107,7 @@ namespace Ink
         void Vitals(ANightFighter* Who);
         static void HammerGlyph(FUI& UI,double X,double Y,double Size);
         void GunRack(ANightFighter* Who);
+        C SlotFrame(double X,double Y,double W,double Height,C Fill,bool InHand,const FNightSlot* Gun=nullptr);
         void AmmoGlyph(int Family,double X,double Y,double Size);
         void SupplyGlyph(const ANightFighter& Who,int Family,int Offset,double X,double Y,double Size);
         void Inventory(const ANightFighter& Who);

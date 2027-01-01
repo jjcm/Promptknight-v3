@@ -76,6 +76,7 @@ namespace
             Sidearm.Equipped=true;Sidearm.Position=2;
             auto& Other=Hero.OtherModels.Add_GetRef(RifleSlot);
             Other.Position=4;Other.Variant=1;Other.Spare=0;
+            Other.Loaded=Hero.Profile(Other).Magazine;
             Input(Pilot,EKeys::Tab,IE_Pressed);
             if(!Choose(EKeys::One,0) || Hero.Gun!=Rifle || Hero.ReadyToFire())return Fail(TEXT("first draw"));
         }
@@ -122,27 +123,42 @@ namespace
             }
         }
         if(Frame==112)Capture(TEXT("AmmoKinds"));
+        if(Frame==113)Input(Pilot,EKeys::Tab,IE_Pressed);
+        if(Frame==114)Capture(TEXT("TabAmmoKinds"));
         if(Frame==116)
         {
-            Input(Pilot,EKeys::Tab,IE_Pressed);
             Tap(Pilot,EKeys::Left);
-            Input(Pilot,EKeys::Tab,IE_Released);
             if(Hero.AtKey(3)!=&Hero.Gear[Rifle] || Hero.AtKey(4)!=&Hero.Gear[SMG] || Hero.ActiveRow()!=3)
                 return Fail(TEXT("weapon reorder"));
         }
+        if(Frame==118)Capture(TEXT("TabAmmoMoved"));
+        if(Frame==120)Input(Pilot,EKeys::Tab,IE_Released);
         if(Frame==125)Capture(TEXT("AmmoMoved"));
-        // Select each shuffled weapon and capture its outline after the draw.
-        constexpr int Start=130,Stride=20,End=Start+Ammo*Stride;
+        // Compare each shuffled weapon in hand with its row under Tab. Move
+        // the inspection cursor independently, without drawing another gun.
+        constexpr int Start=130,Stride=25,End=Start+Ammo*Stride;
         if(Frame>=Start && Frame<End)
         {
             const int Row=(Frame-Start)/Stride,Tick=(Frame-Start)%Stride;
             if(Tick==0)Pilot.SetGun(Row);
-            if(Tick==Stride-2)
+            if(Tick==19)Input(Pilot,EKeys::Tab,IE_Pressed);
+            if(Tick==18 || Tick==20)
             {
                 const auto* Slot=Hero.AtKey(Row);
-                if(!Slot || Hero.ActiveRow()!=Row)return Fail(TEXT("tier selection"));
-                Capture(*FString::Printf(TEXT("Tier%d"),Slot->Tier));
+                const bool Bag=Tick==20;
+                if(!Slot || Hero.ActiveRow()!=Row || Pilot.InventoryOpen()!=Bag ||
+                   (Bag && Pilot.BagPreview(Hero)!=Row))return Fail(TEXT("tier selection"));
+                Capture(*FString::Printf(TEXT("%sTier%d"),Bag?TEXT("Tab"):TEXT(""),Slot->Tier));
             }
+            if(Tick==21 && Row==0)
+            {
+                Tap(Pilot,EKeys::Down);
+                Tap(Pilot,EKeys::I);
+                if(Hero.ActiveRow()!=Row || Pilot.BagPreview(Hero)!=1 || !Pilot.BagDetails)
+                    return Fail(TEXT("inspection changed equipped weapon"));
+            }
+            if(Tick==22 && Row==0)Capture(TEXT("TabCompare"));
+            if(Tick==23)Input(Pilot,EKeys::Tab,IE_Released);
         }
         if(Frame==End)Tap(Pilot,EKeys::F);
         if(Frame==End+5)
@@ -150,9 +166,11 @@ namespace
             if(!Hero.Mallet)return Fail(TEXT("hammer selection"));
             Capture(TEXT("Hammer"));
         }
+        if(Frame==End+6)Tap(Pilot,EKeys::F1);
+        if(Frame==End+8)Capture(TEXT("Controls"));
         if(Frame==End+10)
         {
-            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release, click, five ammo types and rarity selection"));
+            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release, click, five ammo types and rarity selection in both views"));
             FPlatformMisc::RequestExit(false);
         }
     }
@@ -402,6 +420,8 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         if(Hero.ActiveRow()!=3 || Hero.StackAt(3)!=Hero.ShellStack)return Fail(TEXT("follow move"));
     }
     if(Frame==102)Capture(TEXT("ShellBag"));
+    if(Frame==104)Press(EKeys::I);
+    if(Frame==106)Capture(TEXT("ShellDetails"));
     if(Frame==110)
     {
         Input(Pilot,EKeys::Tab,IE_Released);

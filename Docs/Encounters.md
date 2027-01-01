@@ -20,7 +20,7 @@ Press E within 2.3 m of a defeated boss with a clear sightline. The first succes
 
 The match seed draws three distinct ordinary bosses from the first five entries. None has a map marker. A 24 m dish stands in each of the eight regions. Two sites are selected without replacement, preferring locations at least 25 m inside the first destination. When the first contraction ends, Stage 2 reveals both stars and the supervisors descend from 58 m. Unselected dishes stay dormant. A star retires when the reward is collected. The two Stealth emblems grant the same forecast and do not stack. The white ring remains the public destination. Gold shows the destination after that, calculated with the same seed just after stage closure. The final stage has no further forecast.
 
-Ordinary medallions publish a red star on the shared chart every ten seconds, rounded to a 60 m grid. Stealth skips this broadcast. Only the owner receives the equipped passive and Owl contacts.
+Ordinary medallions publish a red star on the shared chart every ten seconds, rounded to a 60 m grid. Stealth skips this broadcast. Only the owner receives the equipped passive and Owl contacts. Hold **Tab** to check the medallion and its map visibility in the header.
 
 ## Networked squad check
 
@@ -183,7 +183,9 @@ python3 Tools/check_salvage.py rangerjump --port 19963 --hunt 1 --chain --lag --
 
 Check for `Utility controls passed`, `Hotbar passed`, `Utility traversal passed` or `Bounce passed` as appropriate and reject any assertion or exercise error. The Mac editor can return zero even when an exercise fails. Allow time for the island to finish building. Two concurrent runs reached the original 1,200 s simulated limit before deployment and were replaced with fresh runs at a 6,000 s limit.
 
-The hotbar exercise uses all five supply types, a pistol and two rifles. It checks the equipped item as well as the inventory selection, including a second key 100 ms into the first draw. Compare `Supplies`, `Mixed` and `NextFruit` in `Saved/Shots/hotbar`. After eating the first health fruit, the portrait should change from Kettle Gourd to Rimeberry and the count should drop from 2/2 to 1/2. In `Mixed`, both rifles should show the same cartridges. In `AmmoKinds`, the slots should show shotgun, sniper, pistol, SMG and rifle ammunition, in that order. The empty pistol should still have an icon. In `AmmoMoved`, the last two icons should have swapped with their guns. Compare `Tier0` through `Tier4` with `Hammer`. Each equipped gun should have a single outline in its rarity color. Supplies and the hammer keep a white outline.
+The hotbar exercise uses all five supply types, a pistol and two rifles. It checks the equipped item as well as the inventory selection, including a second key 100 ms into the first draw. Compare `Supplies`, `Mixed` and `NextFruit` in `Saved/Shots/hotbar`. After eating the first health fruit, the portrait should change from Kettle Gourd to Rimeberry and the count should drop from 2/2 to 1/2. In `Mixed`, both rifles should show the same cartridges. In `AmmoKinds`, the slots should show shotgun, sniper, pistol, SMG and rifle ammunition, in that order. The empty pistol should still have an icon. In `AmmoMoved`, the last two icons should have swapped with their guns. Compare `Tier0` through `Tier4` with their `TabTier` counterparts. Both views should show the same single outline on the equipped gun, the same bottom edge on the others and the same ammo glyph for each weapon. Supplies and the hammer keep a white outline.
+
+In `TabCompare`, the first gun stays equipped while the second row, its ammo pool and its comparison column light up. Compare `TabAmmoKinds` and `TabAmmoMoved` after reordering. Both rifles in `TabRifle` share a reserve. Check `ShellDetails` in the controls exercise for 30 → 80 → 100 shield. The rendered duo captures `RewardBag` on the guest after the boss claim.
 
 ### Fukuoka results on the 0.8.9 island
 

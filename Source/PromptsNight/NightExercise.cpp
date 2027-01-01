@@ -2053,7 +2053,20 @@ void ANightPilot::Exercise(float Dt)
         else
         {
             if(F->Relic!=Job || F->Gear[B->Gun].Signature!=Job || !F->Hunt || !F->Hunt->Carrier)return;
-            InputMap=true;
+            // Show the public forecast first, then inspect the guest's own
+            // medallion and signature without changing the equipped row.
+            if(Win<0)InputMap=true;
+            else if(InputMap && Time()-Win>.65f && FApp::CanEverRender())
+            {
+                InputMap=false;
+                FInputKeyEventArgs Tab{};
+                Tab.Key=EKeys::Tab;
+                Tab.Event=IE_Pressed;
+                Tab.AmountDepressed=1.f;
+                InputKey(Tab);
+                if(!InventoryOpen())return Fail(TEXT("reward inventory"));
+                Capture(TEXT("RewardBag"));
+            }
         }
         if(Win<0)Win=Time();
         if(Time()-Win>(Job>=6?1.f:11.f))
@@ -2641,25 +2654,29 @@ void ANightPilot::Exercise(float Dt)
                     F->Pickup(Last);
                     if(F->SupplyAt(4)!=2 || F->Tonics!=2 || F->CanPack(true) || F->CanPack(false))
                         return Fail(TEXT("full pack"));
+                    // A Gavel's extended magazine changes the drop from
+                    // seven to nine rounds. Keep seven loaded in the gun.
+                    Sidearm.Tier=3;
+                    if(F->Profile(Sidearm).Magazine!=9)return Fail(TEXT("extended magazine"));
                     Capture(TEXT("SharedSlots"));
                     UE_LOG(LogTemp,Display,TEXT("Shared slots passed Nectar pairs, separate effects, drink, refill and overflow"));
                 }
                 if(Frame==42)
                 {
                     Capture(TEXT("ShareAmmo"));
-                    if(!Click(NightKeys::BagAmmo,Choice) || Sidearm.Spare!=21 || Sidearm.Loaded!=7)
+                    if(!Click(NightKeys::BagAmmo,Choice) || Sidearm.Spare!=19 || Sidearm.Loaded!=7)
                         return Fail(TEXT("spare ammo"));
                 }
                 if(Frame==43)
                 {
-                    if(!IsValid(Last) || Last->Kind!=NightRules::Ammo || Last->Cargo.Reserve!=7 ||
+                    if(!IsValid(Last) || Last->Kind!=NightRules::Ammo || Last->Cargo.Reserve!=9 ||
                        Last->Cargo.AmmoFor!=NightRules::Pistol || !Click(NightKeys::BagGun,Choice) ||
                        Sidearm.Equipped || F->Gun!=NightRules::Rifle)return Fail(TEXT("unequipped gun"));
                 }
                 if(Frame==44)
                 {
                     if(!IsValid(Last) || Last->Kind!=NightRules::Pistol || Last->Cargo.Loaded!=7 ||
-                       Last->Cargo.Reserve!=21 || Last->Cargo.Variant!=1)return Fail(TEXT("gun payload"));
+                       Last->Cargo.Reserve!=19 || Last->Cargo.Variant!=1)return Fail(TEXT("gun payload"));
                     Sidearm.Spare=10; // loose rounds without the matching gun
                 }
                 if(Frame==45)
