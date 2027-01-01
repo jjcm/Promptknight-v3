@@ -254,7 +254,7 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 		return m
 	}
 	last := ""
-	for _, wire := range []string{"14", "14", "13", "13", "12", "12", "11", "11", "10", "10", "9", "9", "8", "8", "7", "7", "2", "3", "4", "5", "6"} {
+	for _, wire := range []string{"15", "15", "14", "14", "13", "13", "12", "12", "11", "11", "10", "10", "9", "9", "8", "8", "7", "7", "2", "3", "4", "5", "6"} {
 		a.call(200, token, "party?game=1&wire="+wire, obj{"action": "queue", "skin": key})
 		a.step.Add(13)
 		a.lobby.tick()
@@ -264,7 +264,7 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 		}
 		last = match["id"].(string)
 		known := poll(path, last)
-		if wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" {
+		if wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" {
 			if !reflect.DeepEqual(known, obj{"id": last, "hosting": false}) {
 				t.Fatal("missing host wait state")
 			}
@@ -282,12 +282,12 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 }
 
 func TestProtocolCapacity(t *testing.T) {
-	for _, pool := range []string{"7/", "8/party", "9/", "9/group", "10/", "10/group", "11/", "11/group", "12/", "12/group", "13/", "13/group", "14/", "14/group"} {
+	for _, pool := range []string{"7/", "8/party", "9/", "9/group", "10/", "10/group", "11/", "11/group", "12/", "12/group", "13/", "13/group", "14/", "14/group", "15/", "15/group"} {
 		if seats, field := capacity(pool); seats != 100 || field != 100 {
 			t.Fatalf("wrong capacity for %q: %d / %d", pool, seats, field)
 		}
 	}
-	for _, pool := range []string{"6/", "9", "11", "12", "13", "14", "15/", "90/unrecognized", "97/"} {
+	for _, pool := range []string{"6/", "9", "11", "12", "13", "14", "15", "16/", "90/unrecognized", "97/"} {
 		if seats, field := capacity(pool); seats != 8 || field != 32 {
 			t.Fatalf("unexpected full field for %q", pool)
 		}

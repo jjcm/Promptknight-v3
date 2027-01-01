@@ -26,8 +26,8 @@ namespace NightNetProtocol
 {
     // Keep the pool and the first compatible build together. Bump both
     // when the replicated layout, simulation or world becomes incompatible.
-    constexpr int32 Wire = 14;
-    constexpr const TCHAR* FirstBuild = TEXT("0.9.0");
+    constexpr int32 Wire = 15;
+    constexpr const TCHAR* FirstBuild = TEXT("0.9.0-island");
 }
 
 FString FNightReply::Error() const
