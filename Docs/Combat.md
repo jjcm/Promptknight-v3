@@ -155,7 +155,7 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Walk over the pile or press **E** to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
 
-Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to start a Nectar stack. Walking over a second bottle fills the stack. Health fruit and shield fruit stack separately in pairs. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
+Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to pack fruit, Nectar or a Shell shield. Only ammo is collected on walkover. Press **B** to use a nearby supply directly, or select a slot and left-click to use one stored item. Health fruit and shield fruit stack separately in pairs. The server checks reach, line of sight and the three-bottle limit. Unused Shell shields drop individually. Tidebreaker stays out of the loot pool.
 
 [Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
 

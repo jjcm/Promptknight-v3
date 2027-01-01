@@ -175,15 +175,21 @@ public:
     void SelectTool(bool Equip);
     void Swing();
     float SwingPhase() const;
-    bool UsingTool() const {return Mallet || SwingPhase()>=0;}
+    bool HoldingSupply() const {return HeldStack!=INDEX_NONE;}
+    bool UsingTool() const {return Mallet || HoldingSupply() || SwingPhase()>=0;}
+    int ActiveRow() const;
+    void SelectSupply(int Stack);
+    void UseHeld(int Expected,const FRotator& Aim);
     int ToolTarget() const;
     UFUNCTION(NetMulticast,Unreliable)
     void ToolContact(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable);
     void Reload();
-    void Heal();
-    static constexpr int NectarLimit=3, NectarGain=55, PerStack=2;
+    void Heal(ANightSupply* Ground=nullptr);
+    static constexpr int NectarLimit=3, NectarGain=55, ShellGain=50, PerStack=2;
+    // QuickToken returns INDEX_NONE, a bottle (0), a shell (1), or a fruit receipt (>=16).
+    static constexpr int ShellToken=1;
     // Each family can have one full stack and one overflow stack.
-    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, BounceStack=6, StackCount=7;
+    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, BounceStack=6, ShellStack=7, StackCount=8;
     int FruitToken(int Stack,int Offset) const;
     int FruitCount(bool Blue) const;
     int StackSize(int Stack) const;
@@ -195,7 +201,7 @@ public:
     const FNightSlot* AtKey(int Key) const;
     const FNightSlot* FindWeapon(int Kind,int Model) const;
     int FreeKey() const;
-    // Nonzero for a supply row. Positive counts are Nectar, negative are fruit of a single effect.
+    // Nonzero for a supply row. Positive counts are bottles or shells, negative are fruit of a single effect.
     int SupplyAt(int Row) const;
     int StackAt(int Row) const;
     void SyncStacks();
@@ -207,8 +213,11 @@ public:
     int AmmoRoom(int Kind,bool Automatic) const;
     int BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const;
     void Pickup(ANightSupply* Item);
+    bool CanUseNow(int Kind) const;
+    void UseNow(ANightSupply* Item);
+    int DropToken(int Row) const;
     void DropHeld(int Selection,bool AmmoOnly,bool Inventory=false);
-    void EatFruit(int32 Token);
+    void EatFruit(int32 Token,const FRotator* Aim=nullptr);
     void DropSupply(int32 Token);
     int SharedRounds(const ANightSupply& Item) const;
     bool DifferentModel(const ANightSupply& Item) const;
@@ -223,7 +232,7 @@ public:
     void Finish(int Rank,const FString& WinnerName);
     bool Usable(int Kind) const;
     bool CanTake(const ANightSupply& Item) const;
-    ANightSupply* ClosestSupply(float Range=229) const;
+    ANightSupply* ClosestSupply(float Range=229,bool IncludeUse=false) const;
     UFUNCTION(NetMulticast,Unreliable)
     void BroadcastLaunch(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantizeNormal LaunchAxis,int32 Entropy);
     UFUNCTION(NetMulticast,Unreliable)
@@ -275,6 +284,11 @@ public:
     UPROPERTY(Replicated) uint16 Stroke=0;
     UPROPERTY(Replicated) int32 Place=0;
     UPROPERTY(Replicated) int32 Tonics=0;
+    UPROPERTY(Replicated) int32 Shells=0;
+    // Keep the previous gun independent of the utility. Dragging a row
+    // moves the selection with it. Only the item in hand is public.
+    UPROPERTY(Replicated) int32 HeldStack=INDEX_NONE;
+    UPROPERTY(Replicated) int32 HeldKind=INDEX_NONE;
     UPROPERTY(Replicated) TArray<int32> FruitBag;
     UPROPERTY(Replicated) bool IsAiming=false;
     UPROPERTY(Replicated) bool Sprinting=false;
@@ -358,6 +372,9 @@ private:
     FNightRecharge Recharge;
     float NextForage=0;
     void Collect(ANightSupply* Item,bool Trade,bool Automatic=false);
+    void FinishPickup(ANightSupply* Item,const FString& Notice);
+    void RestoreShell();
+    TWeakObjectPtr<ANightSupply> GroundDrink;
     void RemoveWeapon(int Kind,int Model);
     int TradeTarget=INDEX_NONE;
     TWeakObjectPtr<ANightSupply> TradeItem;

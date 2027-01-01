@@ -203,8 +203,7 @@ void FUI::Inventory(const ANightFighter& Who)
     constexpr double Pitch=98.,Panel=58.,X=926.,W=616.,Edge=X+W;
     constexpr int Hammer=NightRules::Ammo;
     const auto Has=[&](int I){return Who.AtKey(I)!=nullptr;};
-    const int Current=Who.UsingTool() || !Who.Gear.IsValidIndex(Who.Gun) || !Who.Gear[Who.Gun].Equipped?
-        Hammer:Who.Gear[Who.Gun].Key();
+    const int Current=Who.ActiveRow();
     // Retain the last hovered item in gaps, over ammo and in the comparison pane.
     for(int I=0;I<Hammer;++I)
     {
@@ -267,9 +266,10 @@ void FUI::Inventory(const ANightFighter& Who)
         else if(Stack)
         {
             const int Family=Who.StackAt(I);
-            const bool Bottle=Stack>0,Bounce=Family==Who.BounceStack,ForShield=Family>=Who.ShieldStack;
+            const bool Shell=Family==Who.ShellStack,Bottle=Stack>0 && !Shell;
+            const bool Bounce=Family==Who.BounceStack,ForShield=Family>=Who.ShieldStack;
             const C Accent=Bounce?Lilac:ForShield?Sea:Lime;
-            if(Bottle)Sign(Heal,X+96,V+44,38,Accent);
+            if(Bottle || Shell)Sign(Shell?Shield:Heal,X+96,V+44,38,Accent);
             else
             {
                 const double Size=Stack==-3?39.:Stack==-2?49.:61.;
@@ -280,21 +280,23 @@ void FUI::Inventory(const ANightFighter& Who)
                     Pic(FruitPortrait(H,Fruit),Mid-Size*.5,V+40-Size*.5,Size,Size);
                 }
             }
-            Text(Bounce?TEXT("BOUNCEBERRY"):Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),
-                X+164,V+30,25,Accent,Tall);
+            Text(Bounce?TEXT("BOUNCEBERRY"):Shell?TEXT("SHELL SHIELD"):Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),
+                X+164,V+30,25,Accent,Tall,Left,Actions?195:303);
             Text(Bounce?FString(TEXT("Knockback")):Bottle?FString::Printf(TEXT("+%d HP after %.2f s"),Who.NectarGain,NightRules::HealSeconds):
-                FString::Printf(TEXT("+%d %s instantly"),FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),
+                FString::Printf(TEXT("+%d %s instantly"),Shell?Who.ShellGain:FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),
                 X+164,V+60,18,Paper);
             // The stack is homogeneous. Match Enter and quick-use by taking
             // the first fruit, retaining its exact token for stale-click checks.
             Text(FString::Printf(TEXT("×%d"),FMath::Abs(Stack)),Edge-(Actions?207:Target?162:19),V+43,20,Paper,Bold,Right);
             if(Actions)
             {
-                const int Token=Bottle?0:Who.FruitToken(Family,0);
-                Action(Bottle?NightKeys::UseRow:NightKeys::EatFruit,Bottle?I:Token,Bounce?TEXT("Throw"):Bottle?TEXT("Drink"):TEXT("Eat"),
+                const int Token=Who.DropToken(I);
+                Action(Stack>0?NightKeys::UseRow:NightKeys::EatFruit,Stack>0?I:Token,
+                    Bounce?TEXT("Throw"):Shell?TEXT("Apply"):Bottle?TEXT("Drink"):TEXT("Eat"),
                     Edge-191,V+27,84,Accent,Bounce || (ForShield?Who.Shield:Who.Health)<100);
-                Action(NightKeys::DropSupply,Bottle?-I-1:Token,TEXT("Drop"),Edge-98,V+27,81,Sun);
+                Action(NightKeys::DropSupply,Token,TEXT("Drop"),Edge-98,V+27,81,Sun);
             }
+            if(I==Current)Rect(X+11,V+81,W-22,4,Sea);
         }
         else Text(TEXT("Empty slot"),X+164,V+44,21,Soft);
     }
@@ -312,7 +314,7 @@ void FUI::Inventory(const ANightFighter& Who)
         const double U=FMath::Clamp(M.X-65.,X,X+W-140.);
         Box(U,M.Y-76,138,67,Tint(Night,.97),8);
         if(Held)Pic(NightRules::WeaponIcon(Held->Type,Held->Tier,Held->Variant),U+7,M.Y-70,124,55);
-        else Text(Who.StackAt(P.DragRow)==Who.BounceStack?TEXT("BOUNCE"):Who.SupplyAt(P.DragRow)>0?TEXT("NECTAR"):Who.StackAt(P.DragRow)>=Who.ShieldStack?
+        else Text(Who.StackAt(P.DragRow)==Who.BounceStack?TEXT("BOUNCE"):Who.StackAt(P.DragRow)==Who.ShellStack?TEXT("SHELL"):Who.SupplyAt(P.DragRow)>0?TEXT("NECTAR"):Who.StackAt(P.DragRow)>=Who.ShieldStack?
             TEXT("SHIELD"):TEXT("HEALTH"),U+69,M.Y-43,25,Sea,Tall,Center);
     }
 
@@ -356,23 +358,23 @@ void FUI::Inventory(const ANightFighter& Who)
     {
         Text(TEXT("BOUNCEBERRY"),X+24,SummaryY+38,34,Lilac,Tall);
         Text(FString::Printf(TEXT("%d / 3"),Who.StackSize(Who.BounceStack)),Edge-24,SummaryY+38,20,Paper,Bold,Right);
-        Text(TEXT("Throw at your feet to launch yourself."),X+24,SummaryY+81,21,Paper,Bold);
+        Text(TEXT("Click to throw. Aim down to launch yourself."),X+24,SummaryY+81,21,Paper,Bold);
         Text(TEXT("Pushes nearby players. Safe landing for everyone launched."),X+24,SummaryY+120,17,Paper,Normal,Left,W-48);
     }
     else
     {
         const int Family=Who.StackAt(Preview);
-        const bool Bottle=Who.SupplyAt(Preview)>0,ForShield=Family>=Who.ShieldStack;
+        const bool Shell=Family==Who.ShellStack,Bottle=Who.SupplyAt(Preview)>0 && !Shell,ForShield=Family>=Who.ShieldStack;
         const C Accent=ForShield?Sea:Lime;
-        Text(Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),X+24,SummaryY+38,34,Accent,Tall);
+        Text(Shell?TEXT("SHELL SHIELD"):Bottle?TEXT("NECTAR"):ForShield?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),X+24,SummaryY+38,34,Accent,Tall);
         Text(FString::Printf(TEXT("%d / %d"),Who.StackSize(Family),Who.PerStack),Edge-24,SummaryY+38,20,Paper,Bold,Right);
         const int Before=ForShield?Who.Shield:Who.Health;
-        const int After=FMath::Min(100,Before+(Bottle?Who.NectarGain:FNightFruit::Gain));
+        const int After=FMath::Min(100,Before+(Shell?Who.ShellGain:Bottle?Who.NectarGain:FNightFruit::Gain));
         Text(Bottle?FString::Printf(TEXT("+%d HP after %.2f seconds"),Who.NectarGain,NightRules::HealSeconds):
-            FString::Printf(TEXT("+%d %s instantly"),FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),X+24,SummaryY+81,21,Paper,Bold);
+            FString::Printf(TEXT("+%d %s instantly"),Shell?Who.ShellGain:FNightFruit::Gain,ForShield?TEXT("shield"):TEXT("HP")),X+24,SummaryY+81,21,Paper,Bold);
         Text(FString::Printf(TEXT("%d → %d   (+%d %s)"),Before,After,After-Before,ForShield?TEXT("shield"):TEXT("HP")),
             Edge-24,SummaryY+81,20,Accent,Bold,Right,235);
-        if(Bottle)
+        if(Bottle || Shell)
         {
             Box(X+24,SummaryY+116,W-48,9,Tint(Soft,.22),3);
             if(After)Box(X+24,SummaryY+116,(W-48)*After/100.,9,Accent,3);
@@ -393,7 +395,7 @@ void FUI::Inventory(const ANightFighter& Who)
     if(!Special)Text(TEXT("↑ ↓   Browse     ← →   Move     Enter   Use"),Edge-23,SummaryY+176,16,Paper,Bold,Right,344);
     Text(TEXT("F   Tidebreaker"),Panel,806,21,Current==Hammer?Sea:Paper,Bold,Left,0,2);
     Text(Who.HealAt>=0?TEXT("Drinking Nectar…"):Quick<0?TEXT("G   Quick use"):
-        Quick==0?TEXT("G   Nectar"):FString::Printf(TEXT("G   %s"),FNightFruit::FromToken(Quick).Name()),
+        Quick==0?TEXT("G   Nectar"):Quick==Who.ShellToken?TEXT("G   Shell shield"):FString::Printf(TEXT("G   %s"),FNightFruit::FromToken(Quick).Name()),
         Panel+188,806,21,Paper,Bold,Left,380,2);
     if(P.Time()<P.ToastEnd && !P.Message.IsEmpty())Text(P.Message,Panel,849,19,Sun,Bold,Left,600,2);
     if(!P.BagDetails)return;
@@ -404,36 +406,39 @@ void FUI::Inventory(const ANightFighter& Who)
         if(Who.StackAt(Preview)==Who.BounceStack)
         {
             Text(TEXT("BOUNCEBERRY"),A,167,44,Lilac,Tall);
-            Text(TEXT("Press the slot number to throw where you aim."),A,230,21,Paper,Bold);
-            Text(TEXT("Aim down for a high jump or behind you for distance."),A,281,20,Paper);
+            Text(TEXT("Select with a number or the wheel. Click to throw."),A,230,21,Paper,Bold);
+            Text(TEXT("Aim down and move to launch. Repeat in the air."),A,281,20,Paper);
             Text(TEXT("6.5 m radius   /   No damage   /   Safe landing"),A,350,22,Lilac,Bold);
             Text(TEXT("Affects you, teammates and opponents."),A,401,20,Paper);
             return;
         }
-        const bool Bottle=Who.SupplyAt(Preview)>0;
+        const bool Shell=Who.StackAt(Preview)==Who.ShellStack;
+        const bool Bottle=Who.SupplyAt(Preview)>0 && !Shell;
         Text(FString::Printf(TEXT("SLOT %d"),Preview+1),A,143,18,Sea,Bold);
-        Text(Bottle?TEXT("NECTAR"):Who.StackAt(Preview)>=Who.ShieldStack?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),A,193,44,Paper,Tall);
+        Text(Shell?TEXT("SHELL SHIELD"):Bottle?TEXT("NECTAR"):Who.StackAt(Preview)>=Who.ShieldStack?TEXT("SHIELD FRUIT"):TEXT("HEALTH FRUIT"),A,193,44,Paper,Tall);
         Text(Bottle?FString::Printf(TEXT("+%d HP after %.2f seconds per bottle"),Who.NectarGain,NightRules::HealSeconds):
+            Shell?FString::Printf(TEXT("+%d shield instantly per shell"),Who.ShellGain):
             FString::Printf(TEXT("+%d %s instantly per fruit"),FNightFruit::Gain,Who.StackAt(Preview)>=Who.ShieldStack?TEXT("shield"):TEXT("HP")),A,242,23,Paper,Bold);
         Text(TEXT("RECOVERY IF USED NOW"),A,303,17,Soft,Bold);
         const int Stack=Who.StackAt(Preview);
         for(int J=0;J<(Bottle?1:Who.StackSize(Stack));++J)
         {
-            const auto Fruit=Bottle?FNightFruit{}:FNightFruit::FromToken(Who.FruitToken(Stack,J));
-            const int Before=Fruit.Blue?Who.Shield:Who.Health;
-            const int After=FMath::Min(100,Before+(Bottle?Who.NectarGain:FNightFruit::Gain));
-            const C Accent=Fruit.Blue?Sea:Lime;
+            const auto Fruit=Bottle || Shell?FNightFruit{}:FNightFruit::FromToken(Who.FruitToken(Stack,J));
+            const bool IsShield=Shell || Fruit.Blue;
+            const int Before=IsShield?Who.Shield:Who.Health;
+            const int After=FMath::Min(100,Before+(Shell?Who.ShellGain:Bottle?Who.NectarGain:FNightFruit::Gain));
+            const C Accent=IsShield?Sea:Lime;
             const double Line=351+J*92;
-            Sign(Bottle?Heal:Fruit.Blue?Shield:Heart,A+14,Line,24,Accent);
-            Text(Bottle?TEXT("Nectar"):Fruit.Name(),A+40,Line,21,Paper,Bold,Left,300);
+            Sign(Bottle?Heal:IsShield?Shield:Heart,A+14,Line,24,Accent);
+            Text(Shell?TEXT("Shell shield"):Bottle?TEXT("Nectar"):Fruit.Name(),A+40,Line,21,Paper,Bold,Left,300);
             Text(FString::Printf(TEXT("%d  →  %d   (+%d %s)"),Before,After,After-Before,
-                Fruit.Blue?TEXT("shield"):TEXT("HP")),B,Line,20,Accent,Bold,Right,259);
+                IsShield?TEXT("shield"):TEXT("HP")),B,Line,20,Accent,Bold,Right,259);
             Box(A,Line+25,B-A,9,Tint(Soft,.23),3);
             if(After>0)Box(A,Line+25,(B-A)*After/100.,9,Accent,3);
             if(Before>0)Box(A,Line+25,(B-A)*Before/100.,9,Tint(Night,.56),3);
         }
         Text(TEXT("G   Quick use"),A,543,22,Sea,Bold);
-        Text(TEXT("First heal in slot order, then shield fruit at full health."),A,586,19,Soft,Normal,Left,B-A);
+        Text(TEXT("First heal in slot order, then shield at full health."),A,586,19,Soft,Normal,Left,B-A);
         return;
     }
     if(Preview==Hammer)

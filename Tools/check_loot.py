@@ -33,7 +33,7 @@ def inspect(source,require_fruit=False):
     recovered=collections.Counter()
     tiers=collections.Counter()
     fruit=collections.Counter()
-    fruit_field=None
+    extra_fields=None
     counts=collections.defaultdict(collections.Counter)
     for row in log.splitlines():
         if 'Drop payload ' in row:
@@ -48,12 +48,13 @@ def inspect(source,require_fruit=False):
                 piles[token]=(rank,family)
                 target['piles']+=1
                 target['rounds']+=spare
-            elif k==6:
+            elif k in (6,7):
                 assert (grade,mag,spare,family)==(0,-1,0,-1)
-                target['nectar']+=1
+                target['nectar' if k==6 else 'shells']+=1
             elif 8<=k<=24:  # FNightFruit::Kind encodes region and shield in the pickup kind.
                 assert (grade,mag,spare,family)==(0,-1,0,-1)
                 target['fruit']+=1
+                target['bounce' if k==24 else 'restorative']+=1
                 fruit['bounce' if k==24 else 'shield' if k%2 else 'health']+=1
             else:
                 assert 0<=k<=4 and 0<=grade<=4 and mag>=0 and spare==0 and family==-1
@@ -75,19 +76,20 @@ def inspect(source,require_fruit=False):
                 assert cargo==drops[token],(token,cargo,drops[token])
                 if token in piles:assert cargo[3]=='0'
                 kind=int(cargo[0])
-                category='fruit' if 8<=kind<=24 else {6:'nectar',5:'piles'}.get(kind,'guns')
+                category='fruit' if 8<=kind<=24 else {6:'nectar',7:'shells',5:'piles'}.get(kind,'guns')
                 recovered[category]+=1
             claims.add(token)
         elif 'Drop checked ' in row:
             rank,guns,tonics,rounds,stacks,*extra=map(int,row.split('Drop checked ',1)[1].split())
-            # Older rounds had no fruit field. Never silently mix schemas within a match.
-            if fruit_field is None:fruit_field=bool(extra)
-            assert len(extra)==int(fruit_field) and rank not in checked
-            pieces=extra[0] if extra else 0
-            assert 0<=pieces<=3 and 0<=tonics<=3
-            keys=('guns','nectar','rounds','piles','fruit')
-            assert (guns,tonics,rounds,stacks,pieces)==tuple(counts[rank][key] for key in keys)
-            checked[rank]=guns+tonics+stacks+pieces
+            # Fruit and shells were added in separate versions.
+            if extra_fields is None:extra_fields=len(extra)
+            assert len(extra)==extra_fields<=2 and rank not in checked
+            pieces,shells=(extra+[0,0])[:2]
+            assert counts[rank]['bounce']<=3 and counts[rank]['restorative']<=3
+            assert 0<=tonics<=3 and 0<=shells<=2
+            keys=('guns','nectar','rounds','piles','fruit','shells')
+            assert (guns,tonics,rounds,stacks,pieces,shells)==tuple(counts[rank][key] for key in keys)
+            checked[rank]=guns+tonics+stacks+pieces+shells
     assert list(checked)==list(range(100,1,-1))
     assert sum(checked.values())==len(drops)>0
     if require_fruit:assert fruit,'No fruit in any elimination'
@@ -97,12 +99,13 @@ def inspect(source,require_fruit=False):
         eliminations=int(tags),destination='Locker' if wins=='1' else 'Blender',
         eliminations_checked=len(checked),players_carrying_loot=sum(bool(x) for x in checked.values()),
         dropped_items=len(drops),dropped_guns=sum(tiers.values()),dropped_nectar=sum(x['nectar'] for x in counts.values()),
+        dropped_shells=sum(x['shells'] for x in counts.values()),
         dropped_fruit=sum(fruit.values()),fruit_by_effect=dict(health=fruit['health'],shield=fruit['shield'],bounce=fruit['bounce']),
         ammo_piles=len(piles),reserve_rounds_collected=sum(took.values()),
         dropped_rounds=sum(x['rounds'] for x in counts.values()),drops_by_gun_rarity={
             name:tiers[i] for i,name in enumerate(('common','uncommon','rare','epic','legendary'))},
         collected_from_players=dict(guns=recovered['guns'],nectar=recovered['nectar'],fruit=recovered['fruit'],
-                                    ammo_piles=recovered['piles']),
+                                    shells=recovered['shells'],ammo_piles=recovered['piles']),
         total_pickups=len(claims),inventory_mismatches=0,duplicate_pickups=0,in_flight_pickups=0)
 
 if __name__=='__main__':

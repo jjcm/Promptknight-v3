@@ -4,6 +4,7 @@
 #include "NightFruitArt.h"
 #include "NightBuggy.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "ProceduralMeshComponent.h"
 
@@ -27,15 +28,30 @@ void ANightBounce::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
     DOREPLIFETIME(ANightBounce,Spent);
 }
 
-bool ANightBounce::Toss(ANightFighter& From)
+bool ANightBounce::Toss(ANightFighter& From,const FRotator* Aim)
 {
     if(!From.HasAuthority())return false;
     FActorSpawnParameters Params;
     Params.Owner=&From;
     auto* Ball=From.GetWorld()->SpawnActor<ANightBounce>(From.AimOrigin(),FRotator::ZeroRotator,Params);
     if(!Ball)return false;
-    Ball->Motion=From.Sight().Vector()*1850.+FVector(0,0,135);
-    Ball->SetLifeSpan(5.f);
+    const auto Look=Aim?*Aim:From.Sight();
+    Ball->FootThrow=IsFootThrow(Look.Pitch);
+    if(Ball->FootThrow && From.GetCharacterMovement()->IsFalling())
+    {
+        // A downward throw in flight bursts just below the player. Sweep
+        // the short path too, so a floor can still stop the wave.
+        const FVector End=From.GetActorLocation()-FVector(0,0,120);
+        FHitResult Hit;
+        const bool Contact=From.GetWorld()->SweepSingleByChannel(Hit,Ball->GetActorLocation(),End,
+            FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(9.),FCollisionQueryParams(NAME_None,false,&From));
+        Ball->Burst(Contact?Hit.Location:End);
+    }
+    else
+    {
+        Ball->Motion=Look.Vector()*2350.+FVector(0,0,135);
+        Ball->SetLifeSpan(5.f);
+    }
     return true;
 }
 
@@ -65,9 +81,30 @@ void ANightBounce::Push(UWorld& World,FVector Center,AActor* Ignore,bool Arrival
             ECC_Visibility,FCollisionQueryParams(NAME_None,false,Ignore)))continue;
         const double Force=1.-Distance/Radius;
         const FVector Away=Offset.SizeSquared2D()>1.?Offset.GetSafeNormal2D():FVector::ZeroVector;
-        const double Side=Arrival?950.:1250.*FMath::Min(1.,Offset.Size2D()/145.);
-        const double Lift=Arrival?430.:1520.;
-        Other->LaunchCharacter((Away*Side+FVector(0,0,Lift))*Force,false,false);
+        auto* Berry=Cast<ANightBounce>(Ignore);
+        const bool Self=Berry && Berry->GetOwner()==Other;
+        if(Self && Berry->FootThrow && Distance<=310.)
+        {
+            // A deliberate self-launch follows movement, even when the
+            // projectile would land slightly ahead of a sprinting player.
+            // Set a new, bounded arc on each click instead of adding impulses.
+            const auto* Move=Other->GetCharacterMovement();
+            const FVector Wish=Move->GetCurrentAcceleration().GetSafeNormal2D();
+            const FVector Travel=Move->Velocity.Size2D()>90.?Move->Velocity.GetSafeNormal2D():FVector::ZeroVector;
+            const FVector Heading=Wish.IsNearlyZero()?Travel:Wish;
+            const double Pace=FMath::Clamp(Move->Velocity.Size2D()+250.,1820.,2120.);
+            Other->LaunchCharacter(Heading*Pace+FVector(0,0,1510.),true,true);
+        }
+        else if(Arrival)
+            Other->LaunchCharacter((Away*950.+FVector(0,0,430.))*Force,false,false);
+        else
+        {
+            const double Strength=FMath::Sqrt(Force);
+            const double Side=1900.*FMath::Min(1.,Offset.Size2D()/120.);
+            const FVector Drift=(Other->GetVelocity()*FVector(1,1,0)+Away*(Side*Strength)).GetClampedToMaxSize(2220.);
+            const double Lift=FMath::Max(Other->GetVelocity().Z,1430.*Strength);
+            Other->LaunchCharacter(Drift+FVector(0,0,Lift),true,true);
+        }
         Other->ProtectLanding();
 #if !UE_BUILD_SHIPPING
         UE_LOG(LogTemp,Display,TEXT("Wave push arrival=%d cm=%.0f force=%.2f"),int(Arrival),Distance,Force);
@@ -113,9 +150,14 @@ void ANightBounce::Tick(float Dt)
         SetActorLocation(End);
         return;
     }
-    SetActorLocation(Hit.Location);
+    Burst(Hit.Location);
+}
+
+void ANightBounce::Burst(FVector Where)
+{
+    SetActorLocation(Where);
     Spent=true;
-    Push(*GetWorld(),Hit.Location,this,false);
+    Push(*GetWorld(),Where,this,false);
     ShowBurst();
     ForceNetUpdate();
     SetLifeSpan(.45f);

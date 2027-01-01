@@ -624,6 +624,27 @@ int ANightSupply::VisualModel() const
     return Kind==NightRules::Ammo?int(Cargo.AmmoFor):int(Cargo.Variant);
 }
 
+// Reuse the pickup art in the rig's fitted grip, without its plinth.
+// Every plant is authored in a different frame, so normalize by bounds.
+void ANightSupply::DressUtility(UProceduralMeshComponent* Prop,int Kind)
+{
+    FReefMesh Body;
+    const SupplyArt::FCoat Coat(NightRules::Color(Kind));
+    if(Kind==NightRules::Tonic)SupplyArt::Nectar(Body,Coat);
+    else if(Kind==NightRules::Armor)SupplyArt::Shell(Body,Coat);
+    else
+    {
+        const auto Fruit=FNightFruit::FromKind(Kind);
+        NightFruitArt::Build(Body,Fruit.Region,Fruit.Part());
+    }
+    Prop->ClearAllMeshSections();
+    if(Body.P.IsEmpty())return;
+    const FBox Bounds(Body.P);
+    const double Scale=13./FMath::Max(1.,Bounds.GetExtent().GetMax());
+    for(V& Point:Body.P)Point=(Point-Bounds.GetCenter())*Scale+V(5,0,9);
+    Body.Section(Prop,0,TEXT("Enamel"));
+}
+
 void ANightSupply::Assemble()
 {
     if(!FApp::CanEverRender() || !GetWorld() || GetNetMode()==NM_DedicatedServer || (Kind==Built && Cargo.Tier==BuiltTier && VisualModel()==BuiltModel))return;

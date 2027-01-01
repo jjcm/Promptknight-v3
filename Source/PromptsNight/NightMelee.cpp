@@ -113,6 +113,7 @@ void ANightFighter::SelectTool(bool Equip)
 {
     if(!HasAuthority() || !Armed() || HandsBusy() || SwapAt>=0 || SwingPhase()>=0 || PendingBlow)return;
     if(Equip==Mallet || (!Equip && (!Gear.IsValidIndex(Gun) || !Gear[Gun].Equipped)))return;
+    HeldStack=HeldKind=INDEX_NONE;
     Mallet=Equip;
     IsAiming=Holding=false;
     ReloadAt=HealAt=-20.f;

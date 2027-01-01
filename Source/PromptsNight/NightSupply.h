@@ -30,6 +30,7 @@ class ANightSupply : public AActor
     GENERATED_BODY()
 public:
     ANightSupply();
+    static void DressUtility(UProceduralMeshComponent* Prop,int Kind);
     virtual void BeginPlay() override;
     virtual void Tick(float Delta) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

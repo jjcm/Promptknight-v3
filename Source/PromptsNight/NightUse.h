@@ -30,7 +30,7 @@ struct FNightUse
         if(Van)return;
         Chest=ANightChest::Nearby(Fighter);
         if(Chest)return;
-        Item=Fighter.ClosestSupply();
+        Item=Fighter.ClosestSupply(NightRules::CollectRadius,true);
         const FVector Here=Fighter.GetActorLocation();
         const double ToItem=Item?FVector::DistSquared(Here,Item->GetActorLocation()+FVector(0,0,50)):MAX_dbl;
         if(ToItem<FMath::Square(159.))return;

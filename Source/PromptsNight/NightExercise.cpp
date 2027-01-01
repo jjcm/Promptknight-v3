@@ -29,6 +29,8 @@
 #include "Engine/Texture2D.h"
 
 #if !UE_BUILD_SHIPPING
+void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionRef<void(const TCHAR*)> Capture);
+void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,int Frame,TFunctionRef<void(const TCHAR*)> Capture);
 #include "RenderTimer.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/ConfigCacheIni.h"
@@ -1784,6 +1786,7 @@ void ANightPilot::Exercise(float Dt)
         if(!F || Match->Phase!=ENightPhase::Battle || Match->Roster.Num()!=2)return;
         const bool Server=IsHost();
         auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+        static const bool Chain=FParse::Param(FCommandLine::Get(),TEXT("NightCrewChain"));
         static float Begin=-1,Launch=-1,Clear=-1,Win=-1;
         static bool Tossed=false,Protected=false,Attacking=false,AskedForPrize=false,Air=false;
         static int Job=6;
@@ -1812,6 +1815,11 @@ void ANightPilot::Exercise(float Dt)
                     Hero->Gun=NightRules::Rifle;Hero->Mallet=false;
                     auto& Gun=Hero->Gear[Hero->Gun];
                     Gun.Equipped=true;Gun.Tier=4;Gun.Loaded=Hero->WeaponStats().Magazine;Gun.Spare=300;
+                    if(Chain && Hero!=F)
+                    {
+                        Hero->Shield=50;
+                        if(!GM->TestParcel(ANightIsland::At(7571,264,3),NightRules::Armor))return Fail(TEXT("shell spawn"));
+                    }
                     if(Hero!=F)Hero->FruitBag={FNightFruit::BounceFlag+16,FNightFruit::BounceFlag+32,FNightFruit::BounceFlag+48};
                     Hero->SyncStacks();
                     Hero->ForceNetUpdate();
@@ -1822,9 +1830,17 @@ void ANightPilot::Exercise(float Dt)
         if(Launch<0)
         {
             SetControlRotation(FRotator(-80,0,0));
-            if(!Server && !Tossed && F->SupplyAt(4)==-3 && Time()-Begin>1.8f)
+            if(Chain && !Server)NightGuestChain(*this,*F,Time()-Begin,Capture);
+            else if(!Server && !Tossed && F->SupplyAt(4)==-3 && Time()-Begin>1.8f)
             {
-                ServerAction(NightKeys::UseRow,4);
+                auto Tap=[&](FKey K)
+                {
+                    FInputKeyEventArgs Args{};
+                    Args.Key=K;Args.Event=IE_Pressed;Args.AmountDepressed=1;InputKey(Args);
+                    Args.Event=IE_Released;Args.AmountDepressed=0;InputKey(Args);
+                };
+                Tap(EKeys::Five);
+                Tap(EKeys::LeftMouseButton);
                 Tossed=true;
                 UE_LOG(LogTemp,Display,TEXT("Hunt crew guest threw"));
             }
@@ -1835,8 +1851,19 @@ void ANightPilot::Exercise(float Dt)
                 Capture(TEXT("Launch"));
             }
             if(!Protected || F->CableJump || !F->GetCharacterMovement()->IsMovingOnGround())return;
-            if(F->Health!=100 || F->Shield!=100 || (!Server && F->SupplyAt(4)!=-2))return Fail(TEXT("launch damage or count"));
+            if(Chain)
+            {
+                auto* Guest=F;
+                if(Server)for(ANightPilot* P:GM->Pilots)if(P!=this)Guest=P->Fighter();
+                if(!Guest || Guest->CableJump || !Guest->GetCharacterMovement()->IsMovingOnGround())return;
+                const double Travel=FVector::Dist2D(Guest->GetActorLocation(),FVector(7521,264,0))*.01;
+                if(Guest->HoldingSupply() || Guest->Shells || Guest->FruitBag.Num() || Guest->Performance.Shots ||
+                   Travel<60 || Guest->Shield!=100 || Guest->Health!=100)return Fail(TEXT("chain or shell"));
+                UE_LOG(LogTemp,Display,TEXT("Hunt crew chain landed metres=%.2f shield=%d"),Travel,Guest->Shield);
+            }
+            if(F->Health!=100 || F->Shield!=100 || (!Server && !Chain && F->SupplyAt(4)!=-2))return Fail(TEXT("launch damage or count"));
             Launch=Time();
+            if(!Server)SetGun(F->Gear[NightRules::Rifle].Key());
             UE_LOG(LogTemp,Display,TEXT("Hunt crew landed hp=%d berries=%d"),F->Health,F->FruitBag.Num());
         }
         if(Server && Clear<0 && Time()-Launch>1.5f)
@@ -2116,6 +2143,11 @@ void ANightPilot::Exercise(float Dt)
             HuntStep(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),HuntId,Dt,Capture);
             return;
         }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightUtilityCheck")) && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+        {
+            NightUtilityChecks(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),TestStep++-4,Capture);
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightBounceCheck")) &&
             FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         {
@@ -2143,19 +2175,26 @@ void ANightPilot::Exercise(float Dt)
                 for(auto& S:F->Gear)S.Equipped=S.Type==NightRules::Rifle;
                 F->Gun=NightRules::Rifle;
                 F->Health=100;F->Shield=100;
-                // Harvest three distinct live plants, reject a fourth and a stale pick.
+                // A bush fills a fresh stack. A second bush stays ripe.
                 int Seen=0;
                 for(const auto& Root:Match->Island->Orchard.Beds)
                 {
                     if(Root.Id<0 || !Root.Bounce)continue;
                     F->SetActorLocation(Root.Reach()+FVector(80,0,10),false,nullptr,ETeleportType::TeleportPhysics);
                     if(FNightFruit::Near(*F).Id!=Root.Id)continue;
-                    if(FNightFruit::Eat(*F,Root.Id)!=(Seen<3) || FNightFruit::Stow(*F,Root.Id))
+                    Key(EKeys::E);Key(EKeys::E,IE_Released);
+                    if(FNightFruit::Stow(*F,Root.Id) || Match->Island->Orchard.Ripe(*Match,Root.Id)!=(Seen>0))
                         return Fail(TEXT("plant receipt"));
-                    if(++Seen==4)break;
+                    if(++Seen==2)break;
                 }
-                if(Seen<4 || F->SupplyAt(4)!=-3 || F->FruitBag.Num()!=3 ||
+                if(Seen<2 || F->SupplyAt(4)!=-3 || F->FruitBag.Num()!=3 ||
                     F->CanPack(false,true) || !F->CanPack(false))return Fail(TEXT("capacity"));
+                const int Second=FNightFruit::Near(*F).Id;
+                F->FruitBag.Pop();
+                F->SyncStacks();
+                Key(EKeys::E);Key(EKeys::E,IE_Released);
+                if(F->StackSize(F->BounceStack)!=3 || Match->Island->Orchard.Remaining(*Match,Second)!=2 ||
+                    FNightFruit::Stow(*F,Second))return Fail(TEXT("partial bush"));
                 F->Health=68;
                 if(F->QuickToken()!=INDEX_NONE)return Fail(TEXT("quick use"));
                 F->Health=100;
@@ -2193,7 +2232,9 @@ void ANightPilot::Exercise(float Dt)
                 NearShield=Nearby->Shield;
                 UE_LOG(LogTemp,Display,TEXT("Bounce before near hp=%d shield=%d self=%d"),Nearby->Health,Nearby->Shield,F->Health);
                 Key(EKeys::Five);Key(EKeys::Five,IE_Released);
-                if(F->SupplyAt(4)!=-2 || F->FruitBag.Contains(Receipt))return Fail(TEXT("numbered throw"));
+                if(F->SupplyAt(4)!=-3 || F->ActiveRow()!=4)return Fail(TEXT("equip spent fruit"));
+                Key(EKeys::LeftMouseButton);Key(EKeys::LeftMouseButton,IE_Released);
+                if(F->SupplyAt(4)!=-2 || F->FruitBag.Contains(Receipt))return Fail(TEXT("click throw"));
             }
             if(Frame==36)Capture(TEXT("BerryWave"));
             if(Frame==38)
@@ -2351,6 +2392,8 @@ void ANightPilot::Exercise(float Dt)
                     Press(EKeys::Nine);
                     if(F->FruitBag.Num()!=2)return Fail(TEXT("empty fruit"));
                     Press(EKeys::Two);
+                    if(F->HeldStack!=F->HealthStack || F->FruitBag.Num()!=2)return Fail(TEXT("choose without eating"));
+                    Press(EKeys::Enter);
                     if(F->FruitBag.Num()!=1 || F->FruitBag[0]!=204 || F->Health!=68)return Fail(TEXT("shifted fruit"));
                 }
                 if(Frame==96)
@@ -2372,6 +2415,8 @@ void ANightPilot::Exercise(float Dt)
                     F->SyncStacks();
                     if(F->QuickToken()!=163 || F->StackAt(1)!=F->ShieldStack)return Fail(TEXT("field shield priority"));
                     Press(EKeys::Two);
+                    if(F->Shield!=75 || F->ActiveRow()!=1)return Fail(TEXT("equip shield fruit"));
+                    Press(EKeys::LeftMouseButton);
                     if(F->Shield!=100 || F->FruitBag.Num()!=1 || F->QuickToken()!=INDEX_NONE)
                         return Fail(TEXT("field numbered supply"));
                 }

@@ -1,4 +1,5 @@
 #include "NightOrchard.h"
+#include "NightBounce.h"
 #include "NightAtlas.h"
 #include "NightFighter.h"
 #include "NightFX.h"
@@ -151,12 +152,13 @@ const TCHAR* FNightFruit::Name() const
     return Names[FMath::Clamp(int(Region),0,7)];
 }
 
-bool FNightOrchard::Ripe(const ANightState& State,int Id) const
+int FNightOrchard::Remaining(const ANightState& State,int Id) const
 {
-    if(!Beds.IsValidIndex(Id) || Beds[Id].Id!=Id)return false;
+    if(!Beds.IsValidIndex(Id) || Beds[Id].Id!=Id)return 0;
     for(const FNightHarvest& Item:State.Harvest)
-        if(Item.Id==Id && Item.Round==State.RoundStamp() && Item.Until>NightRules::Now(State.GetWorld()))return false;
-    return true;
+        if(Item.Id==Id && Item.Round==State.RoundStamp() && Item.Until>NightRules::Now(State.GetWorld()))
+            return Item.Remaining;
+    return Beds[Id].Bounce?FNightFruit::Bunch:1;
 }
 
 FNightFruit FNightFruit::Near(const ANightFighter& Fighter)
@@ -173,8 +175,10 @@ FNightFruit FNightFruit::Near(const ANightFighter& Fighter)
     if(!Orchard.Beds.IsValidIndex(Id))return {};
     const auto& Plant=Orchard.Beds[Id];
     if(Plant.Id!=Id || FVector::DistSquared(From,Plant.Reach())>FMath::Square(NightOrchard::HandReach) ||
-        !Orchard.Ripe(*State,Id) || !NightOrchard::Visible(World,From,Plant.Reach(),&Fighter))return {};
-    return {Id,Plant.Region,Plant.Blue,!Plant.Bounce && (Plant.Blue?Fighter.Shield:Fighter.Health)>=100,Plant.Bounce};
+        !NightOrchard::Visible(World,From,Plant.Reach(),&Fighter))return {};
+    const int Count=Orchard.Remaining(*State,Id);
+    if(!Count)return {};
+    return {Id,Plant.Region,Plant.Blue,!Plant.Bounce && (Plant.Blue?Fighter.Shield:Fighter.Health)>=100,Plant.Bounce,Count};
 }
 
 bool FNightFruit::Eat(ANightFighter& Fighter,int32 Expected)
@@ -204,16 +208,29 @@ bool FNightFruit::Pick(ANightFighter& Fighter,int32 Expected,bool Save)
     if(!Fighter.HasAuthority() || Expected<0)return false;
     const FNightFruit Choice=Near(Fighter);
     if(Choice.Id!=Expected)return false;
-    if(Save || Choice.Bounce)
+    int Quantity=1;
+    if(Save)
     {
         if(!Fighter.CanPack(Choice.Blue,Choice.Bounce))return false;
-        Fighter.PackFruit(Choice.Kind());
-        if(Fighter.Pilot)Fighter.Pilot->ClientPickup(FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
+        if(Choice.Bounce)Quantity=FMath::Min(Choice.Available,Bunch-Fighter.StackSize(Fighter.BounceStack));
+        for(int I=0;I<Quantity;++I)Fighter.PackFruit(Choice.Kind());
+        if(Fighter.Pilot)Fighter.Pilot->ClientPickup(Choice.Bounce?
+            FString::Printf(TEXT("+%d Bounceberr%s"),Quantity,Quantity==1?TEXT("y"):TEXT("ies")):
+            FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
+    }
+    else if(Choice.Bounce)
+    {
+        if(!Fighter.CanHandleInventory() || !ANightBounce::Toss(Fighter))return false;
+        Fighter.NextAction=Fighter.Now()+.28f;
     }
     else if(!Choice.Restore(Fighter))return false;
     auto* State=Fighter.GetWorld()->GetGameState<ANightState>();
     const uint32 Stamp=State->RoundStamp();
-    auto& Taken=State->Harvest.AddDefaulted_GetRef();
+    // One shared remainder per bush. A nearly full stack leaves the rest
+    // on the plant for a teammate instead of destroying spare berries.
+    auto* Prior=State->Harvest.FindByPredicate([=](const FNightHarvest& H){return H.Id==Expected && H.Round==Stamp;});
+    auto& Taken=Prior?*Prior:State->Harvest.AddDefaulted_GetRef();
+    Taken.Remaining=Choice.Available-Quantity;
     Taken.Id=Choice.Id;
     Taken.Until=Fighter.Now()+Regrow;
     Taken.Round=Stamp;

@@ -14,8 +14,9 @@ struct FNightFruit
     uint8 Region=0;
     bool Blue=false;
     bool Full=false,Bounce=false;
+    int Available=1;
     const TCHAR* Name() const;
-    static constexpr int Gain=25,Capacity=3;
+    static constexpr int Gain=25,Capacity=3,Bunch=3;
     // The sixteen kinds after armour identify the eight plants in both colours.
     static constexpr int FirstKind=8,Varieties=16;
     static constexpr int BounceKind=FirstKind+Varieties;
@@ -58,7 +59,8 @@ struct FNightOrchard
     static void Shine(UWorld& World,FVector Point,bool Blue,bool Pot,bool Bounce=false);
     static int Index(int X,int Y){return X<0 || Y<0 || X>=Side || Y>=Side?INDEX_NONE:X+Side*Y;}
     static int Bin(double X){return FMath::FloorToInt(X/Spacing)+Side/2;}
-    bool Ripe(const ANightState& State,int Index) const;
+    int Remaining(const ANightState& State,int Index) const;
+    bool Ripe(const ANightState& State,int Index) const {return Remaining(State,Index)>0;}
 private:
     struct FDisplay
     {
