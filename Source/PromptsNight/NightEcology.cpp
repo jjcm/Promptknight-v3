@@ -302,7 +302,18 @@ void FNightEcology::Plant(FNightLandscape& Land)
             Center=Base+V(0,0,(Stem-StemRoot)*Height);
             Half=V(31.*Breadth,31.*Breadth,Stem*Height);
         }
-        if(Land.Architecture.InRunUp(Foot,Half.Size2D()))continue;
+        const double PadRadius=Half.Size2D();
+        if(Land.Architecture.InRunUp(Foot,PadRadius))continue;
+        // Clear a chassis-width landing strip through trunks only. A short
+        // run puts the wheels down near 40 m, a full boost closer to 75 m.
+        // Keep the terrain, rocks and all authored cover on the far side.
+        if(!Rock && Land.Architecture.Pavilions.ContainsByPredicate([&](const FNightPavilion& Ramp)
+        {
+            const auto Delta=Ramp.Toe-Foot;
+            const double Range=Delta|Ramp.Out;
+            return Range>=3000.-PadRadius && Range<=7800.+PadRadius &&
+                   FMath::Abs(Delta^Ramp.Out)<160.+PadRadius;
+        }))continue;
         if(Rock)++Stones;else ++Trunks;
         // Trunks and outcrops share the same log and collapse rules as
         // buildings. Geometry is instanced, one collider per object.

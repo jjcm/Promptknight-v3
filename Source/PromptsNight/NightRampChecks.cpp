@@ -87,7 +87,8 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     static TWeakObjectPtr<ACameraActor> SideView;
     static TArray<TWeakObjectPtr<ANightChest>> Guard;
     static bool Film=false,Trace=false,Launch=false,Landed=false;
-    static double Entry,Exit,Max,Rise,Lift,Flight;
+    static double Entry,Exit,Max,Rise,Lift,Flight,FirstLoss;
+    static int InitialHP=0;
     static int Guards=0,Settled=0;
     static const bool Check=FParse::Param(Cmd,TEXT("NightExpectBreak"));
     static const bool Spent=FParse::Param(Cmd,TEXT("NightRampSpent"));
@@ -141,6 +142,8 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
         Car->SetLayout(Seats);
         Car->Edition=FParse::Param(Cmd,TEXT("NightSpecialCar"));
         Entry=Exit=Rise=Lift=Flight=0.;Max=-Run;Launch=Landed=false;
+        InitialHP=Car->HP;
+        FirstLoss=-1.;
         Loot=Host.Items.Num();
         Box.Reset();
         const auto& Socket=Land.Architecture.Rooms[Route.Room];
@@ -196,6 +199,11 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
     const FVector D=Car->GetActorLocation()-Route.Toe;
     const double U=D|Forward;
     Max=FMath::Max(Max,U);
+    if(FirstLoss<0. && Car->HP<InitialHP)
+    {
+        if(Check && U<1610.)return Fail(TEXT("damage before clearing roof"));
+        FirstLoss=FMath::Max(0.,U);
+    }
     if(!Entry && U>=-200.)Entry=Car->Speed();
     if(U>0 && U<2600)
     {
@@ -272,8 +280,8 @@ void NightRampChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Host,int
                 return Fail(TEXT("unreachable item"));
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Ramp route=%d room=%d lane=%.0f entry=%.0f exit=%.0f max=%.0f rise=%.0f lift=%.0f fly=%d hp=%d chest=%d items=%d flight=%.2f panels=%d"),
-        Index,Route.Room,Route.Lane,Entry,Exit,Max,Rise,Lift,int(Launch),Car->HP,Box.IsValid()?int(Burst):-1,Host.Items.Num()-Loot,Flight,Broken);
+    UE_LOG(LogTemp,Display,TEXT("Ramp route=%d room=%d lane=%.0f entry=%.0f exit=%.0f max=%.0f rise=%.0f lift=%.0f fly=%d hp=%d chest=%d items=%d flight=%.2f panels=%d firstLoss=%.0f"),
+        Index,Route.Room,Route.Lane,Entry,Exit,Max,Rise,Lift,int(Launch),Car->HP,Box.IsValid()?int(Burst):-1,Host.Items.Num()-Loot,Flight,Broken,FirstLoss);
     if(Single>=0 || ++Index==Runs.Num())
     {
         UE_LOG(LogTemp,Display,TEXT("Ramp result %d runs %d through %d stocked %d broken %d landed %d other chests safe"),Total,Clear,Stock,Won,Settled,Guards);
