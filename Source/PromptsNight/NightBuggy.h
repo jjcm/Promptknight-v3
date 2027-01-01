@@ -136,6 +136,7 @@ public:
     void DriveView(FRotator Look,FMinimalViewInfo& View);
     FTransform Seat(const ANightFighter* Who=nullptr) const;
     float Speed() const {return Pace;}
+    FVector TravelVelocity() const {return FRotator(0.,Angle.Yaw+Slip,0.).Vector()*Pace+FVector(0.,0.,Fall);}
     float Turn() const {return Steering;}
     float Bounce() const {return Spring;}
     bool HasDriver() const;

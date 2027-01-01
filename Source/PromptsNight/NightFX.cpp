@@ -96,9 +96,9 @@ void UNightFX::Impact(V At,V Normal,int Seed,ENightStrike Contact,bool Pellet)
     if(FApp::CanEverRender())Combat.Gunfire.Impact(At,Normal,Seed,Contact,Pellet);
 }
 
-void UNightFX::Step(V P,V Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent)
+void UNightFX::Step(const AActor& Source,V P,V Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent)
 {
-    if(Imprints.Press(GetWorld(),P,Heading,Speed,Kind,Side,Scale))return;
+    if(Imprints.Press(GetWorld(),Source,P,Heading,Speed,Kind,Side,Scale))return;
     if(!Accent || Speed<240 || Style.FRand()>.79)return;
     bool Gentle=Kind==TEXT("ray") || Kind==TEXT("radial") || Kind==TEXT("hover") || Kind==TEXT("serpent");
     Burst(P+V(0,0,5),V::UpVector,Gentle?4:3,Gentle?0x42d6e5:0xffecae,77.,1.8,.21);

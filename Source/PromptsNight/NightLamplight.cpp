@@ -219,6 +219,7 @@ void ANightIsland::LightNear(const FVector& Eye,const FVector& Forward,float Dt)
             const float A=3.12f*(GetWorld()->GetTimeSeconds()*L.Rate+61.41f*L.Flicker);
             Intensity*=1.f+.105f*FMath::Sin(A)+.043f*FMath::Sin(2.71f*A+8.f*L.Flicker);
         }
+        else Intensity*=LightRig.LanternGain;
         Light->SetIntensity(FMath::SmoothStep(0.f,1.f,Slot.Blend)*Intensity);
     }
 }

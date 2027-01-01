@@ -147,6 +147,7 @@ public:
     bool CatchCable(const FVector& Previous);
     bool WantsCable=false;
     int32 CableMark() const;
+    FVector CableVelocity() const;
     void JumpFromCable(int32 Mark);
     void EndCable(ECableExit Exit=ECableExit::Stop);
     void SlideCable(float Dt);

@@ -6,6 +6,7 @@
 #include "NightEvents.h"
 #include "NightSlide.h"
 #include "NightView.h"
+#include "NightVideo.h"
 #include "NightBoom.h"
 #include "Wardrobe.h"
 #include "NightGround.h"
@@ -1574,6 +1575,8 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     FX.ColorContrast=FVector4(1,1,1,1.045);
     FX.ColorSaturation=FVector4(1.03,1,1.02,1.1);
     FX.VignetteIntensity=.28f+(IsValid(Ride)?0.f:LocalZoom*.21f);
+    // Anchor to the player, so swinging the camera or zooming across a
+    // boundary cannot change the grade. Keep the victory replay independent.
     View.bUseFirstPersonParameters=false;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State && State->ReplayAge()>=0.f)
     {
@@ -1581,6 +1584,8 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
         NightFinale::Camera(GetWorld(),State->FinalShot,State->ReplayAge(),View);
         return;
     }
+    const auto* PC=GetWorld()->GetFirstPlayerController();
+    NightWeather::Grade(FX,GetActorLocation(),!OnPodium && FNightVideo::ForController(PC).BiomeColor);
     if(IsValid(Ride) && (!Passenger() || UsingTool()))
     {
         if(Body)Body->FrameForScope(false);
@@ -1629,13 +1634,46 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
         Face=(Target-View.Location).Rotation();
         CameraFov=57.f;
     }
+    static const bool Portrait=FParse::Param(FCommandLine::Get(),TEXT("NightCloseDetails")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightSeasons")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"));
+    if(Portrait && !Ride)
+    {
+        const FVector Front=FRotator(0.,GetActorRotation().Yaw,0.).Vector();
+        const FVector Side=FVector::UpVector^Front;
+        const FVector Foot=GetCharacterMovement()->GetActorFeetLocation();
+        if(Face.Pitch<-26.)
+        {
+            View.Location=Foot-Front*220.+Side*122.+FVector(0,0,205);
+            Face=(Foot-Front*169.-View.Location).Rotation();
+            CameraFov=69.f;
+        }
+        else if(Face.Pitch<0. && Body && Body->Rig)
+        {
+            const auto& Rig=*Body->Rig;
+            const int Bone=Rig.Eyes?Rig.Eyes->Head:Rig.Bone(TEXT("head"));
+            if(Rig.Names.IsValidIndex(Bone))
+            {
+                const FVector Head=Body->Center(Rig.Names[Bone]);
+                View.Location=Head+Front*78.+Side*131.+FVector(0,0,14);
+                Face=(Head+Front*21.-View.Location).Rotation();
+                CameraFov=52.f;
+            }
+        }
+        else
+        {
+            const FVector Axis=FRotator(0.,Face.Yaw,0.).Vector();
+            View.Location=Foot-Axis*1050.+FVector(0,0,1370);
+            Face.Pitch=12.+(LastShot>0.?17.*FMath::SmoothStep(0.,2.,double(Now()-LastShot)):0.);
+            CameraFov=78.f;
+        }
+    }
 #endif
     View.Rotation=Face;
     View.FOV=CameraFov;
     View.FirstPersonFOV=WearerFov(View.Location,Face,TravelFov,CameraFov);
     View.FirstPersonScale=1.f;
     View.bUseFirstPersonParameters=View.FirstPersonFOV>CameraFov;
-    const auto* PC=GetWorld()->GetFirstPlayerController();
     if(Body && PC && PC->IsLocalController() && PC->GetViewTarget()==this)
         Body->FrameForScope(View.bUseFirstPersonParameters);
     View.bConstrainAspectRatio=false;
@@ -1971,7 +2009,7 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
         const bool First=Remaining==New;
         if(First)Contact=Pressed;
         const int Side=((Pressed-Root)|Across)>=0.?1:-1;
-        if(FX)FX->Step(Pressed,Heading,Pace,Rig.Kind,Side,FootScale,First && Accent);
+        if(FX)FX->Step(*this,Pressed,Heading,Pace,Rig.Kind,Side,FootScale,First && Accent);
         Remaining&=Remaining-1;
     }while(Remaining);
     if(Accent)

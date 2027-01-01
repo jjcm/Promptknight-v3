@@ -207,6 +207,33 @@ static FIntPoint StreetAt(FVector Point)
     return FIntPoint(FMath::FloorToInt(Point.X/1680.),FMath::FloorToInt(Point.Y/1680.));
 }
 
+void ANightIsland::Rustle(FVector Report)
+{
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(!Open || Now<QuietUntil)return;
+    QuietUntil=Now+.45;
+    double Best=FMath::Square(2480.);
+    FVector Branch=FVector::ZeroVector;
+    const FIntPoint Lo=StreetAt(Report-FVector(2480,2480,0)),Hi=StreetAt(Report+FVector(2480,2480,0));
+    for(int Y=Lo.Y;Y<=Hi.Y;++Y)for(int X=Lo.X;X<=Hi.X;++X)
+        if(const auto* Cell=Nearby.Find(FIntPoint(X,Y)))for(int I:*Cell)
+        {
+            const auto& B=Obstacles[I];
+            if(B.Gone || !Architecture.IsLive(B.Panel))continue;
+            const auto& Panel=Architecture.Panels[B.Panel];
+            if(!Panel.Wild || Panel.Type!=ENightPart::Timber)continue;
+            const double Range=FVector::DistSquared(B.Center,Report);
+            if(Range>=Best)continue;
+            Best=Range;
+            Branch=B.Center+FVector::UpVector*(B.Extent.Z+370.);
+        }
+    if(!Branch.IsZero())
+    {
+        QuietUntil=Now+9.;
+        AirborneLeaves.Scatter(Branch,Now);
+    }
+}
+
 void ANightIsland::BinScenery()
 {
     // This runs in the one frame that adopts the whole draft. Counting first gives each

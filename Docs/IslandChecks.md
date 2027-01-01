@@ -108,4 +108,48 @@ run_island_check chain -nullrhi -NightUtilityCheck -NightChain -NightBoosts=3
 
 The first three launches start in the same part of Goldwind Downs. Compare the logged wind, launch speed, actual next-frame velocity and landing. Heading and wind are sampled at the click, so alignment can vary slightly after the run-up. Keep moving for all three. Even with a zero forward impulse a player can steer in the air. Try three throws in the same field to see the band move between clicks. Remove `-nullrhi` and add `-NightChainFilm` for a rendered pass.
 
+## Atmosphere
+
 For matched lighting checks, use the same view, seed and front. Compare Quality with and without `-NightClearAir` in Development. Try `-NightFront=1` for sun, `2` for sunset and `7` for a fog bank. Check sky transitions above the island and keep the same sight lines on Balanced and Performance. Those two presets retain height fog with the volume disabled. The regional tint and shafts alone do not change what bots can see.
+
+In Video settings, try changing the eight atmosphere switches with a display mode change. Revert should undo all eight. Apply them on their own and check they survive a restart outside the sandbox.
+
+- Disable volumetric fog on Quality. Check the low mist in Moonlit Marsh and the distant mountain silhouettes. Switch to Balanced and back to confirm the saved preference returns.
+- Face the setting sun between trees. Switch sun shafts off and check that the glare disappears while the sky keeps its colour.
+- Approach a tea house at dusk. Disable lantern light while a nearby lantern lights the ground. Check that the spill vanishes, the paper panes stay lit and the light returns when enabled.
+- Turn off airborne detail among petals, then visit Goldwind Downs. Petals should clear immediately. The gold wind ribbons and storm edge should remain visible. With detail on, stand still and look for low waves of chaff between gusts.
+- Check a rooftop kettle at a tea mill and a chimney at a ski chalet. Break the supporting panel and check that the steam or smoke disappears.
+- Turn in place, sprint, slide, ride a cable, drive and launch with a Bounceberry. Speed trails should respond to movement, leave the reticle clear and stay hidden while aiming and zooming out. Turn off speed trails and repeat with airborne detail on, then reverse the switches.
+- Compare **Scenery details** on and off at a tea house in the evening. Look for the windows warming independently, the swinging sign, flags, laundry and fallen petals. Break the supporting walls and check the decorations disappear with them.
+- For breath, tracks, startled birds and a drive on sand, run the offscreen sights exercise with `-NightSandbox -NightUtilityCheck -NightExercise=sights -NightSeasons -NightHz=30`. Check the log for `Seasons flock over` on the shot with scenery enabled and its absence with scenery disabled. Add `-NightCloseDetails` for a close camera or `-NightPlain` to disable scenery details and deep tracks. Short-lived ordinary tracks should remain. Use `-NightFront=8` in the sandbox survey for accelerated dusk.
+- Cross a region boundary at ground level. Check that the colour changes gradually and stays stable when turning in place or aiming. Compare with biome color off and check that high flyovers stay neutral.
+
+## Water and sound
+
+On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require zero wet chest sockets and zero wet trunk footprints across a nonempty forest. This checks all room locations before the random draw matters. Check the dry banks on foot and the shallow wade inside each channel. Listen for the brook dying out on approach to a house. Check both signs of a bend. At the Goldwind turn (119625, 86625), look for a sandy inside bar and broken darker shelves facing it. Steeper and colder banks should show less sand. These shallow meshes follow existing ground collision. Tree and harvest placement changes require the matching network build.
+
+| Survey | X | Y | Look for |
+|---|---:|---:|---|
+| Snowline | -132000 | 40125 | Ice shelves and whitewater |
+| Blossom Wood | -132750 | -21000 | Wider reach below the bend |
+| Goldwind Downs | 127875 | 91500 | Reeds and grass clearance |
+| Moonlit Marsh | -14250 | 150375 | Green tidal creek |
+| Mushroom flats | -80960 | 134695 | Lily pool |
+| Outer flats | -79720 | 142750 | Second pool |
+| Melt outlet | -158250 | 29250 | Flare west and interrupted surf |
+| Marsh outlet | -14250 | 156750 | Tidal fan looking north |
+| Downs outlet | 134250 | 95250 | Oblique join looking northeast |
+| Closed ravine | -126375 | -31500 | Level pool confined by the hillside |
+
+At the three sea outlets, check the flare from above and from the beach. Look for the surf turning along both banks, a slower broken wavelet at the sand, and the offshore current disappearing over submerged ground. The moving water uses a dithered mask like the paths, so also check movement with temporal antialiasing. The still material keeps the same mesh and a harder join.
+
+Turn **Scenery details** off or add `-NightPlain` to a stocked sandbox survey. Moving crests, refracted gravel and animated wave normals should disappear, leaving the same water and bank geometry. To rebuild the material use `NIGHT_ART=Art/brook.py bash Tools/ue.sh assets`. This avoids changing where players think they can cross.
+
+Run the same sights exercise described above with `NIGHT_MIXDOWN=1` and `-NightRadioGate` without any recording flag. Observe score, radio, score in that order. For a separate survey recording, use `NIGHT_MIXDOWN=1`, `-NightHear`, `-NightBounce=Brook` and `-NightListen=20`. Use a fresh alphanumeric bounce name. The log gives voice states and input levels once per recorded second. Check that callers are sparser on the mountain than in the grass, and that the sea swells at the shoreline.
+
+Run the generator test from the root with assertions enabled. An optional output path writes a 45-second mono 24 kHz signed 16-bit raw score test. Listen for changes at 8, 16, 24 and 32 seconds as speed rises, a rival approaches, combat intensifies and the music settles in the marsh.
+
+```sh
+c++ -std=c++20 -O2 -I Source/PromptsNight Tools/Sound/check_canopy.cpp -o Saved/check_canopy
+Saved/check_canopy
+```

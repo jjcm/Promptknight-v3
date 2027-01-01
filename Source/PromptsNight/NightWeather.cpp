@@ -1,4 +1,6 @@
 #include "NightWeather.h"
+#include "NightVideo.h"
+#include "ReefGeometry.h"
 #include "NightAtlas.h"
 #include "NightRules.h"
 #include "Camera/PlayerCameraManager.h"
@@ -6,6 +8,7 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
+#include "Engine/Scene.h"
 #include "Engine/SkyLight.h"
 #include "Engine/TextureCube.h"
 #include "EngineUtils.h"
@@ -36,6 +39,37 @@ USkyLightComponent* SharedSkylight(UWorld* World)
     Sky->SetCubemap(LoadObject<UTextureCube>(nullptr,TEXT("/Game/Sky.Sky")));
     Sky->SetIntensity(LobbyIntensity);
     return Sky;
+}
+
+// Work in the existing tonemapper. Keep exposure and neutral whites close
+// across the island. The atlas blends each region into its neighbours.
+void Grade(FPostProcessSettings& FX,FVector Where,bool Enabled)
+{
+    FX.bOverride_ColorGain=FX.bOverride_ColorGamma=Enabled;
+    FX.ColorGain=FX.ColorGamma=FVector4(1,1,1,1);
+    if(!Enabled)return;
+    const double Rise=Where.Z-NightReach::Height(Where.X,Where.Y);
+    const double Amount=1.-FMath::SmoothStep(3400.,11500.,Rise);
+    if(Amount<=0.)return;
+    const auto Zone=NightReach::Climate(FVector2D(Where));
+    struct FGrade {FVector Gain,Gamma;};
+    static const FGrade Palette[]={
+        {{ .028, .010,-.025},{-.009, .012, .002}}, // tea and jade
+        {{-.039, .006, .061},{-.026, .006, .042}}, // blue snow shadows
+        {{ .042,-.009, .032},{-.012, .023, .007}}, // rose over green
+        {{ .062,-.013,-.034},{ .015,-.009,-.012}}, // red maple
+        {{ .072, .012,-.070},{ .009, .001,-.018}}, // sun-baked sandstone
+        {{ .050, .025,-.058},{ .007, .011,-.018}}, // wheat
+        {{-.036, .043, .049},{-.020, .017, .021}}, // turquoise salt
+        {{-.025,-.019, .068},{ .011,-.009, .048}}, // violet marsh
+    };
+    static_assert(UE_ARRAY_COUNT(Palette)==UE_ARRAY_COUNT(Zone.Weight));
+    for(int I=0;I<UE_ARRAY_COUNT(Palette);++I)
+    {
+        const double W=Amount*Zone.Weight[I];
+        FX.ColorGain+=FVector4(Palette[I].Gain*W,0.);
+        FX.ColorGamma+=FVector4(Palette[I].Gamma*W,0.);
+    }
 }
 
 FNightSky Sample(int32 Seed,float Seconds,FVector Where)
@@ -78,6 +112,11 @@ FNightSky Sample(int32 Seed,float Seconds,FVector Where)
         if(Preview==5)R.Snow=1;
         if(Preview==6)R.Dust=1;
         if(Preview==7)R.Fog=1;
+        if(Preview==8 && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+        {
+            R.Gold=float(FMath::SmoothStep(1.45,4.05,double(T)));
+            R.Elevation=27.f-15.f*R.Gold;
+        }
         R.Gust=.8f;
     }
 #endif
@@ -104,12 +143,26 @@ FNightSky At(const UWorld* World,FVector Where)
 }
 }
 
+void FNightLightRig::SetCurrent(bool Enabled)
+{
+    if(Flowing==Enabled)return;
+    Flowing=Enabled;
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Brook flow %d surfaces %d"),int(Enabled),Channels.Num());
+#endif
+    auto* Surface=Reef::Material(Flowing?TEXT("Brook"):TEXT("Lacquer"));
+    for(auto& Mesh:Channels)
+        if(Mesh.IsValid())Mesh->SetMaterial(0,Surface);
+}
+
 void FNightLightRig::Tick(const ANightState& State,float Dt)
 {
     Next-=Dt;
     if(Next>0 || !Sun.IsValid() || !Skylight.IsValid() || !Fill.IsValid() || !Mist.IsValid())return;
     auto* PC=State.GetWorld()->GetFirstPlayerController();
     if(!PC || !PC->PlayerCameraManager)return;
+    const auto& Video=FNightVideo::ForController(PC);
+    SetCurrent(Video.Scenery);
     const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
     const auto R=NightWeather::At(State.GetWorld(),Eye);
     Next=R.Thunder>.01f?.04f:.18f;
@@ -117,6 +170,9 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     const auto Fade=[](C A,C B,float W){return A+(B-A)*W;};
     const float Dark=1-R.Daylight;
     const float Veil=R.Cloud();
+    LanternGain=1.f+.22f*R.Gold+.15f*Dark;
+    Wind=R.Gust;
+    Evening=FMath::Clamp(Dark+R.Gold,0.f,1.f);
     C Tint=Fade(C(1,.86,.70),C(1,.56,.27),R.Gold);
     Tint=Fade(Tint,C(.48,.63,1.),Dark);
     Tint=Fade(Tint,C(.70,.82,1.),R.Rain*.68f);
@@ -150,14 +206,23 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     const C Region=C(.59,.78,.97)*Ice+C(.47,.72,.61)*Grove+C(.55,.44,.76)*Fen;
     Air+=((Region-Air*(Ice+Grove+Fen))*(.75f-.43f*R.Gold)*Sunlight);
     Mist->SetFogInscatteringColor(Air*(1.+.68*R.Lightning));
-    Mist->SetFogDensity(.0065f+.0125f*R.Mist+.012f*Airlight);
+    // Move some of the marsh and grove haze down to the waterline. Keep
+    // the distant silhouette and weather cues even without the 3D pass.
+    const float Low=(.0035f*Fen+.0012f*Grove)*(1.f-.72f*R.Mist)*(1.f+.25f*Dark);
+    Mist->SetSecondFogDensity(Low);
+    Mist->SetFogDensity(.0065f+.0125f*R.Mist+.012f*Airlight-.60f*Low);
     Mist->SetFogMaxOpacity(.48f+.29f*R.Mist+.20f*Airlight);
     Mist->SetStartDistance((5270.f-4060.f*R.Mist)*(1.f-.71f*Airlight));
-    Mist->SetVolumetricFog(Depth>.025f);
-    Mist->SetVolumetricFogExtinctionScale(1.2f*Depth);
-    const float Rays=Sunlight*(.23f*Ice+.44f*Grove+.31f*Fen+.10f*Local*R.Gold);
+    const bool Volume=Video.VolumeEnabled() && Depth>.025f;
+    Mist->SetVolumetricFog(Volume);
+    if(Volume)Mist->SetVolumetricFogExtinctionScale(1.2f*Depth);
+    const float Rays=Video.Shafts?Sunlight*(.16f*Ice+.29f*Grove+.20f*Fen+.08f*Local*R.Gold):0.f;
     Sun->SetEnableLightShaftBloom(Rays>.01f);
-    Sun->SetBloomScale(Rays);
+    if(Rays>.01f)
+    {
+        Sun->SetBloomScale(Rays);
+        Sun->SetBloomTint(Fade(C(1,.88,.65),C(1,.55,.25),R.Gold).ToFColor(true));
+    }
     if(Sky.IsValid())
     {
         Sky->SetVectorParameterValue(TEXT("SunPath"),C(R.Daylight,R.Gold,Veil,R.Lightning));

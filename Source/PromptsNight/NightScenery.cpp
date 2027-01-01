@@ -32,11 +32,14 @@
 #include "NightNocturne.h"
 #include "NightSledge.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
+#include "NightBeds.h"
 #include "ReefGeometry.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "NightWeather.h"
+#include "NightBrooks.inl"
 
 namespace NightThreshold { void Dress(FNightLandscape& Site,const NightReach::FSite& Lot); }
 namespace NightWayside { void Place(FNightLandscape& Site); }
@@ -568,6 +571,8 @@ void ANightIsland::Atmosphere()
     Haze->SetRelativeLocation(V(0,0,210));
     Haze->SetFogDensity(.0065f);
     Haze->SetFogHeightFalloff(.023f);
+    Haze->SetSecondFogHeightOffset(100.f);
+    Haze->SetSecondFogHeightFalloff(.40f);
     Haze->SetFogInscatteringColor(C(.355,.298,.57));
     Haze->SetStartDistance(5410);
     Haze->SetFogMaxOpacity(.48f);
@@ -582,7 +587,6 @@ void ANightIsland::Atmosphere()
     Key->SetVolumetricScatteringIntensity(1.95f);
     Key->SetBloomThreshold(.73f);
     Key->SetBloomMaxBrightness(3.f);
-    Key->SetBloomTint(FColor(255,238,205));
     LightRig.Sun=Key;
     LightRig.Fill=Return;
     LightRig.Skylight=NightWeather::SharedSkylight(GetWorld());
@@ -616,6 +620,7 @@ bool ANightIsland::Background()
         Fleet.Skiff(Site,A+1.16,Wind.FRandRange(.73,1.7),Hues[K%8]);
     }
     Fleet.Render(Landscape);
+    NightBrooks::DrawWaters(Landscape,LightRig);
     Flocks.Begin(Landscape);
     return true;
 }

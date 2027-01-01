@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 
 class ANightState;
+struct FPostProcessSettings;
 class UWorld;
 class UDirectionalLightComponent;
 class USkyLightComponent;
@@ -19,6 +20,7 @@ namespace NightWeather
 {
     constexpr float LobbyIntensity=.79f;
     USkyLightComponent* SharedSkylight(UWorld* World);
+    void Grade(FPostProcessSettings& FX,FVector Where,bool Enabled);
     FNightSky At(const UWorld* World,FVector Where);
     FNightSky Sample(int32 Seed,float Seconds,FVector Where);
 }
@@ -29,6 +31,10 @@ struct FNightLightRig
     TWeakObjectPtr<USkyLightComponent> Skylight;
     TWeakObjectPtr<UExponentialHeightFogComponent> Mist;
     TWeakObjectPtr<UMaterialInstanceDynamic> Sky,Water,Basins;
+    TArray<TWeakObjectPtr<class UProceduralMeshComponent>> Channels;
+    bool Flowing=true;
+    void SetCurrent(bool Enabled);
     float Next=0;
+    float LanternGain=1.f,Evening=0.f,Wind=0.f;
     void Tick(const ANightState& State,float Dt);
 };

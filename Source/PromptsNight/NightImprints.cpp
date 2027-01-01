@@ -1,4 +1,7 @@
 #include "NightImprints.h"
+#include "NightFighter.h"
+#include "NightBuggy.h"
+#include "NightVideo.h"
 #include "NightAtlas.h"
 #include "NightCourt.h"
 #include "NightIsland.h"
@@ -51,7 +54,7 @@ struct FStep
     double Speed=0.,Scale=1.,Range=0.;
     EForm Form=EForm::None;
     int Side=0;
-    bool Own=false;                // by whoever the camera follows
+    bool Own=false,Deep=false;     // by whoever the camera follows
 };
 
 // One hollow of a sole in cm, +X to the toes and +Y to the outside of the foot.
@@ -507,10 +510,12 @@ public:
         if(Ground.Share[Stone]>.6)return false;
         const FSole& Sole=Soles[int(Step.Form)];
         if(Paved(Isle,Pose.Foot+Pose.Lean(XY(.5*(Sole.Front-Sole.Back),0.)*Pose.Scale)))return false;
-        FPrint* Print=Begin(Step,Pose,Sole.Life,.5*(Sole.Front+Sole.Back)*Pose.Scale);
+        // No extra seats. Fresh contacts can still displace old ones.
+        const double Yield=Step.Deep?Ground.Share[Snow]+.74*Ground.Share[Sand]:0.;
+        FPrint* Print=Begin(Step,Pose,Sole.Life+3.8*Yield,.5*(Sole.Front+Sole.Back)*Pose.Scale);
         if(!Print)return false;
 
-        Print->Force=.8+.2*Run;
+        Print->Force=(.8+.2*Run)*(1.+.52*Yield);
         FRandomStream R(int32(Print->Serial*0x9e3779b1u));
         const auto* Lamp=Sun.Get();
         const XY Sunward=XY(Lamp?-Lamp->GetForwardVector():V(.637,-.516,.574)).GetSafeNormal();
@@ -545,7 +550,10 @@ public:
             || Hit.ImpactNormal.Z<.62 || Paved(Isle,At))return;
         const FGround Ground(XY(At),Floor,Hit.ImpactNormal.Z);
         if(!Wheels)Wheels=MakeUnique<FTyreTrails>(*Mesh);
-        Wheels->Roll(Car,Right,At,Axis,Speed,World.GetTimeSeconds(),Ground,Brake);
+        const auto* PC=World.GetFirstPlayerController();
+        const auto* Viewer=PC?Cast<ANightFighter>(PC->GetViewTarget()):nullptr;
+        const bool Deep=Viewer && Viewer->Ride.Get()==&Car && FNightVideo::ForController(PC).Tracks;
+        Wheels->Roll(Car,Right,At,Axis,Speed,World.GetTimeSeconds(),Ground,Brake,Deep);
 #if !UE_BUILD_SHIPPING
         if(FParse::Param(FCommandLine::Get(),TEXT("NightTreadTrace")))
             UE_LOG(LogTemp,Display,TEXT("Night tyre %d %.1f %.1f %.1f %.1f %.2f %.2f %.2f %.2f"),int(Right),
@@ -1136,7 +1144,7 @@ struct FImprints::FState:ImprintArt::FTracks{};
 FImprints::FImprints()=default;
 FImprints::~FImprints()=default;
 
-bool FImprints::Press(UWorld* World,FVector Point,FVector Heading,float Speed,const FString& Kind,int Side,float Scale)
+bool FImprints::Press(UWorld* World,const AActor& Source,FVector Point,FVector Heading,float Speed,const FString& Kind,int Side,float Scale)
 {
     if(!FApp::CanEverRender() || !IsValid(World) || !World->IsGameWorld() || World->GetNetMode()==NM_DedicatedServer)return false;
     ImprintArt::FStep Step;
@@ -1153,7 +1161,8 @@ bool FImprints::Press(UWorld* World,FVector Point,FVector Heading,float Speed,co
     // Anyone but the player in view has to be close and in front of the camera.
     const FVector Away=Point-Lens->GetCameraLocation();
     const AActor* Hero=PC->GetViewTarget();
-    Step.Own=Hero && FVector2D::DistSquared(FVector2D(Hero->GetActorLocation()),FVector2D(Point))<FMath::Square(160.);
+    Step.Own=Hero==&Source;
+    Step.Deep=Step.Own && FNightVideo::ForController(PC).Tracks;
     Step.Range=Away.Size();
     if(Step.Range>(Step.Own?2500.:1250.))return false;
     if(!Step.Own && (Away|Lens->GetCameraRotation().Vector())<-150.)return false;

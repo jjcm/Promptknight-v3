@@ -8,6 +8,7 @@ namespace TeaHouseArt
 {
 using Vec=FVector;
 using EPart=ENightPart;
+using ETrim=FNightArchitecture::ETrim;
 using FGlaze=Reef::FPaint;
 
 static FGlaze Shade(FGlaze G,float Light)
@@ -577,17 +578,35 @@ static void Window(const FJoiner& J,int Id,Vec At,bool AlongX,double Half,double
     if(!J.Drawn)return;
     const Vec Run=AlongX?Vec::ForwardVector:Vec::RightVector,Across=AlongX?Vec::RightVector:Vec::ForwardVector;
     const double Bed=Depth-1.5;
+    // A cool transom over a warm paper screen. Offset the pool of light per
+    // window, keeping both faces in register without adding a light or actor.
+    const Vec Center=J.World(At);
+    const double Wick=.46*Half*FMath::Sin(.015*Center.X+.021*Center.Y);
+    const FGlaze Sky=Blend(Pane,FGlaze(0x92b4d5,.8f,0.f,.12f),.62);
+    // The fixed backing reads as paper in daylight. A warm inner skin
+    // sits behind the bars at dusk, sharing one switch across both faces.
+    const FGlaze Amber(0xeaa965,.78f,0.f,.35f);
+    const FGlaze Paper=Blend(Pane,FGlaze(0x918ba0,.86f,0.f,.06f),.74);
     for(double S:{-1.,1.})
     {
         const Vec Out=Across*S;
         auto Spot=[&](double Along,double High,double Proud){return At+Run*Along+Vec(0,0,High)+Out*Proud;};
         Casing(J,Id,At,Run,Out,Half,Tall,{{9.,11.},{9.,Depth+2.},{7.6,Depth+3.4},{1.5,Depth+3.4},{.1,Depth+2.},{-.7,Bed-.1}},Wood,true);
-        // The rim of the pane lies under the frame. Its light fades evenly from top to bottom.
-        J.Face(Id,Spot(-Half-.7,Tall+.7,Bed),Spot(Half+.7,Tall+.7,Bed),Spot(Half+.7,-Tall-.7,Bed),Spot(-Half-.7,-Tall-.7,Bed),Out,
-               Shade(Pane,1.06f),Shade(Pane,.86f));
+        const double Rail=Tall*.24;
+        J.Kit.Hang(Id,ETrim::Screen,J.Mirror(Spot(0.,(Rail-Tall)*.5,Bed+.47)),J.Mirror(Out),Half,(Tall+Rail)*.5);
+        J.Face(Id,Spot(-Half-.7,Tall+.7,Bed),Spot(Half+.7,Tall+.7,Bed),Spot(Half+.7,Rail,Bed),Spot(-Half-.7,Rail,Bed),Out,
+               Sky,Pane);
+        for(int K=0;K<=Bars;++K)
+        {
+            const double X=Half*(2.*K/(Bars+1.)-1.),Y=Half*(2.*(K+1)/(Bars+1.)-1.);
+            const double Near=1.-FMath::SmoothStep(0.,Half,FMath::Abs(.5*(X+Y)-Wick));
+            const double A=K==0?X-.7:X,B=K==Bars?Y+.7:Y;
+            J.Face(Id,Spot(A,Rail,Bed),Spot(B,Rail,Bed),Spot(B,-Tall-.7,Bed),Spot(A,-Tall-.7,Bed),Out,
+                   Blend(Paper,Amber,.16+.27*Near),Shade(Paper,float(.76+.24*Near)));
+        }
         // The upright bars stand a little in front of the level one, and all of them run on into
         // the frame.
-        Slat(J,Id,Spot(-Half-2.,Tall*.24,Bed-.2),Spot(Half+2.,Tall*.24,Bed-.2),Out,2.6,3.1,Wood);
+        Slat(J,Id,Spot(-Half-2.,Rail,Bed-.2),Spot(Half+2.,Rail,Bed-.2),Out,2.6,3.1,Wood);
         for(int K=1;K<=Bars;++K)
         {
             const double Shift=Half*(2.*K/(Bars+1.)-1.);
@@ -832,6 +851,7 @@ static void RoofKettle(const FJoiner& J,int Id,Vec At,FGlaze Copper,FGlaze Brass
     for(int K=0;K<8;++K)
         Spout.Add(FGirth{At+Curve(Vec(28,0,-9),Vec(54,0,-8),Vec(55,0,14),Vec(74,0,26),K/7.),Bore[K],Bore[K],Shade(Copper,float(.82+.04*K))});
     Wrought(J,Id,Spout,Vec::RightVector,9);
+    J.Kit.Vent(Id,J.Mirror(At+Vec(76,0,28)),.49f);
     Spun(J,Id,At+Vec(37.6,0,-7.6),{{8.6,-1.6,Shade(Copper,.74f)},{10.7,.2,Shade(Copper,1.04f)},{10.5,1.8,Shade(Copper,1.14f)},{7.7,3.2,Shade(Copper,.86f)}},10,
          Facing(Vec::ForwardVector));
     Spun(J,Id,At+Vec(74,0,26),{{4.,-1.4,Copper},{5.3,.6,Shade(Copper,1.12f)},{4.8,2.2,Shade(Copper,1.18f)},{3.5,1.5,Shade(Copper,.3f)},{0.,1.3,Shade(Copper,.2f)}},8,
@@ -932,6 +952,12 @@ static void TeaMill(FNightBuild& Kit,FRandomStream& Dice)
         Dressed(J,Wide,Vec(X,19,123),Vec(18,9,123),2.,Oak,2);
         J.Box(Wide,Vec(X,168,14),Vec(20,158,25),Slate);
         Window(J,Wide,Vec(X,163,158),false,88.,62.,17.,3,Oak,Glow);
+        if(!End)
+        {
+            J.Rod(Pier,Vec(365,-258,258),Vec(496,-258,258),4.,Oak,8);
+            J.Rod(Pier,Vec(374,-258,222),Vec(420,-258,258),3.4,Oak,8);
+            Kit.Hang(Pier,ETrim::Sign,J.Mirror(Vec(452,-258,258)),J.Mirror(Vec::RightVector));
+        }
     }
     const int Cheek=Kit.Panel(EPart::Masonry),Mill=Kit.Panel(EPart::Timber);
     for(int Id:{Cheek,Mill})
@@ -1839,6 +1865,12 @@ static void CarpHouse(FNightBuild& Kit,FRandomStream& Dice)
         }
         else Window(J,W,Vec(Rear?-300.:288.,Y,154),true,Door?64.:74.,56.,16.,Door?2:3,Oak,Paper);
     }
+    // Fasten the short drying rack to one solid bay. It leaves with
+    // that bay and never crosses the open staircase or the entrance.
+    const int Rack=Side[0][1];
+    for(double X:{-6.,376.})
+        J.Rod(Rack,Vec(X,-311,270),Vec(X,-411,270),3.5,Oak,8);
+    Kit.Hang(Rack,ETrim::Laundry,J.Mirror(Vec(185,-405,270)),J.Mirror(-Vec::RightVector));
     J.Block(Side[0][0],Vec(60,300,262),Vec(104,15,16));
     J.Rolled(Side[0][0],Vec(60,300,262),Vec(104,15,16),Coral,2.2);
     for(int Far=0;Far<2;++Far)
@@ -1850,6 +1882,7 @@ static void CarpHouse(FNightBuild& Kit,FRandomStream& Dice)
         Dressed(J,W,Vec(410,304.*S,124),Vec(17,11,154),2.2,Oak,2);
         J.Rolled(W,Vec(410,128.*S,122),Vec(19,9,124),Coral,2.2);
         Window(J,W,Vec(410,216.*S,156),false,44.,62.,16.,1,Oak,Paper);
+        Kit.Hang(W,ETrim::Blossom,J.Mirror(Vec(432,216.*S,0)),Street,79.);
     }
 
     // Street gable. A moon arch sits inside a real 240 by 246 opening.
@@ -2103,6 +2136,8 @@ static void CarpHouse(FNightBuild& Kit,FRandomStream& Dice)
     }
     Strut(J,Mast,Vec(-455,560,310),Vec(8,8,320),2.2,Oak);
     J.Rolled(Mast,Vec(-455,560,637),Vec(13,13,8),Copper,3.6);
+    J.Rod(Mast,Vec(-455,560,638),Vec(-455,560,739),3.,Copper,8);
+    Kit.Hang(Mast,ETrim::Pennant,J.Mirror(Vec(-455,560,716)),Street);
     for(int K=0;K<2;++K)
     {
         // Each carp flies clear of the mast, from a copper knob on its lee side.

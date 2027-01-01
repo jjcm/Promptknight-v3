@@ -1,4 +1,5 @@
 #include "NightVideo.h"
+#include "NightPilot.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -7,6 +8,33 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "UnrealClient.h"
 #include "Misc/ConfigCacheIni.h"
+
+namespace
+{
+struct FAtmosphereOption
+{
+    const TCHAR* Tag;
+    const TCHAR* Key;
+    bool FNightDisplay::* Flag;
+};
+constexpr FAtmosphereOption AtmosphereOptions[]={
+    {TEXT("video.volume"),TEXT("VolumetricFog"),&FNightDisplay::Volume},
+    {TEXT("video.shafts"),TEXT("SunShafts"),&FNightDisplay::Shafts},
+    {TEXT("video.lamps"),TEXT("LampLight"),&FNightDisplay::LampGlow},
+    {TEXT("video.flecks"),TEXT("AirborneDetail"),&FNightDisplay::Flecks},
+    {TEXT("video.trails"),TEXT("SpeedTrails"),&FNightDisplay::SpeedTrails},
+    {TEXT("video.biome"),TEXT("BiomeColor"),&FNightDisplay::BiomeColor},
+    {TEXT("video.scenery"),TEXT("Scenery"),&FNightDisplay::Scenery},
+    {TEXT("video.tracks"),TEXT("DeepTracks"),&FNightDisplay::Tracks},
+};
+}
+
+const FNightDisplay& FNightVideo::ForController(const APlayerController* Controller)
+{
+    if(const auto* Pilot=Cast<ANightPilot>(Controller))return Pilot->DisplayOptions.Current;
+    static const FNightDisplay Defaults;
+    return Defaults;
+}
 
 const TCHAR* FNightVideo::ModeName(int Index)
 {
@@ -81,6 +109,13 @@ FString FNightVideo::SizeLabel() const
 
 void FNightVideo::LoadCounter()
 {
+    const FNightDisplay Defaults;
+    for(const auto& Option:AtmosphereOptions)
+    {
+        auto& Value=Current.*Option.Flag;
+        Value=Defaults.*Option.Flag;
+        if(GConfig)GConfig->GetBool(TEXT("PromptsNight.Video"),Option.Key,Value,GGameUserSettingsIni);
+    }
     Current.Counter=false;
     Current.Quality=0;
     if(GConfig)GConfig->GetInt(TEXT("PromptsNight.Video"),TEXT("QualityPreset"),Current.Quality,GGameUserSettingsIni);
@@ -90,6 +125,7 @@ void FNightVideo::LoadCounter()
     if(FParse::Param(Cmd,TEXT("NightSandbox")))
     {
         if(FParse::Param(Cmd,TEXT("NightFps")))Current.Counter=true;
+        for(const auto& Option:AtmosphereOptions)Current.*Option.Flag=Defaults.*Option.Flag;
         Current.Quality=0;
         FParse::Value(Cmd,TEXT("NightQuality="),Current.Quality);
     }
@@ -195,6 +231,8 @@ void FNightVideo::Pick(const FString& Tag)
             Enumerate(false);
         }
     }
+    for(const auto& Option:AtmosphereOptions)
+        if(Tag==Option.Tag)Draft.*Option.Flag=!(Draft.*Option.Flag);
     if(Tag==TEXT("video.sync"))Draft.Sync=!Draft.Sync;
     if(Tag==TEXT("video.counter"))Draft.Counter=!Draft.Counter;
     const int Sign=Tag.EndsWith(TEXT(".next"))?1:-1;
@@ -246,6 +284,9 @@ void FNightVideo::Keep()
             GConfig->SetBool(TEXT("PromptsNight.Video"),TEXT("ShowFrameRate"),Draft.Counter,GGameUserSettingsIni);
         if(GConfig && Current.Quality!=Draft.Quality)
             GConfig->SetInt(TEXT("PromptsNight.Video"),TEXT("QualityPreset"),Draft.Quality,GGameUserSettingsIni);
+        if(GConfig)for(const auto& Option:AtmosphereOptions)
+            if(Current.*Option.Flag!=Draft.*Option.Flag)
+                GConfig->SetBool(TEXT("PromptsNight.Video"),Option.Key,Draft.*Option.Flag,GGameUserSettingsIni);
         Settings->SaveSettings();
     }
     Deadline=0.;

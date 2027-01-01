@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 
 // Only one listener is active. All measurements use the same triangle and
 // continuous fields as collision and the ground painter, even on a three-way seam.
@@ -47,6 +48,8 @@ namespace NightHabitat
         Result.Ocean=float((.008+.067*Surf)*Cover*(.26+.74*Fade));
         const double Low=1.-FMath::SmoothStep(172.,990.,Ear.Z);
         Result.Ripples=float((.043*NearBank*Cover*Low)*(.55+.45*(Field.Weight[2]+Field.Weight[7])));
+        const double Water=1.-FMath::SmoothStep(0.,2180.,NightBrooks::BankDistance(P,2180.));
+        Result.Ripples=FMath::Max(Result.Ripples,float(.103*Water*Fade*Cover*(1.-.38*Field.Weight[7])));
         const float Total=float(.138*Fade*Cover*(1.-.36*Surf));
         // Equal-power blend. Feather the faint tail to silence before launching
         // another loop for the mesh border's last quantized flecks of color.

@@ -21,6 +21,12 @@ namespace NightWind
             return FMath::Max(0.,1.+Strength*Dot*(Dot>0.?.68:1.18));
         }
     };
+    // Local air passing the player. Never feed this back into movement.
+    FVector Travel(const ANightFighter& Who);
+    inline double Rush(double Speed)
+    {
+        return .27*FMath::SmoothStep(520.,860.,Speed)+.73*FMath::SmoothStep(860.,2700.,Speed);
+    }
     FVector Steering(const ANightFighter& Who);
     FGust Sample(int32 Seed,double Seconds,FVector2D Place);
     FGust At(const UWorld& World,FVector2D Place);

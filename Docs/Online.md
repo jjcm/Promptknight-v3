@@ -55,7 +55,7 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-The island playtest uses `wire=16` and the Unreal handshake `0.9.0-island.2`. All peers need the new vehicle snapshots, breakable lofts, chest effects and wind-driven Bounceberry jumps. The lobby must accept wire 16 before online rollout. It keeps the 0.9.1 and 0.9.0 releases on wires 15 and 14 in separate 100-player pools.
+The island playtest uses `wire=17` and the Unreal handshake `0.9.0-island.3`. Removing even one waterside trunk changes subsequent obstacle and damage indices. Deploy the lobby with wire 17 support before online rollout. Wire 16 retains its own 100-seat pool. It keeps the 0.9.1 and 0.9.0 releases on wires 15 and 14 in separate 100-player pools.
 
 0.9.1 uses `wire=15` and the Unreal handshake `0.9.1`. Supply selection and midair boosts changed how clients communicate with the host. The service keeps earlier versions in separate 100-fighter pools. Update everyone in your party before you queue.
 

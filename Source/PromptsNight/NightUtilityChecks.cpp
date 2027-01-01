@@ -2,6 +2,8 @@
 #if !UE_BUILD_SHIPPING
 #include "NightFighter.h"
 #include "NightWind.h"
+#include "NightSound.h"
+#include "NightBuggy.h"
 #include "NightIsland.h"
 #include "NightMode.h"
 #include "NightOrchard.h"
@@ -243,6 +245,8 @@ namespace
                 Move->SetMovementMode(MOVE_Walking);
                 // A crosswind never adds lateral drift. A full headwind
                 // should leave a protected vertical jump with zero carry.
+                if(NightWind::Rush(NightRules::RunSpeed)!=0. || NightWind::Rush(NightRules::SprintSpeed)<=0. ||
+                   NightWind::Rush(2700.)!=1. || NightWind::Rush(3400.)!=1.)return Fail(TEXT("speed trail bounds"));
                 const NightWind::FGust Strong{FVector2D(1.,0.),1.};
                 if(Strong.Carry(-FVector::ForwardVector)!=0. || Strong.Carry(FVector::RightVector)!=1. ||
                    Strong.Carry(FVector::ZeroVector)!=1. || Strong.Carry(FVector::ForwardVector)>1.70 ||
@@ -405,6 +409,98 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         for(auto& S:Hero.Gear)S.Equipped=S.Type==Rifle;
         Hero.Gun=Rifle;
         Hero.Health=Hero.Shield=100;
+    }
+    // Rendered sights exercise, fixed 30 Hz. Use real movement, one weapon
+    // report and a driven vehicle. A single pass keeps all four shots on the
+    // same island, with no substitutions for the live footing or tree bins.
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightSeasons")))
+    {
+        constexpr int Span=142;
+        const int Scene=Frame/Span,Tick=Frame%Span;
+        static FVector Perch;
+        auto* Feet=Hero.GetCharacterMovement();
+        auto* Land=Mode.Match->Island.Get();
+        if(!Land || !Feet)return Fail(TEXT("no scenery"));
+        const FVector Snow=ANightIsland::At(-76140,57436);
+        const FVector Sand=ANightIsland::At(73520,-56160);
+        const FVector Place=Scene<=1?Snow:Scene==2?ANightIsland::At(-107064,-56316):Sand;
+        const FRotator Face(0,Scene==3?-38.:-41.,0);
+        if(Tick==0)
+        {
+            Hero.SetActorLocationAndRotation(Place+FVector(0,0,99),Face,false,nullptr,ETeleportType::TeleportPhysics);
+            Feet->StopMovementImmediately();
+            Feet->SetMovementMode(MOVE_Walking);
+            Hero.ReloadAt=Hero.SwapAt=-20.f;
+            if(Scene==2)
+            {
+                double Best=DBL_MAX;
+                for(const auto& Shape:Land->Obstacles)
+                {
+                    if(!Land->Architecture.IsLive(Shape.Panel))continue;
+                    const auto& Part=Land->Architecture.Panels[Shape.Panel];
+                    if(Part.Type!=ENightPart::Timber || !Part.Wild)continue;
+                    const double D=FVector::Dist(Place,Shape.Center);
+                    if(D<Best){Best=D;Perch=Shape.Center+FVector(0,0,Shape.Extent.Z+290.);}
+                }
+                if(Best>2400.)return Fail(TEXT("no nearby tree"));
+            }
+            if(Scene==3)
+            {
+                FActorSpawnParameters Spawn;
+                Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+                auto* Car=Hero.GetWorld()->SpawnActor<ANightBuggy>(Place+FVector(0,0,2),Face,Spawn);
+                if(!Car)return Fail(TEXT("no car"));
+                Car->SetLayout(2);
+                Hero.SetActorLocation(Place+Face.RotateVector(FVector(0,-190,90)),false,nullptr,ETeleportType::TeleportPhysics);
+                if(!Car->Board(Hero))return Fail(TEXT("boarding"));
+            }
+        }
+        FRotator Lens=Face;
+        if(Scene==0)Lens.Pitch=-9.;
+        if(Scene==1)Lens.Pitch=-48.;
+        if(Scene==2)
+        {
+            Lens=(Perch-Place).Rotation();
+            Lens.Pitch+=16.*FMath::SmoothStep(47.,115.,double(Tick));
+        }
+        if(Scene==3)Lens.Pitch=-29.;
+        Pilot.SetControlRotation(Lens);
+        if(Scene==1 || Scene==3)
+        {
+            if(Tick==23)Input(Pilot,EKeys::W,IE_Pressed);
+            if(Tick==114)Input(Pilot,EKeys::W,IE_Released);
+        }
+        if(Scene==2 && Tick==47)Hero.Fire();
+        if(Scene==3 && FParse::Param(FCommandLine::Get(),TEXT("NightRadioGate")) &&
+           FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")) &&
+           !FString(FCommandLine::Get()).Contains(TEXT("NightBounce=")))
+        {
+            auto* Mix=Hero.GetWorld()->GetSubsystem<UNightSound>();
+            if(!Mix || !Hero.Ride)return Fail(TEXT("missing radio"));
+            if((Tick==41 || Tick==86) && !Hero.Ride->ToggleRadio(Hero,Hero.DriveTicket))
+                return Fail(TEXT("radio toggle"));
+            if(Tick==27 || Tick==72 || Tick==113)
+            {
+                const bool Radio=Tick==72;
+                if(Mix->PlayingRadio()!=Radio || Mix->PlayingScore()==Radio)
+                    return Fail(TEXT("score / radio handoff"));
+                UE_LOG(LogTemp,Display,TEXT("Seasons radio %d score %d"),int(Radio),int(!Radio));
+            }
+        }
+        if(Tick==133)
+        {
+            const double Meters=FVector::Dist2D(Place,Hero.GetActorLocation())*.01;
+            UE_LOG(LogTemp,Display,TEXT("Seasons scene %d travel %.2f since shot %.2f"),Scene,Meters,Hero.Now()-Hero.LastShot);
+            if((Scene==1 || Scene==3) && Meters<4.)return Fail(TEXT("no tracks"));
+            if(Scene==2 && Hero.Now()-Hero.LastShot>3.5f)return Fail(TEXT("no shot"));
+        }
+        if(Tick>=27 && Tick<135)Capture(*FString::Printf(TEXT("f%06d"),Scene*108+Tick-27));
+        if(Frame==4*Span-1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Seasons passed"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightHotbar")))
         return Hotbar(Pilot,Hero,Frame,Capture);

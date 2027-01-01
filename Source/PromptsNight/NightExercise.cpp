@@ -36,6 +36,7 @@
 #include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
+#include "NightBrooks.h"
 #include "NightFrames.h"
 #include "NightLineup.h"
 #include "NightCombatCheck.h"
@@ -1237,6 +1238,7 @@ void ANightPilot::Exercise(float Dt)
             if(Game && Game->Match && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
                GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("NightStocked="),Seed))
             {
+                if(FParse::Param(FCommandLine::Get(),TEXT("NightPlain")))DisplayOptions.Current.Scenery=false;
                 auto& Board=*Game->Match;
                 Board.Phase=ENightPhase::Battle;
                 Board.Match=TEXT("Overlook");
@@ -1244,6 +1246,31 @@ void ANightPilot::Exercise(float Dt)
                 Board.BattleStart=Board.Started=NightRules::Now(GetWorld());
                 SurveyGround=Board.Prepare(true);
                 if(SurveyGround.IsValid())ANightChest::Place(*Game,*SurveyGround.Get(),Seed);
+                if(SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightBanks")))
+                {
+                    int Wet=0;
+                    for(const auto& Room:SurveyGround->Architecture.Rooms)
+                    {
+                        const double Gap=NightBrooks::BankDistance(FVector2D(Room.Foot),350.);
+                        if(Gap<0.)++Wet;
+                        if(Gap<288.)UE_LOG(LogTemp,Display,TEXT("Bank socket %.1f %.1f gap %.1f"),Room.Foot.X,Room.Foot.Y,Gap);
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("Bank survey %d wet of %d sockets"),Wet,SurveyGround->Architecture.Rooms.Num());
+                    int Trees=0,WetTrees=0;
+                    double Closest=1.e8;
+                    for(const auto& Shape:SurveyGround->Obstacles)
+                    {
+                        if(!SurveyGround->Architecture.IsLive(Shape.Panel))continue;
+                        const auto& Part=SurveyGround->Architecture.Panels[Shape.Panel];
+                        if(!Part.Wild || Part.Type!=ENightPart::Timber)continue;
+                        ++Trees;
+                        const double Gap=NightBrooks::BankDistance(FVector2D(Shape.Center),500.)-Shape.Extent.Size2D();
+                        if(Gap<0.)++WetTrees;
+                        Closest=FMath::Min(Closest,Gap);
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("Bank trees %d wet of %d trunks, minimum gap %.1f cm"),WetTrees,Trees,Closest);
+                    if(Wet || WetTrees || !Trees)FPlatformMisc::RequestExitWithStatus(false,12);
+                }
             }
             else SurveyGround=GetWorld()->SpawnActor<ANightIsland>();
             if(Game && SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightLifts")) &&
@@ -1316,6 +1343,7 @@ void ANightPilot::Exercise(float Dt)
         Lens->SetFieldOfView(L.Lens);
         Lens->PostProcessSettings.AutoExposureBias=-.65f;
         Lens->PostProcessSettings.VignetteIntensity=.28;
+        NightWeather::Grade(Lens->PostProcessSettings,Stage->Camera->GetActorLocation(),DisplayOptions.Current.BiomeColor);
         if(TestStep>=22 && (TestStep-22)%Settle==Settle-1)
         {
             if(Objects)StillLife.Study(L.Label);
@@ -1692,6 +1720,12 @@ void ANightPilot::Exercise(float Dt)
                 Invoke(TEXT("video.mode.1"));
                 Invoke(TEXT("video.rate.next"));
                 Invoke(TEXT("video.scale.prev"));
+                Invoke(TEXT("video.volume"));
+                Invoke(TEXT("video.shafts"));
+                Invoke(TEXT("video.lamps"));
+                Invoke(TEXT("video.flecks"));
+                Invoke(TEXT("video.trails"));
+                Invoke(TEXT("video.biome"));
                 Invoke(TEXT("video.quality.prev"));
                 Invoke(TEXT("video.counter"));
                 Invoke(TEXT("video.sync"));
@@ -2299,6 +2333,15 @@ void ANightPilot::Exercise(float Dt)
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightUtilityCheck")) && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         {
+            // A single optional baseline for the development-only seasonal route.
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightSeasons")))
+            {
+                if(TestStep==4 && FParse::Param(FCommandLine::Get(),TEXT("NightPlain")))
+                    DisplayOptions.Current.Tracks=DisplayOptions.Current.Scenery=false;
+                if(Timing && (TestStep-4)%142==27)
+                    UE_LOG(LogTemp,Display,TEXT("Seasons timing scene %d row %d"),(TestStep-4)/142,TimingRow);
+                if(Timing && TestStep-4==4*142-1)NightFrameTimes(*Match,true);
+            }
             NightUtilityChecks(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),TestStep++-4,Capture);
             return;
         }

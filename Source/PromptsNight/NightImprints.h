@@ -36,7 +36,7 @@ namespace ShoalArt
         // True when the ground or the shallows took it. False leaves the step to
         // the caller: out of range, on anything but open terrain, on bare rock,
         // beside a wall, or from a body that never touches down.
-        bool Press(UWorld* World,FVector Point,FVector Heading,float Speed,const FString& Kind,int Side,float Scale);
+        bool Press(UWorld* World,const AActor& Source,FVector Point,FVector Heading,float Speed,const FString& Kind,int Side,float Scale);
 
         // Local marks from one rear wheel. Point is the bottom of the tyre.
         void Roll(AActor& Car,bool Right,FVector Point,FVector Axis,float Speed,bool Braking);

@@ -64,6 +64,7 @@ public:
     bool Ready() const {return !Draft && Cooking.IsEmpty() && !Retired;}
     void Show(bool Visible);
     void PlantNear(FVector Camera,FVector Look,float Dt,bool Stream=false);
+    void Rustle(FVector Report);
     void PreparePractice(int Fort);
     FNightChart Footpaths;
     FNightArchitecture Architecture;
@@ -123,6 +124,7 @@ private:
     ShoalArt::FBreakFX Rubble;
     ShoalArt::FFlightArt Flocks;
     ShoalAir::FDrift AirborneLeaves;
+    double QuietUntil=0.;
     TMap<int,FTransform> Fallen;
     TSharedPtr<struct FNightMeadow> Meadow;
     TOptional<FVector> PracticeGrass;

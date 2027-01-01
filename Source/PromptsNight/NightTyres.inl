@@ -95,7 +95,7 @@ public:
         Prepare(Canvas,Base+PageCount,Haze);
     }
 
-    void Roll(const AActor& Car,bool Right,V At,V Axis,double Pace,double Now,const FGround& Ground,bool Braking)
+    void Roll(const AActor& Car,bool Right,V At,V Axis,double Pace,double Now,const FGround& Ground,bool Braking,bool Deep)
     {
         auto& Lane=Find(Car,Right);
         const bool Back=Pace<0;
@@ -129,7 +129,8 @@ public:
         const float Push=Braking?1.22f:1.f;
         const C Ink=FMath::Lerp(Ground.Tone*Take.Ink,Ground.Soil,float(.41*Lawn*Rush));
         const C Light=FMath::Lerp(Ground.Tone*.83f+Dye(0xffede1)*.19f,Dye(0xf2fcff),Cold);
-        const float Dark=float(Take.Dark)*(.6f+.37f*Soft)*Push;
+        const float Yield=Deep?float(Ground.Share[Snow]+.74*Ground.Share[Sand]):0.f;
+        const float Dark=float(Take.Dark)*(.6f+.37f*Soft)*Push*(1.f+.57f*Yield);
         const V Along=Diff/Distance;
         const int N=FMath::FloorToInt(Distance/Pitch);
         const V Before=Lane.Side;
@@ -144,7 +145,7 @@ public:
             auto& Page=Pages[Slot/Count];
             auto& Mark=Page.Tracks[Offset];
             Mark.Serial=++Number;
-            Mark.End=Now+3.2+2.9*Loose+.88*Wet;
+            Mark.End=Now+3.2+2.9*Loose+.88*Wet+3.*Yield;
             Mark.Fade=16;
             Alive=FMath::Max(Alive,Mark.End);
             Page.Changed=true;
@@ -164,7 +165,7 @@ public:
             {
                 const int Rim=FMath::Min(I,Width-1-I);
                 Point(K*Width+I,K,Edge[I],.74+.19*(Rim==1),Rim<2?Light:Ink,
-                      Rim==0?0.f:Rim==1?.23f*Loose:Dark*.47f);
+                      Rim==0?0.f:Rim==1?(.23f+.14f*Yield)*Loose:Dark*.47f);
             }
             // Tread blocks are swept back and staggered half a pitch,
             // just like the moulded rubber on the axle.

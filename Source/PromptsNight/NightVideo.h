@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 
+class APlayerController;
 class UWorld;
 
 // Pending choices live on the local controller. Only a confirmed picture
@@ -9,6 +10,9 @@ struct FNightDisplay
 {
     int Mode=1,Rate=120,Scale=100,Quality=0;
     bool Sync=false,Counter=false;
+    bool Volume=true,Shafts=true,LampGlow=true,Flecks=true;
+    bool SpeedTrails=true,BiomeColor=true,Scenery=true,Tracks=true;
+    bool VolumeEnabled() const {return Volume && Quality==0;}
     FIntPoint Size{1600,900};
     bool operator==(const FNightDisplay&)const=default;
 };
@@ -20,6 +24,7 @@ struct FNightVideo
     TArray<FIntPoint> Sizes;
     double Deadline=0.;
     bool Test=false;
+    static const FNightDisplay& ForController(const APlayerController* Controller);
     void LoadCounter();
     int SampleRate(uint64 Frame,double Now);
     void Open(UWorld* World);

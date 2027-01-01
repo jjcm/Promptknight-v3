@@ -52,6 +52,12 @@ Sound continues when you switch apps. Turn on **Mute when unfocused** in sound s
 **[Graphics preset](../Proof/Validation/Online/Display.png)** starts on **Quality**. Try **Balanced** to reduce shadow resolution, lighting and reflection costs. **Performance** also turns off screen-space reflections, ambient occlusion and depth of field. Render scale stays independent. On an M2 Ultra, Performance reduced median GPU time from 16.37 to 13.37 ms on one 1080p opening and from 18.37 to 13.69 ms on a second. A faster GPU pass can leave the CPU as the limit. [Per-pass measurements and conditions](../Proof/Validation/Timing/GPU/Metal.json) · [Frame comparison](../Proof/Validation/Timing/GPU/Comparison.csv)
 
 
+In **Video settings → Atmosphere**, switch off **Volumetric fog** to keep low mist without the 3D lighting pass. Balanced and Performance already do this and remember your choice for Quality. **Sun shafts** controls glare around the sun. Turn off **Lantern light** to stop local lights from lanterns and fires, or **Airborne detail** to hide drifting petals, spores, snow crystals, chaff and wisps of steam and smoke. The storm boundary and gold wind ribbons stay visible.
+
+**Scenery details** adds moving cloth and signs, warm windows at dusk, petals caught against walls, startled birds and visible breath in the cold. **Deep tracks** keeps your own tracks around longer in snow and sand. Other players see the ordinary trail duration.
+
+Turn on **Speed trails** for streaks at the edges of the screen as you pick up speed. They disappear when you aim. **Biome color** blends local shades as you move from one region to the next, from warm wheat fields to blue snow shadows. Switch either effect off independently.
+
 Under **Settings → Video settings**, choose [Fullscreen](../Proof/Island/Play/Display.png), [Borderless](../Proof/Island/Play/Borderless.png) or [Windowed](../Proof/Island/Play/Windowed.png). Borderless uses the desktop resolution. Try a lower render scale for smoother play without shrinking the window. The **3D target** shows the approximate number of pixels drawn for the scene. The menus stay at full resolution. Set a frame cap, toggle vertical sync or turn on [Show FPS](../Proof/Island/Play/Counter.png) for a small frame counter beside the minimap. Press **Apply**. When the [display confirmation](../Proof/Island/Play/Confirm.png) appears, choose **Keep** within 15 seconds or the previous settings will return.
 
 [Five launches in an isolated profile](../Proof/Validation/Island/Display322.json) passed 44 checks, including saving each mode, reloading the frame counter preference, manual undo and automatic reversion after 15.03 seconds. The test intercepted the physical mode switch. It leaves the Mac’s display untouched, so the monitor transition itself still needs a desktop playtest.
@@ -117,7 +123,7 @@ Press **E** to pack ripe fruit, Nectar or Shell shields, even at full health or 
 
 Each purple bush grows **three Bounceberries**. Press **E** to fill your stack. Spare berries stay on the bush. **B** throws one straight from the plant or ground. Select the stack with its number, **Q** or the wheel. Left-click to throw one where you aim. For distance, run, jump, aim down and click. Keep moving and click again on the descent to chain boosts before touching down. With no movement, a throw at your feet launches you straight up. Within 6.5 m, the pulse pushes you, allies and opponents away from the impact. Solid cover blocks the pulse. The pulse does no damage. Sparkles mean your next landing is protected, even over a cliff. Later falls hurt as usual. **G** and **H** leave this stack alone.
 
-**Ride the wind in Goldwind Downs.** Follow the gold streaks in open grass. A tailwind adds up to 68% to a Bounceberry’s forward launch. A full headwind can take all the forward kick out of it. You still get the height, steering and safe landing. Cross the wind for a regular jump. Each throw catches the gust where you are, so look again before chaining.
+**Ride the wind in Goldwind Downs.** Watch for pale seeds skimming the grass between gusts. Follow the higher gold streaks to catch a gust. A tailwind adds up to 68% to a Bounceberry’s forward launch. A full headwind can take all the forward kick out of it. You still get the height, steering and safe landing. Cross the wind for a regular jump. Each throw catches the gust where you are, so look again before chaining.
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Shield fruit and Shell shields can take you to 100.
 
@@ -200,6 +206,10 @@ Giving each seat [its own animation clock](../Proof/Validation/Island/Passengers
 [Compare the old and new poses](../Proof/Sections.html#sumi/0/0/15/area). Select a skin and look at the same part of the arm or leg as it moves. The colored rings track how much of the original cross-section remains in projection. A small reading can point to pinching as the limb twists. A folded ring can overlap itself and give a small reading too. Check the silhouette in the [recorded course](../Proof/Travel.html#sumi/dash/119).
 
 ## Exploring Lantern Shoals
+
+Follow the meltwater from the snowline through the rapids, or look for lilies under the mushrooms in Moonlit Marsh. These are shallow crossings. You can walk or drive straight through them. Turn off **Scenery details** to switch to still water with the same banks and crossings.
+
+Listen for the surf and gulls by the coast, an occasional high call on the ridges, and insects and rustling grass on the downs. **Music** controls the new instrumental layer. Its phrases follow the region and your pace. Nearby rival footsteps and gunfire bring in a low pulse, and the melody recedes in a fight. A playing car radio takes over, even when you can hear it from outside. The final showdown keeps its own cues.
 
 [Follow the snowline](../Proof/Validation/Island/060/Snowline.mp4) from scattered drifts to continuous cover. Compare [the edge of the snow](../Proof/Validation/Island/060/Edge.jpg) with [the pines](../Proof/Validation/Island/060/Pine.jpg). In the warmer regions, look for [Maple Quarry](../Proof/Validation/Island/060/Quarry.jpg), [the trees on its rim](../Proof/Validation/Island/060/Crown.jpg) and [Wrung Arch](../Proof/Validation/Island/060/Arch.jpg). [The sandstone close-up](../Proof/Validation/Island/060/Sandstone.jpg) shows the mineral bands around the arch.
 

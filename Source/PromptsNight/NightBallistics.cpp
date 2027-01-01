@@ -2,6 +2,7 @@
 #include "NightWildlife.h"
 #include "NightFighter.h"
 #include "NightIsland.h"
+#include "NightVideo.h"
 #include "NightChest.h"
 #include "NightSupply.h"
 #include "NightBuggy.h"
@@ -458,6 +459,11 @@ void ANightFighter::BroadcastLaunch_Implementation(int32 Kind,uint8 Tier,uint8 V
     Bloom.Spent(Kind,Variant,LastShot);
     if(GetNetMode()==NM_DedicatedServer)return;
     LastMuzzle=Start;
+    // Local foliage responds only to the viewed player's own shot.
+    if(const auto* Watch=GetWorld()->GetFirstPlayerController();Watch && Watch->GetViewTarget()==this &&
+       FNightVideo::ForController(Watch).Scenery)
+        if(const auto* State=GetWorld()->GetGameState<ANightState>();State && IsValid(State->Island.Get()))
+            State->Island->Rustle(Start);
     GetWorld()->GetSubsystem<UNightSound>()->Shot(this,Kind,Variant,Start,Start,ENightStrike::Air,Entropy,LaunchAxis);
     if(auto* Local=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController()))Local->ReportShot(this,Kind,Variant);
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())

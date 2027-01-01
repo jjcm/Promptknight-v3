@@ -119,6 +119,8 @@ void UNightSound::Arrive(const FReport& Report,bool Own)
     if(Own && Focus.IsValid())OwnShot(Report,*Focus.Get(),Level);
     else
     {
+        if(Report.Rival)
+            Danger=FMath::Max(Danger,(Closed?.38f:1.f)*(1.f-FMath::SmoothStep(900.f,9200.f,Distance)));
         Pressure=FMath::Max(Pressure,.71f*(1.f-FMath::SmoothStep(650.f,3800.f,Distance)));
         FieldLevel=FMath::Min(8.f,FieldLevel+.38f+.62f*(1.f-FarMix));
     }
@@ -144,8 +146,11 @@ void UNightSound::Shot(const ANightFighter* Source,int Kind,int Variant,FVector 
     const FVector Delta=Ear-Point;
     const double Dist=Delta.Size();
     const double Time=GetWorld()->GetTimeSeconds();
-    const FReport Report{Point,LaunchAxis.GetSafeNormal(),Time,Seed,Kind,Variant,Draw.FRandRange(.966f,1.039f)};
+    FReport Report{Point,LaunchAxis.GetSafeNormal(),Time,Seed,Kind,Variant,Draw.FRandRange(.966f,1.039f)};
     const bool Own=Source && Source==Focus.Get();
+    if(!Own && Source && Focus.IsValid() && Dist<9200.)
+        if(const auto* State=GetWorld()->GetGameState<ANightState>())
+            Report.Rival=!State->Squad(Source->User,Focus->User);
     if(Own || Dist<520.)Arrive(Report,Own);
     else if(Dist<=NightRules::ShotRange)
     {
