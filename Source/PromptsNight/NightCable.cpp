@@ -228,10 +228,13 @@ void ANightFighter::JumpFromCable(int32 Mark)
 // Share the replicated sparkle and single-landing credit with shockwaves.
 void ANightFighter::ProtectLanding()
 {
-    if(!HasAuthority() || CableJump)return;
+    // A local rider predicts the launch before the server confirms it.
+    // Mark that window immediately so a late trolley correction cannot
+    // cancel the jump. Only the server can grant the landing in gameplay.
+    if(CableJump || (!HasAuthority() && !IsLocallyControlled()))return;
     CableJump=true;
     OnRep_CableJump();
-    ForceNetUpdate();
+    if(HasAuthority())ForceNetUpdate();
 }
 void ANightFighter::EndCable(ECableExit Exit)
 {
