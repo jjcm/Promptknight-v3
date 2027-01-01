@@ -388,6 +388,7 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     static int Call=0;
     static double Stationary=-1.;
     static const bool Stop=FParse::Param(FCommandLine::Get(),TEXT("NightRampStop"));
+    static const bool Cancel=FParse::Param(FCommandLine::Get(),TEXT("NightRampAbort"));
     const double Now=World->GetTimeSeconds();
     if(Done>=0.)
     {
@@ -460,6 +461,18 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
     }
     const FVector D=Car->GetActorLocation()-Route.Toe;
     const double U=D|Route.Forward;
+    // A long first frame followed by a slow listen host and driver can
+    // make the input replay run several metres ahead of the last pose.
+    static const bool Stalls=FParse::Param(FCommandLine::Get(),TEXT("NightRampHitch"));
+    if(Stalls && (Server || Held) && Now-Ready<3.4)
+        FPlatformProcess::Sleep(Server?.105f:.084f);
+    auto Input=[&](FKey Key,bool On)
+    {
+        FInputKeyEventArgs Args{};
+        Args.Key=Key;Args.Event=On?IE_Pressed:IE_Released;
+        Args.AmountDepressed=On?1.f:0.f;
+        Pilot.InputKey(Args);
+    };
     if(!Server && !Held)
     {
         // The rejected prediction above deliberately hides collision for
@@ -469,11 +482,14 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
         if(!Box->Closed() || !Bodies(true))return Fail(TEXT("prediction rollback"));
         if(!FApp::CanEverRender())UE_LOG(LogTemp,Display,TEXT("Ramp crew rollback passed"));
         Pilot.SetControlRotation(FRotator(-10.,Route.Forward.Rotation().Yaw,0.));
-        for(auto Key:{EKeys::W,EKeys::LeftShift})
+        Input(EKeys::W,true);
+        Input(EKeys::LeftShift,true);
+        // The next tick sees the whole stall and the new throttle
+        // together, before the host can acknowledge the first input.
+        if(Stalls)
         {
-            FInputKeyEventArgs Args{};
-            Args.Key=Key;Args.AmountDepressed=1.f;Args.Event=IE_Pressed;
-            Pilot.InputKey(Args);
+            UE_LOG(LogTemp,Display,TEXT("Ramp crew hitch before throttle"));
+            FPlatformProcess::Sleep(.335f);
         }
         Held=true;
     }
@@ -484,12 +500,51 @@ void NightRampCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightIsland& Land,boo
             Now,Call,U,Car->Speed());
         if((Call<0)!=Stop || !Land.Architecture.Pavilions.IsValidIndex(FMath::Abs(Call)-1) ||
             &Land.Architecture.Pavilions[FMath::Abs(Call)-1]!=Loft)return Fail(TEXT("wrong call"));
+        if(!Server && Cancel)
+        {
+            Input(EKeys::W,false);
+            Input(EKeys::LeftShift,false);
+            Input(EKeys::SpaceBar,true);
+            UE_LOG(LogTemp,Display,TEXT("Ramp crew brake on call"));
+        }
+    }
+    if(Cancel)
+    {
+        if(Car->Motor.Launched || U>620. || Car->HP!=ANightBuggy::MaxHP || !Box->Closed() || !Bodies(true))
+            return Fail(TEXT("brake ignored"));
+        if(Call>0 && Car->Motor.Ramp<=0 && (Car->Motor.Keys&ANightBuggy::Brake) && FMath::Abs(Car->Speed())<1.f)
+        {
+            if(Stationary<0.)Stationary=Now;
+            if(Now-Stationary>1.)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Ramp crew cancelled server=%d u=%.1f speed=%.1f"),int(Server),U,Car->Speed());
+                Done=Now;
+            }
+        }
+        else Stationary=-1.;
+        return;
+    }
+    // Keep the car and map updates independent. A confirmed crossing
+    // still needs a clear path while the actual wear record is delayed.
+    if(!Server && Held && Now<Land.CheckWearAfter)
+    {
+        static bool Confirmed=false,Checked=false;
+        if(Car->Motor.Launched && Car->Motor.Ramp==Call && Call>0)Confirmed=true;
+        if(Confirmed && !Bodies(false))return Fail(TEXT("roof returned during launch"));
+        if(Confirmed && !Checked && Land.CheckWearAfter-Now<.35)
+        {
+            for(int Id:Loft->Members)if(!Land.Architecture.IsLive(Id))return Fail(TEXT("early wear"));
+            UE_LOG(LogTemp,Display,TEXT("Ramp crew confirmed before wear"));
+            Checked=true;
+        }
     }
     if(U>0. && U<2400.)Snap=FMath::Max(Snap,Last-U);
     Last=FMath::Max(Last,U);
     if(Stop)
     {
-        if(!Box->Closed() || !Bodies(true) || U>620. || Car->HP!=ANightBuggy::MaxHP)return Fail(TEXT("bad stop"));
+        if(!Box->Closed() || !Bodies(true) || U>620. || Car->HP!=ANightBuggy::MaxHP)
+            return Fail(*FString::Printf(TEXT("bad stop u=%.1f speed=%.1f closed=%d solid=%d hp=%d"),
+                U,Car->Speed(),int(Box->Closed()),int(Bodies(true)),Car->HP));
         if(U<300. || FMath::Abs(Car->Speed())>1.)Stationary=-1.;
         else if(Stationary<0.)Stationary=Now;
         else if(Now-Stationary>1. && Call<0)

@@ -31,7 +31,13 @@ run_island_check retry -nullrhi -NightRampCheck -NightRunup=350 -NightRampRetry 
 
 The check finds the ramps from the island collision geometry and loft sockets. It starts the car 900 cm back by default. `-NightOffset` shifts the line in centimetres toward the chest. `-NightApproach` turns the approach in degrees. `-NightCoast` omits Shift. Use `-NightSeats=1`, `2` or `4` and change the fixed rate in the helper for a wider sweep.
 
-The host puts the signed one-based pavilion index in the car's movement updates. Zero means no call. A positive index commits a jump, a negative one a stop. Once the car reaches 40 km/h on a clear line, the host can call it up to 1.2 seconds of travel before the ramp, within 22 metres of the foot. For short runs it estimates entry speed up to 0.34 seconds ahead at a line 1.25 metres before the toe. The projection uses current acceleration with a 5% allowance for torque falling off. A change of course, brake or loss of speed can disarm the jump. Only physical contact with that structure can remove panels or release loot. The driver can temporarily hide the linked pieces and replay the lift at the crossing. Only the host applies damage and rolls loot.
+The host sends the signed one-based pavilion index with every movement update. Drivers see **JUMP** for a positive index and **SHORT** for a negative one. Zero clears the call. A car already doing 40 km/h on a clear line can get a call up to 1.2 seconds before the ramp, within 22 metres of the foot.
+
+For shorter starts the host projects speed at a line 1.25 metres before the ramp. It uses the current forward acceleration and allows for falling torque. The ordinary projection looks ahead 0.34 seconds with a 5% reserve. A car with over 0.55 seconds of boost left and Shift held gets a 0.55 second projection with a 9.75% reserve. The same 40 km/h test applies. Braking, turning away or losing speed can cancel a jump. Back down with **S** to retry a short run.
+
+A fresh throttle press from rest after a long client frame gets up to 50 ms of drive time on that frame. The rest counts as idle time on the input clock. On a short approach the driver can start slowing before a packet arrives. The HUD and permission to break through always come from the host. Only a physical hit on the called structure can break it. Only the host applies damage and rolls loot.
+
+The remote driver can temporarily hide the linked pieces and replay the lift at the crossing. An unconfirmed preview expires in 0.75 seconds. The host's launch on that same ramp keeps the pieces hidden until the damage log catches up. A new island restores the original collision.
 
 `-NightExpectSplit` checks a stationary, undamaged car against an intact roof or a successful launch at 60 km/h or faster with all panels removed. The bank test puts the two-seater close to the minimum exit speed. On the steepest landings, repeated hull contact must still let gravity bring the wheels down. Check that the landed count matches the through count at 24, 30, 60 and 120 Hz. Set the helper's frame limit to at least 23000 for the 120 Hz run. The brake test cancels after a positive call. The turn test steers off line and requires the call to clear before the ramp, while still moving forward. Only then does it brake. The retry test hits the sill, backs down, then accelerates again. `Ramp call` reports the first call of each attempt. `entry` in the route line is a separate speed sample about two metres before the ramp.
 
@@ -46,11 +52,18 @@ python3 Tools/check_salvage.py millnet --port 23704 --lag --delay 85 --ramp 3
 python3 Tools/check_salvage.py race --port 23705 --lag --delay 85 --ramp 5 --contested
 python3 Tools/check_salvage.py near --port 23706 --lag --delay 140 --ramp 3 --runup 500 --render --timing
 python3 Tools/check_salvage.py hold --port 23707 --lag --delay 140 --ramp 3 --runup 350 --stop
+python3 Tools/check_salvage.py cancel --port 23710 --lag --delay 140 --ramp 3 --brake --render --timing
+python3 Tools/check_salvage.py stall --port 23708 --lag --delay 200 --ramp 3 --runup 450 --stop --hitch --render --timing
+python3 Tools/check_salvage.py late --port 23709 --lag --delay 200 --ramp 3 --runup 500 --late-wear --hitch --render --timing
 ```
 
 The network check uses a listen host and a remote driver on loopback. On a jump both must see the broken parts, an intact deck and no chest collision. The ordinary run requires two settled drops from the car. On the second line a bot can beat the buggy to the lid. `--contested` requires the bot to open it, at least one of its two item IDs to be collected, and both peers to see exactly the unclaimed count. The check fails if the bot loses the race. Both runs require exactly one roll. For both a jump and a stop the headless guest first predicts a break without any action by the server. It must see collision return before pressing the accelerator. The stop test then requires the rail to remain solid throughout the drive. Add `--render` for a flight still in a separate run.
 
-Use `--timing` to suppress the screenshot hitch. Both peers must record the same call before their own first contact. The audit reports that interval in milliseconds on each peer's own clock. A same-frame call fails even if the eventual speeds agree. `--stop` requires a full second stationary with throttle held, no damage, no broken components and no roll on that socket.
+Use `--timing` to suppress the screenshot hitch. On a committed run both peers must record the same call before their own first contact. The audit reports that interval in milliseconds on each peer's own clock. A same-frame call fails even if the eventual speeds agree. `--stop` requires a full second stationary with throttle held, no damage, no broken components and no roll on that socket.
+
+With `--brake` the remote driver releases the accelerator and boost and presses Space as soon as the positive call arrives. Both peers must see the brake acknowledged, the jump cancelled and the car stopped for a second. The case and roof must stay intact. Contact with the rail is optional.
+
+With `--hitch` the driver stalls for 335 ms before the first throttle tick. Both processes slow down during the approach. The log must show the initial long tick plus at least five more driven frames taking 80 ms or longer. With `--late-wear` the client holds the island updates for 1.25 seconds after a preview. Look for `confirmed before wear` after the original timeout. The collision must stay off, all linked panels must still show their original health in the simulation, and the actual damage must eventually arrive. In either case a backward correction of 40 cm or more during the crossing fails the test.
 
 ## Practice map
 

@@ -30,7 +30,7 @@ struct FNightSteeringHistory
         Ticket=0;
     }
 
-    void Record(uint16 Seat,uint8 Keys)
+    void Record(uint16 Seat,uint8 Keys,double Rest=0.)
     {
         if(Ticket!=Seat){Reset();Ticket=Seat;}
         // Repeated datagrams keep the dead-man switch alive, but do not
@@ -38,7 +38,14 @@ struct FNightSteeringHistory
         if(!Changes.IsEmpty() && Changes.Last().Keys==Keys)return;
         while(Changes.Num()>=64 || (Changes.Num()>1 && Changes[1].Start<LocalTime-Limit))
             Changes.RemoveAt(0,1,EAllowShrinking::No);
-        Changes.Add({LocalTime,Keys});
+        // The first throttle after a long frame starts at the end of
+        // the idle span. Repeated packets retain the same boundary.
+        Changes.Add({FMath::Max(AtInput(),LocalTime+Rest),Keys});
+    }
+
+    double AtInput() const
+    {
+        return Changes.IsEmpty()?LocalTime:FMath::Max(LocalTime,Changes.Last().Start);
     }
 
     uint16 HeldMs() const
@@ -55,7 +62,7 @@ struct FNightSteeringHistory
         for(int J=0;J<Changes.Num();++J)
         {
             const double Begin=FMath::Max(Cursor,Changes[J].Start);
-            const double End=J+1<Changes.Num()?Changes[J+1].Start:LocalTime;
+            const double End=J+1<Changes.Num()?FMath::Min(LocalTime,Changes[J+1].Start):LocalTime;
             if(End>Begin+1.e-6)Step(Changes[J].Keys,float(End-Begin));
         }
         return true;
@@ -125,7 +132,7 @@ struct FNightMotorSmoothing
         Turn=FRotator::ZeroRotator;
     }
 
-    void Step(float Dt,FVector& Error,FRotator& Bank,bool Driving)
+    void Step(float Dt,FVector& Error,FRotator& Bank,bool Driving,double Closing=0.)
     {
         const double Rate=Driving?17.5:18.;
         const double Decay=FMath::Exp(-Rate*Dt);
@@ -142,7 +149,8 @@ struct FNightMotorSmoothing
             // A clipped packet train after a hitch can put the drawn car
             // several metres behind. Carry the unapplied part into later
             // frames instead of correcting it in one large camera step.
-            const double Limit=FMath::Min(18.,double(Dt)*FMath::Clamp(246.+1.95*Before.Size(),246.,756.));
+            const double Budget=FMath::Min(18.,double(Dt)*FMath::Clamp(246.+1.95*Before.Size(),246.,756.));
+            const double Limit=FMath::Max(Budget,.7*Closing);
             const FVector Applied=Error-Before;
             if(Applied.SizeSquared()>Limit*Limit)
             {

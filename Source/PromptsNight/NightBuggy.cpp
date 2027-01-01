@@ -423,9 +423,15 @@ void ANightBuggy::SetPedals(uint8 Buttons)
 }
 void ANightBuggy::PredictPedals(uint8 Buttons,uint16 Ticket,uint16& Clock,uint16& Held)
 {
+    // A stall before pressing W is time spent parked. Don't give a
+    // fresh press the whole hitch locally or date it before the hitch
+    // on the server. Held throttle and moving cars keep every substep.
+    const bool Starting=!(Pedals&(Gas|Back)) && (Buttons&(Gas|Back)) &&
+        !Air && !Rebound.Moving() && FMath::Abs(Pace)<1.f && LastDriveFrame!=GFrameCounter;
+    const double Rest=Starting?FMath::Clamp(GetWorld()->GetDeltaSeconds()-.05f,0.f,.35f):0.;
     SetPedals(Buttons);
-    History.Record(Ticket,Pedals);
-    Clock=NightWheelTime(History.LocalTime);
+    History.Record(Ticket,Pedals,Rest);
+    Clock=NightWheelTime(History.AtInput());
     Held=History.HeldMs();
 }
 void ANightBuggy::QueuePedals(uint8 Buttons,uint16 Ticket,uint16 Clock,uint16 Held)
@@ -812,9 +818,9 @@ bool ANightBuggy::PassFighter(ANightFighter& Foot,const FHitResult& Hit,V Direct
     return true;
 }
 
-// The host calls the run at speed on approach, or calls a stop when
-// the car reaches the line short. Include that decision in every motor
-// snapshot through the jump, even if the first packet gets lost.
+// Call a likely jump or a short run on approach. Include the host's
+// decision in every motor snapshot through the jump, even if the first
+// packet gets lost.
 void ANightBuggy::ReadRamp(V Direction,float Before,float Dt)
 {
     const int Previous=Ramp;
@@ -859,7 +865,11 @@ void ANightBuggy::ReadRamp(V Direction,float Before,float Dt)
         // v² + 2as. Hold back 5% of the measured pull as torque falls.
         const double Room=(-125.-Along)/Forward;
         const double Pull=FMath::Max(0.,double(Pace-Before)/Dt)*.95;
-        constexpr double AheadTime=.34;
+        // A charged boost has enough pull to call even a short run
+        // on the first few metres. Allow more for torque falloff over
+        // that extra distance. Keep ordinary starts and coasting local.
+        const bool Boosted=Burning && Charge*BoostDuration>.55f;
+        const double AheadTime=Boosted?.55:.34;
         constexpr double Goal=RampKmh/.036;
         if(Previous<0)Ramp=Previous;
         else if(Braking || (Previous>0 && Pace<865.f && (Room<=0. || Pull<=0.)))
@@ -871,7 +881,7 @@ void ANightBuggy::ReadRamp(V Direction,float Before,float Dt)
         else if(Previous>0 || (Before>=Goal && Along>=-1.2*Before))Ramp=I+1;
         else if(Room<=AheadTime*(Before+.5*Pull*AheadTime))
         {
-            const double Energy=FMath::Square(double(Before))+2.*Pull*FMath::Max(0.,Room);
+            const double Energy=FMath::Square(double(Before))+2.*Pull*(Boosted?.95:1.)*FMath::Max(0.,Room);
             Ramp=Energy>=Goal*Goal?I+1:-(I+1);
         }
         break;
@@ -900,7 +910,8 @@ ANightBuggy::ERoofHit ANightBuggy::MeetRoof(const FHitResult& Hit,V Direction,V 
         (FVector2D(Direction)|Loft.Out)>-.8)return ERoofHit::Miss;
     const bool Hold=Ramp<0 || (Pedals&(Brake|Back)) || Pace<865.f || Fall<=260.f;
 #if !UE_BUILD_SHIPPING
-    if(Pace>400.f && FParse::Param(FCommandLine::Get(),TEXT("NightCrewRamp")))
+    static const bool Crew=FParse::Param(FCommandLine::Get(),TEXT("NightCrewRamp"));
+    if(Crew && (Pace>400.f || !Motor.Ramp))
         UE_LOG(LogTemp,Display,TEXT("Ramp crew contact time=%.4f call=%d stop=%d speed=%.1f"),
             GetWorld()->GetTimeSeconds(),int(Ramp),int(Hold),Pace);
 #endif
@@ -1163,7 +1174,15 @@ void ANightBuggy::Advance(float Dt)
     }
     const FRotator Flat(0,Yaw,0);
     const V Heading=FRotator(0,Yaw+Slip,0).Vector();
+    // Forecast a short run on the wheel timeline as well, so an
+    // unacknowledged throttle packet cannot carry the driver past a
+    // solid sill. A local forecast never authorizes a break or lift.
     if(HasAuthority())ReadRamp(Heading,Before,Dt);
+    else if(!Motor.Ramp && HasDriver() && Driver->IsLocallyControlled())
+    {
+        ReadRamp(Heading,Before,Dt);
+        if(Ramp>0)Ramp=0;
+    }
     if(Ramp<0)Pace=FMath::Min(Pace,(RampKmh-1)/.036f);
     V Next=Hub+Heading*Pace*Dt;
     double Height=Hub.Z;
@@ -1477,6 +1496,11 @@ void ANightBuggy::OnRep_Motor()
     Air=Motor.Air;
     Ramp=Motor.Ramp;
     Launched=Motor.Launched;
+    // The car and the island are replicated on different channels. A
+    // confirmed launch must not sweep into a restored rail during replay.
+    if(Predict && Launched && Ramp>0 && Ramp==PreviewRamp)
+        if(auto* State=GetWorld()->GetGameState<ANightState>();State && State->Island)
+            State->Island->ConfirmBurst(Ramp-1);
     if(Launched || Ramp!=PreviewRamp)PreviewRamp=0;
     Rebound.Rate=FRotator(Motor.PitchRate*.1,Motor.YawRate*.1,Motor.RollRate*.1);
     Rebound.Deflection=FRotator(Motor.NoseLift*.01,0.,Motor.Heel*.01);
@@ -1558,15 +1582,29 @@ void ANightBuggy::Tick(float Dt)
                 Inputs.Pending.Reset();
             }
         }
-        if(Predict)History.LocalTime+=Time;
+        if(Predict)
+        {
+            LastDriveFrame=GFrameCounter;
+            const double Parked=History.AtInput()-History.LocalTime;
+            History.LocalTime+=Time;
+            Time=FMath::Max(0.f,Time-float(Parked));
+        }
         while(Time>.0001f && HP>0)
         {
             const float Step=Inputs.Step(FMath::Min(Time,.016667f),Pedals);
             Advance(Step);
             Time-=Step;
         }
-        if(!HasAuthority())Correction.Step(Dt,Offset,Bank,Predict);
         const auto Body=Chassis();
+        if(!HasAuthority())
+        {
+            // On a short approach use part of the forward travel to take
+            // up any lead of the drawn car. Keeping a fixed per-frame
+            // budget through a stall lets the bumper cross a solid sill.
+            const V Stride=Body.GetLocation()+Offset-GetActorLocation();
+            const double Closing=Predict && Ramp<0?FMath::Max(0.,Stride|Offset.GetSafeNormal()):0.;
+            Correction.Step(Dt,Offset,Bank,Predict,Closing);
+        }
         SetActorLocationAndRotation(Body.GetLocation()+Offset,Body.Rotator()+Bank);
         if(HasAuthority())SendFrame();
 #if !UE_BUILD_SHIPPING

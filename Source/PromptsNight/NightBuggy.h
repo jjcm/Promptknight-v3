@@ -178,6 +178,7 @@ private:
     float Stowed=0,Folded[4]{};
     FNightSteeringBuffer Inputs;
     FNightSteeringHistory History;
+    uint64 LastDriveFrame=0;
     FNightMotorSmoothing Correction;
     float LastPedals=0;
     uint8 Pedals=0;

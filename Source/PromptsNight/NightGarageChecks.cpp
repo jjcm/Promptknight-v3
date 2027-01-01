@@ -1177,6 +1177,20 @@ struct FNightMotorCourse
                 Check(!Tape.Replay(3,0,Replay),TEXT("old driver inputs discarded"));
                 Tape.Record(5,Motor::Gas);
                 Check(Tape.Changes.Num()==1 && Tape.LocalTime==0.,TEXT("new seat drops old steering"));
+                FNightSteeringHistory Start;
+                Start.Record(7,0);
+                Start.LocalTime=.1;
+                Start.Record(7,Motor::Gas,.3);
+                Start.Record(7,Motor::Gas,.35);
+                Check(NightWheelTime(Start.AtInput())==400 && Start.HeldMs()==0,TEXT("new gas follows a parked hitch"));
+                float Premature=0.f;
+                Start.Replay(7,100,[&](uint8,float Time){Premature+=Time;});
+                Check(Premature==0.f,TEXT("no unelapsed history on the first frame"));
+                Start.LocalTime=.45;
+                float Powered=0.f,Idle=0.f;
+                Start.Replay(7,100,[&](uint8 Keys,float Time){(Keys?Powered:Idle)+=Time;});
+                Check(Start.HeldMs()==50 && FMath::IsNearlyEqual(Powered,.05f) && FMath::IsNearlyEqual(Idle,.3f),
+                    TEXT("replay keeps the idle part of a stalled start"));
                 FNightSteeringBuffer Timeline;
                 uint8 Pedals=0;
                 Timeline.Accept(5,65512,0,Motor::Gas,Pedals);
@@ -1206,6 +1220,15 @@ struct FNightMotorCourse
                 }
                 Check(PeakCorrection<18.01,TEXT("correction stays bounded across long frames"));
                 Check(Error.Size()<.03 && Lean.IsNearlyZero(.003),TEXT("car correction settles at rest"));
+                Spring.Reset();
+                Error=V(160.,0.,0.);
+                for(int I=0;I<4;++I)
+                {
+                    const double Seen=Error.X;
+                    Spring.Step(.12f,Error,Lean,true,128.);
+                    Check(Error.X>=0. && Error.X+128.-Seen>=38.,TEXT("short run keeps moving toward the rail"));
+                }
+                Check(Error.X<5.,TEXT("no camera lunge through the sill"));
             }
             // Collect real supplies on the authority, including a full
             // reserve. At Legendary allow ammo only if it can be used.

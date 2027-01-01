@@ -73,10 +73,12 @@ public:
     int Breakable(const FHitResult& Hit) const;
 #if !UE_BUILD_SHIPPING
     bool CheckBody(int Index,bool Solid) const;
+    double CheckWearAfter=0.;
 #endif
     bool Strike(int Id,int Damage,FVector Point,FVector Normal,TConstArrayView<int> Linked={});
     void Fracture(TConstArrayView<uint16> Panels,FVector Point,FVector Out,int Seed,bool Broken,bool Drive);
     bool PreviewBurst(const FNightPavilion& Loft,int Id,FVector Point,FVector Out);
+    void ConfirmBurst(int Index);
     void Restore();
     void ApplyEdits(const ANightState& State);
     TArray<FVector> Caches;
@@ -108,6 +110,7 @@ private:
     TMap<const UPrimitiveComponent*,int> FirstByGroup;
     void Reveal(int Id,bool Shown);
     void EndPreview();
+    bool BurstConfirmed=false;
     TArray<uint16> PreviewParts;
     double PreviewUntil=0.;
     int BladePanel=INDEX_NONE;

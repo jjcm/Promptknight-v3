@@ -626,7 +626,28 @@ bool ANightIsland::PreviewBurst(const FNightPavilion& Loft,int Id,FVector Point,
     Fracture(Parts,Point,Out,State->Seed,true,true);
     PreviewParts=MoveTemp(Parts);
     PreviewUntil=GetWorld()->GetTimeSeconds()+.75;
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightLateWear")))
+        CheckWearAfter=GetWorld()->GetTimeSeconds()+1.25;
+#endif
     return true;
+}
+
+// Only the local driver's matching launch snapshot can confirm a preview.
+// A late acknowledgement can arrive after the speculative timeout. Keep
+// only that roof hidden until its wear arrives or the island is restored.
+void ANightIsland::ConfirmBurst(int Index)
+{
+    if(!Ready() || !Architecture.Pavilions.IsValidIndex(Index))return;
+    const auto& Loft=Architecture.Pavilions[Index];
+    if(!PreviewParts.IsEmpty() && !Loft.Members.Contains(PreviewParts[0]))return;
+    if(PreviewParts.IsEmpty())
+        for(int Id:Loft.Members)if(Architecture.IsLive(Id))
+        {
+            PreviewParts.Add(uint16(Id));
+            Reveal(Id,false);
+        }
+    BurstConfirmed=!PreviewParts.IsEmpty();
 }
 
 void ANightIsland::EndPreview()
@@ -635,6 +656,7 @@ void ANightIsland::EndPreview()
     // the server didn't break, even if another player damaged it meanwhile.
     for(int Id:PreviewParts)if(Architecture.IsLive(Id))Reveal(Id,true);
     PreviewParts.Reset();
+    BurstConfirmed=false;
 }
 
 void ANightIsland::Restore()
@@ -814,7 +836,12 @@ void ANightIsland::ApplyEdits(const ANightState& State)
         Restore();
         BuiltFor=State.Match;
     }
-    if(!PreviewParts.IsEmpty() && GetWorld()->GetTimeSeconds()>=PreviewUntil)EndPreview();
+    if(!PreviewParts.IsEmpty() && GetWorld()->GetTimeSeconds()>=PreviewUntil &&
+       (!BurstConfirmed || !PreviewParts.ContainsByPredicate([&](int Id){return Architecture.IsLive(Id);})))
+        EndPreview();
+#if !UE_BUILD_SHIPPING
+    if(GetWorld()->GetTimeSeconds()<CheckWearAfter)return;
+#endif
     if(RevisionSeen==State.Damage.Revision || BuiltFor.IsEmpty())return;
     const uint32 Round=State.RoundStamp();
     State.Damage.Since(RevisionSeen,[&](const FNightWear& Edit)

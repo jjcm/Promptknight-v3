@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -57,7 +57,10 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             if ramp is not None:
                 args+=['-NightCrewRamp',f'-NightRampSlot={ramp}',f'-NightRunup={runup}','-NightDriveTrace','-NightAuditLoot']
                 if stop:args.append('-NightRampStop')
+                if brake:args.append('-NightRampAbort')
                 if timing:args.append('-NightTiming')
+                if hitch:args.append('-NightRampHitch')
+                if late_wear and not host:args.append('-NightLateWear')
             if contested:args.append('-NightRampContested')
             if aim:args.append('-NightCrewAim')
             if ravine:args.append('-NightCrewRavine')
@@ -92,15 +95,32 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 assert not re.search('Fatal error:|Ensure condition failed|Ramp crew failed',raw)
                 [room]=[int(event.split('=')[1]) for event in events if event.startswith('socket=')]
                 [decision]=[row for row in events if row.startswith('decision ')]
-                contact=next(row for row in events if row.startswith('contact '))
+                contacts=[row for row in events if row.startswith('contact ')]
+                if late_wear and side=='guest':
+                    assert 'confirmed before wear' in events
+                    info['wear_delay_ms']=1250
+                if hitch and side=='guest':
+                    assert 'hitch before throttle' in events
+                    ticks=[float(dt) for dt,keys in re.findall(r'Night wheel \d+ [\d.]+ ([\d.]+) (\d+) ',raw) if int(keys)&1]
+                    assert ticks[0]>=.32 and sum(dt>=.08 for dt in ticks[1:12])>=5,ticks[:12]
+                    info['throttle_tick_ms']=round(ticks[0]*1000)
                 code=int(decision.split('call=')[1].split()[0])
-                assert (code<0)==stop and f'call={code} stop={int(stop)} ' in contact,events
                 assert info.setdefault('call',code)==code
+                if side=='guest' and not visible:assert 'rollback passed' in events
+                if brake:
+                    [report]=[row for row in events if row.startswith(f"cancelled server={int(side=='host')} ")]
+                    assert code>0 and 'speed=0.0' in report and all('stop=1' in c for c in contacts),events
+                    assert info.setdefault('socket',room)==room and f'Night chest loot {room} ' not in raw
+                    if side=='guest':assert 'brake on call' in events
+                    info[side]=events
+                    continue
+                assert contacts,(side,events)
+                contact=contacts[0]
+                assert (code<0)==stop and f'call={code} stop={int(stop)} ' in contact,events
                 when=lambda row:float(row.split('time=')[1].split()[0])
                 lead=round((when(contact)-when(decision))*1000)
                 assert lead>0,(side,lead,events)
                 info[side+'_lead_ms']=lead
-                if side=='guest' and not visible:assert 'rollback passed' in events
                 if stop:
                     [report]=[row for row in events if row.startswith(f"stopped server={int(side=='host')} ")]
                     assert info.setdefault('socket',room)==room and f'Night chest loot {room} ' not in raw
@@ -231,7 +251,7 @@ if __name__=='__main__':
     cli.add_argument('--publish',action='store_true',help='Validate the captured guest images and replace the local proof')
     cli.add_argument('--transit',action='store_true',help='Test a workshop, zipline and a moving train instead of elimination loot')
     cli.add_argument('--delay',type=int,default=55,help='One-way delay for --lag, from 1 to 200 milliseconds')
-    cli.add_argument('--hitch',action='store_true',help='Simulate two guest rendering stalls on the moving train')
+    cli.add_argument('--hitch',action='store_true',help='Stall the guest on the moving train or slow both peers during the ramp approach')
     cli.add_argument('--aim',action='store_true',help='Rapid guest ADS and crouched firing with both crouch bindings')
     cli.add_argument('--rejoin',action='store_true',help='Jump over the ravine, hold E midair and ride back to the foot of the line')
     cli.add_argument('--ravine',action='store_true',help='Use a mid-ride jump over the ravine in the network transit test')
@@ -240,10 +260,15 @@ if __name__=='__main__':
     cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
     cli.add_argument('--runup',type=int,default=1900,help='Approach distance in cm')
     cli.add_argument('--stop',action='store_true',help='Require an intact roof and a full second stopped against the rail')
+    cli.add_argument('--brake',action='store_true',help='Have the remote driver brake when the launch call arrives')
+    cli.add_argument('--late-wear',action='store_true',help='Delay panel wear on the driving client by 1.25 s')
     cli.add_argument('--timing',action='store_true',help='Suppress screenshots during the ramp ride')
     cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and at least one prize to be claimed before landing')
     options=cli.parse_args()
-    if (options.contested or options.stop or options.timing or options.runup!=1900) and options.ramp is None:
+    if options.late_wear and options.stop:cli.error('Delayed wear requires a launch')
+    if options.brake and (options.contested or options.stop or options.late_wear):
+        cli.error('Brake after a positive call on an untouched roof')
+    if (options.brake or options.contested or options.late_wear or options.stop or options.timing or options.runup!=1900) and options.ramp is None:
         cli.error('Ramp controls require --ramp')
     if options.stop and options.contested:cli.error('A stop needs an untouched chest')
     if options.ramp is not None and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish):
@@ -258,5 +283,5 @@ if __name__=='__main__':
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing,options.late_wear,options.brake)
     if options.publish:publish(options.tag,options.app)
