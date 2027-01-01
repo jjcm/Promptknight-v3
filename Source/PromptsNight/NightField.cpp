@@ -224,12 +224,9 @@ void FUI::GunRack(ANightFighter* Who)
         {
             const int Family=Who->StackAt(J);
             const bool Bounce=Family==Who->BounceStack;
-            const C Accent=Bounce?Lilac:Family>=Who->ShieldStack?Sea:Lime;
             Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Bounce?FNightFruit::Bunch:Who->PerStack),
                 U+75,V+14,16,Paper,Bold,Right);
-            SupplyGlyph(*Who,Family,0,U+42,V+40,Stack>0?34.:39.);
-            Text(Bounce?TEXT("Bounce"):Family==Who->ShellStack?TEXT("Shell"):Stack>0?TEXT("Nectar"):
-                Family>=Who->ShieldStack?TEXT("Shield"):TEXT("Health"),U+42,V+68,16,Accent,Bold,Center,74);
+            SupplyGlyph(*Who,Family,0,U+42,V+47,Stack>0?44.:50.);
         }
         if(Got)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
     }
