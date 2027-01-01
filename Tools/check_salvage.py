@@ -161,6 +161,13 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             else:
                 assert not figures,('headless renderer built a fracture',side)
             info[side]=markers
+        if chain:
+            def distance(side):
+                [metres]=[float(v.split('metres=')[1].split()[0]) for v in info[side] if v.startswith('chain landed metres=')]
+                return metres
+            host_metres,guest_metres=distance('host'),distance('guest')
+            assert min(host_metres,guest_metres)>=60 and abs(host_metres-guest_metres)<1,(host_metres,guest_metres)
+            info['chain_metres']={'host':host_metres,'guest':guest_metres}
         (dest/'audit.json').write_text(json.dumps(info,indent=2)+'\n')
     finally:
         for child in jobs:

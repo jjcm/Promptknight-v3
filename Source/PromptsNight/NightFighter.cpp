@@ -1076,9 +1076,11 @@ void ANightFighter::Pickup(ANightSupply* Item)
 void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
 {
     if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item))return;
-    // Walking through a refill never delays a gun pickup or a held swap.
-    const bool Passive=Item->Kind==Tonic || Item->Kind==Ammo;
-    if(!Passive && Now()<NextAction)return;
+    // Stowing a supply is not an activation. Let E, selection and click
+    // arrive in one frame without eating the click. Actual uses still
+    // obey NextAction, as do gun pickups and bots applying a loose shell.
+    const bool TakesAction=Gear.IsValidIndex(Item->Kind) || (Bot && Item->Kind==Armor);
+    if(TakesAction && Now()<NextAction)return;
     if(Trade!=NeedsHold(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
     // Class is not a slot, even for bots. A carried bottle can already occupy that key.
     int Key=FreeKey();
@@ -1098,7 +1100,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
         ReloadAt=HealAt=-20.f;
         Mallet=true;
     }
-    if(!Passive)NextAction=Now()+.17f;
+    if(TakesAction)NextAction=Now()+.17f;
 #if !UE_BUILD_SHIPPING
     if(Bot && Now()<TakeUntil)++RoomItems;
 #endif

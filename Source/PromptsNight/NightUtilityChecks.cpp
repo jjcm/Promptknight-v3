@@ -42,43 +42,53 @@ namespace
         FParse::Value(FCommandLine::Get(),TEXT("NightBearing="),Bearing);
         int Interval=46;
         FParse::Value(FCommandLine::Get(),TEXT("NightInterval="),Interval);
+        int Count=FNightFruit::Bunch;
+        FParse::Value(FCommandLine::Get(),TEXT("NightBoosts="),Count);
+        if(!FApp::UseFixedTimeStep() || Count<1 || Count>FNightFruit::Bunch || Interval<10 || Interval>90)
+            return Fail(TEXT("use -NightFly, 1-3 boosts and 10-90 ticks between clicks"));
+        // Nominal cues are at 30 Hz. Scale each to the actual engine tick
+        // so a higher rate tests the same inputs and elapsed time.
+        const double Rate=1./(FApp::GetFixedDeltaTime()*30.);
+        auto Cue=[&](int Tick){return FMath::RoundToInt(Tick*Rate);};
+        auto Click=[&](int Index){return Cue(26+Interval*Index);};
         const auto Look=FRotator(-77,Bearing,0);
         static const bool Film=FParse::Param(FCommandLine::Get(),TEXT("NightChainFilm"));
         static int Landed=INDEX_NONE;
         if(Film)
         {
-            const double Nearest=FMath::Min3(FMath::Abs(Frame-26),FMath::Abs(Frame-26-Interval),FMath::Abs(Frame-26-2*Interval));
+            double Nearest=1000.;
+            for(int I=0;I<Count;++I)Nearest=FMath::Min(Nearest,FMath::Abs(Frame-Click(I))/Rate);
             const double Tilt=FMath::Lerp(-77.,-18.,FMath::SmoothStep(1.,10.,Nearest));
             Pilot.SetControlRotation(FRotator(Tilt,Bearing,0));
             Capture(*FString::Printf(TEXT("chain%04d"),Frame));
             if(Landed!=INDEX_NONE)
             {
-                if(Frame>=Landed+25)FPlatformMisc::RequestExit(false);
+                if(Frame>=Landed+Cue(25))FPlatformMisc::RequestExit(false);
                 return;
             }
         }
         if(Frame==0)
         {
-            Hero.FruitBag={FNightFruit::BounceFlag+16,FNightFruit::BounceFlag+32,FNightFruit::BounceFlag+48};
+            for(int I=1;I<=Count;++I)Hero.FruitBag.Add(FNightFruit::BounceFlag+I*16);
             Hero.SyncStacks();
             if(!Film)Pilot.SetControlRotation(Look);
             Tap(Pilot,EKeys::Five);
             Input(Pilot,EKeys::W,IE_Pressed);
             Input(Pilot,EKeys::LeftShift,IE_Pressed);
         }
-        if(Frame==20)
+        if(Frame==Cue(20))
         {
             if(!Move->IsMovingOnGround() || Hero.HeldStack!=Hero.BounceStack)return Fail(TEXT("run-up"));
             Start=Hero.GetActorLocation();
             Input(Pilot,EKeys::SpaceBar,IE_Pressed);
         }
-        if(Frame==24)Input(Pilot,EKeys::SpaceBar,IE_Released);
-        if(Frame<24)return;
+        if(Frame==Cue(24))Input(Pilot,EKeys::SpaceBar,IE_Released);
+        if(Frame<Cue(24))return;
         const auto Here=Hero.GetActorLocation();
         const double Travel=FVector::Dist2D(Here,Start)*.01;
         const double Height=(Here.Z-Start.Z)*.01;
         Peak=FMath::Max(Height,Peak);
-        if(Frame==26 || Frame==26+Interval || Frame==26+2*Interval)
+        if(Launched<Count && Frame==Click(Launched))
         {
             if(!Move->IsFalling() || (Launched && !Hero.CableJump))return Fail(TEXT("landed before chain"));
             Pilot.SetControlRotation(Look);
@@ -86,10 +96,10 @@ namespace
             ++Launched;
             UE_LOG(LogTemp,Display,TEXT("Utility chain click=%d distance=%.2f height=%.2f velocity=%.1f remaining=%d"),
                 Launched,Travel,Height,Move->Velocity.Z,Hero.FruitBag.Num());
-            if(Hero.FruitBag.Num()!=3-Launched || (Launched<3 && Hero.HeldStack!=Hero.BounceStack))
+            if(Hero.FruitBag.Num()!=Count-Launched || (Launched<Count && Hero.HeldStack!=Hero.BounceStack))
                 return Fail(TEXT("chain receipt"));
         }
-        if(Frame==30 || Frame==30+Interval || Frame==30+2*Interval)
+        if(Launched && Frame==Click(Launched-1)+Cue(4))
         {
             if(!Hero.CableJump || Move->Velocity.Z<900. || Move->Velocity.Size2D()>2250.)return Fail(TEXT("chain impulse"));
             Protected=true;
@@ -103,13 +113,13 @@ namespace
         {
             UE_LOG(LogTemp,Display,TEXT("Utility landing frame=%d clicks=%d travel=%.2f peak=%.2f hp=%d shield=%d"),
                 Frame,Launched,Travel,Peak,Hero.Health,Hero.Shield);
-            if(Hero.CableJump || Hero.Health!=100 || Hero.Shield!=100 || Launched!=3 ||
-                Hero.HoldingSupply() || Hero.ActiveRow()!=NightRules::Rifle || Travel<60.)return Fail(TEXT("chain landing"));
+            if(Hero.CableJump || Hero.Health!=100 || Hero.Shield!=100 || Launched!=Count ||
+                Hero.HoldingSupply() || Hero.ActiveRow()!=NightRules::Rifle || Travel<20.*Count)return Fail(TEXT("chain landing"));
             UE_LOG(LogTemp,Display,TEXT("Utility traversal passed"));
             Landed=Frame;
             if(!Film)FPlatformMisc::RequestExit(false);
         }
-        if(Frame>390)return Fail(TEXT("no landing"));
+        if(Frame>Cue(390))return Fail(TEXT("no landing"));
     }
 }
 
@@ -128,7 +138,9 @@ void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionR
             Tap(Pilot,EKeys::E);
             break;
         case 1:
-            if(Hero.Shells!=1 || Elapsed<.45f)return;
+            // Select and click on the first frame the item reaches the guest.
+            if(Hero.Shells!=1)return;
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew shell received seconds=%.3f"),Elapsed);
             if(Hero.Shield!=50 || Hero.StackAt(3)!=Hero.ShellStack)return Fail(TEXT("guest shell auto-used"));
             Tap(Pilot,EKeys::Four);
             Tap(Pilot,EKeys::LeftMouseButton);
@@ -219,6 +231,7 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         Hero.Shield=30;
         Spawn(Armor);
     }
+    if(Frame==66)Capture(TEXT("PickOrUse"));
     if(Frame==70)
     {
         Press(EKeys::E);
@@ -258,17 +271,15 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         Spawn(FNightFruit::FirstKind);
         Hero.Health=20;
     }
+    if(Frame==170)Capture(TEXT("PickFruit"));
     if(Frame==175)
     {
         Press(EKeys::E);
         if(Loot.IsValid() || Hero.Health!=20 || Hero.FruitBag.Num()!=1)return Fail(TEXT("pack loose fruit"));
         Press(EKeys::Q);
         if(Hero.ActiveRow()!=4 || Hero.Health!=20)return Fail(TEXT("Q select"));
-    }
-    if(Frame==186)
-    {
         Press(EKeys::LeftMouseButton);
-        if(Hero.Health!=45 || Hero.HoldingSupply())return Fail(TEXT("fruit click"));
+        if(Hero.Health!=45 || Hero.HoldingSupply())return Fail(TEXT("immediate fruit click"));
         Spawn(Tonic);
     }
     if(Frame==204)
@@ -314,6 +325,28 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
     if(Frame==470)
     {
         if(!Loot.IsValid() || Hero.HealAt>=0 || Hero.Health!=94 || Hero.Tonics)return Fail(TEXT("walk away from Nectar"));
+        Hero.SetActorLocation(Floor+FVector(0,0,92),false,nullptr,ETeleportType::TeleportPhysics);
+        Move->StopMovementImmediately();
+    }
+    if(Frame==480)
+    {
+        // Another player can take the bottle while the first player
+        // drinks from it. Only one of them may get the item or the heal.
+        Press(EKeys::B);
+        if(!Loot.IsValid() || Hero.HealAt<0)return Fail(TEXT("begin contested Nectar"));
+        const FVector Spot=Floor+FVector(160,0,92);
+        auto* Other=Hero.GetWorld()->SpawnActor<ANightFighter>(Spot,FRotator::ZeroRotator);
+        if(!Other)return Fail(TEXT("contested spawn"));
+        Other->Enter(TEXT("collector"),TEXT("Collector"),TEXT("sol"),false,51);
+        Other->SetActorLocation(Spot,false,nullptr,ETeleportType::TeleportPhysics);
+        Other->Gliding=false;
+        Other->Pickup(Loot.Get());
+        if(Other->Tonics!=1 || Loot.IsValid())return Fail(TEXT("competing E"));
+        Other->Destroy();
+    }
+    if(Frame==550)
+    {
+        if(Hero.HealAt>=0 || Hero.Health!=94 || Hero.Tonics)return Fail(TEXT("duplicate ground heal"));
         for(auto& S:Hero.Gear)S.Equipped=false;
         Hero.Mallet=true;
         Hero.Health=100;Hero.Shield=45;Hero.Shells=2;
@@ -321,13 +354,13 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         Press(EKeys::G);
         if(Hero.Shells!=1 || Hero.Shield!=95)return Fail(TEXT("quick shell"));
     }
-    if(Frame==485)
+    if(Frame==565)
     {
         Press(EKeys::Five);
         Press(EKeys::LeftMouseButton);
         if(Hero.Shells || Hero.Shield!=100 || !Hero.Mallet || Hero.HoldingSupply())return Fail(TEXT("hammer fallback"));
     }
-    if(Frame==500)
+    if(Frame==580)
     {
         // Force a full five-slot death, including both fruit effects, a
         // complete bush and two shells. Ordinary bots may eat theirs first.
@@ -351,7 +384,7 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
         }
         if(Shells!=2 || Berries!=3 || Fruit!=3 || Hero.Shells || !Hero.FruitBag.IsEmpty() || Hero.HoldingSupply())
             return Fail(TEXT("supply scatter"));
-        UE_LOG(LogTemp,Display,TEXT("Utility controls passed chest, B, E, clicks, reorder, drop, wheel, Q, timed and interrupted Nectar, quick shell, hammer fallback, mixed death drops"));
+        UE_LOG(LogTemp,Display,TEXT("Utility controls passed chest, B, E, clicks, reorder, drop, wheel, Q, timed, interrupted and contested Nectar, quick shell, hammer fallback, mixed death drops"));
         FPlatformMisc::RequestExit(false);
     }
 }

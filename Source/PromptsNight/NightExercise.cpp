@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "NightUse.h"
 #include "NightHunt.h"
 #include "NightBounce.h"
 #include "NightSurface.h"
@@ -29,8 +30,6 @@
 #include "Engine/Texture2D.h"
 
 #if !UE_BUILD_SHIPPING
-void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionRef<void(const TCHAR*)> Capture);
-void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,int Frame,TFunctionRef<void(const TCHAR*)> Capture);
 #include "RenderTimer.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/ConfigCacheIni.h"
@@ -220,6 +219,8 @@ bool ANightIsland::CheckGuestReturn()
     return !Restoring;
 }
 
+void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionRef<void(const TCHAR*)> Capture);
+void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,int Frame,TFunctionRef<void(const TCHAR*)> Capture);
 bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
 #include "ReefGeometry.h"
 #include "Components/BoxComponent.h"
@@ -2263,7 +2264,23 @@ void ANightPilot::Exercise(float Dt)
             if(Frame==220)
             {
                 if(F->Health>=100 || !Move->IsMovingOnGround())return Fail(TEXT("second landing"));
-                UE_LOG(LogTemp,Display,TEXT("Bounce passed three berries, protected hp=100 next hp=%d"),F->Health);
+                // B throws straight from the plant. Stowing afterwards
+                // takes only the missing berry and leaves one for a teammate.
+                bool Direct=false;
+                for(const auto& Root:Match->Island->Orchard.Beds)
+                {
+                    if(Root.Id<0 || !Root.Bounce || Match->Island->Orchard.Remaining(*Match,Root.Id)!=3)continue;
+                    F->SetActorLocation(Root.Reach()+FVector(80,0,10),false,nullptr,ETeleportType::TeleportPhysics);
+                    if(FNightUse(*F).Fruit.Id!=Root.Id)continue;
+                    Key(EKeys::B);Key(EKeys::B,IE_Released);
+                    if(F->SupplyAt(4)!=-2 || FNightFruit::Near(*F).Available!=2)return Fail(TEXT("direct throw"));
+                    Key(EKeys::E);Key(EKeys::E,IE_Released);
+                    if(F->SupplyAt(4)!=-3 || FNightFruit::Near(*F).Available!=1)return Fail(TEXT("one left for teammate"));
+                    Direct=true;
+                    break;
+                }
+                if(!Direct)return Fail(TEXT("no direct bush"));
+                UE_LOG(LogTemp,Display,TEXT("Bounce passed three berries, protected hp=100 next hp=%d, direct bush throw and top-up"),F->Health);
                 FPlatformMisc::RequestExit(false);
             }
             return;

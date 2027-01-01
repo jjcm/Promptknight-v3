@@ -94,7 +94,7 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | R | Reload |
 | G or H | Use the first health item in slot order, or the first shield item at full health |
 | Middle mouse button | Place a party marker in the world or on the map |
-| Hold Tab | Hover to compare guns. Click to drop a gun or spare rounds, or use or drop one supply. Release Tab to return to play. |
+| Hold Tab | Drag to reorder. Hover to use or drop items, inspect guns or share ammo. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
 
@@ -114,7 +114,7 @@ Press **E** to pack ripe fruit, Nectar or Shell shields, even at full health or 
 
 Each purple bush grows **three Bounceberries**. Press **E** to fill your stack. Spare berries stay on the bush. **B** throws one straight from the plant or ground. Select the stack with its number, **Q** or the wheel. Left-click to throw one where you aim. For distance, run, jump, aim down and click. Keep moving and click again on the descent to chain boosts before touching down. With no movement, a throw at your feet launches you straight up. Within 6.5 m, the pulse pushes you, allies and opponents away from the impact. Solid cover blocks the pulse. The pulse does no damage. Sparkles mean your next landing is protected, even over a cliff. Later falls hurt as usual. **G** and **H** leave this stack alone.
 
-After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
+After 12 seconds without damage, your shield gains one point per second up to 25. Shield fruit and Shell shields can take you to 100.
 
 Press **G** or **H** to use the first health item in slots 1–5. At full health this looks for shield fruit or a Shell shield instead. Move fruit ahead of Nectar for an instant heal. To restore shield while wounded, select its slot and left-click. The portraits show the fruit in the stack. **Eat** and **Drop** each take one fruit, starting with the first portrait in the summary. Every variety in that stack restores the same amount to the same meter.
 
@@ -122,7 +122,7 @@ Hold **Tab** and use **Up / Down** to browse. **Enter** draws the highlighted gu
 
 Drag any gun or stack onto a numbered row to move it or swap places. Release outside the rack, right-click or press **Escape** to cancel. Different models of the same class can occupy separate slots. The ammo panel shows all five reserves and lets you drop rounds for teammates. Hover a row or select it with the arrow keys to see actions and a summary on the right. Click the row, select **Details** or press **I** to toggle a full comparison on the left. Each time you open the inventory the left side starts clear. Hover an ammo class to share rounds. Click **Drop gun** to share a weapon. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** restores up to 55 HP after 2.05 seconds. Restorative fruit gives up to 25 HP or shield instantly. The preview shows what each item would restore at your current health and shield. **Drop** puts one fruit, bottle or shell on the ground. You can pick your dropped bottle back up with **E** if you have space.
 
-Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops the gun with its loaded magazine and upgrades. The shared reserve goes with the last gun of that class. You switch to the next gun you own or to Tidebreaker when your rack is empty.
+Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops a single supply when you have one in hand. With a gun in hand, **Z** drops the gun with its loaded magazine and upgrades. The shared reserve goes with the last gun of that class. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 
 ## Rescue and results
 
