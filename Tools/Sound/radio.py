@@ -25,7 +25,7 @@ def measure(path, filters):
     info = json.JSONDecoder().raw_decode(log[log.rindex('{'):])[0]
     return float(info['input_i']), float(info['input_tp'])
 
-def build(folder, title):
+def build(folder, title, output=DEST):
     music = folder / 'masters' / (title + '.wav')
     speech = folder / 'fal' / (title.lower() + '.mp3')
     with wave.open(str(music)) as song:
@@ -41,9 +41,9 @@ def build(folder, title):
     # Short links leave space for the first verse on vocal tracks.
     if not 3 < link < 16:
         raise ValueError('Unexpected link duration')
-    # Foil's vocal starts at 3.8 s. Let the station ID play dry for a beat
-    # so the music is back at full volume before the first line.
-    lead_ms = 1250 if title == 'Foil' else 0
+    # The mashup's first lyric starts 3.8 s into the master. Allow the DJ
+    # and the whole 1.25 s volume ramp to finish before the first word.
+    lead_ms = max(0, round((link + 1.1 - 3.8)*1000)) if title == 'Foil' else 0
     length += lead_ms/1000
     bed = 'highpass=f=42,equalizer=f=2300:t=o:w=1.6:g=-1.4'
     booth = ('aresample=48000,highpass=f=115,lowpass=f=10800,'
@@ -59,7 +59,7 @@ def build(folder, title):
            f"afade=t=out:st={link-0.037:.4f}:d=0.035,adelay=180:all=1[voice];"
            "[bed][voice]amix=inputs=2:duration=first:normalize=0,"
            "alimiter=limit=0.74:attack=5:release=90:level=false:latency=1[out]")
-    out = DEST / ('Slop'+title+'.wav')
+    out = output / ('Slop'+title+'.wav')
     ff('-i', music, '-i', speech, '-filter_complex', mix, '-map','[out]',
        '-ar','48000','-ac','2','-c:a','pcm_s16le',out)
     with wave.open(str(out)) as show:
@@ -72,8 +72,9 @@ def build(folder, title):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('folder', type=Path)
+    cli.add_argument('--output', type=Path, default=DEST, help='Write WAVs here for auditioning before import')
     cli.add_argument('--only', nargs='+', choices=TITLES, help='Mix only these programs')
     args = cli.parse_args()
-    DEST.mkdir(parents=True, exist_ok=True)
+    args.output.mkdir(parents=True, exist_ok=True)
     for item in args.only or TITLES:
-        build(args.folder, item)
+        build(args.folder, item, args.output)

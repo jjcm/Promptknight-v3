@@ -11,6 +11,14 @@ class FJsonObject;
 class UTexture2D;
 class FNightTunnel;
 struct FNightWeaponLog;
+enum class ENightAssetIssue : uint8;
+
+struct FNightSkinRetry
+{
+    double At=0.;
+    int Attempts=0;
+    FString Notice;
+};
 
 // Angles remain unwrapped during a drag so even a full revolution between
 // packets moves in the right direction. Use the local clock for smoothing.
@@ -90,7 +98,12 @@ public:
     const FNightJob* LabItem(const FString& Key) const { return MayUseLab()?LabCatalog.Find(Key):nullptr; }
     UTexture2D* LabPortrait(const FString& Key);
     bool LabLoading() const {return LoadingLab;}
-    bool LabFailed(const FString& Key) const {return RetryAssets.FindRef(Key)>FPlatformTime::Seconds();}
+    bool LabFailed(const FString& Key) const
+    {
+        const auto* Retry=RetryAssets.Find(Key);
+        return Retry && Retry->At>FPlatformTime::Seconds();
+    }
+    FString SkinNotice() const;
     void DrawSkin();
     void CancelSkin(const FString& Id);
     void Refresh();
@@ -186,7 +199,7 @@ private:
     FString ReadOpponent(const Json& Object);
     void Install(const FNightJob& Item);
     void Retrieve(FNightJob Item,bool Photo,bool Network=false);
-    void Received(FNightJob Item,bool Photo,bool Valid,bool Network);
+    void Received(FNightJob Item,bool Photo,ENightAssetIssue Issue,bool Network,int HttpCode,int Size);
     void InstallResults(ANightPilot& Local);
     void PumpSession(ANightPilot& Local,ANightState& State);
     void NewReservation(const Json& Match);
@@ -206,7 +219,7 @@ private:
     FString ReturningSkin;
     bool IsRematch=false;
     TSet<FString> Verified,RetiredTrials,ClearedTrials;
-    TMap<FString,double> RetryAssets;
+    TMap<FString,FNightSkinRetry> RetryAssets;
     FString Auth,LinkSecret,StagedId,StagedName,Ticket,Failure,NewJob,NewPrompt;
     TSet<FString> Downloading;
     FString ReservedSkin,PendingEquip,BlenderPick;

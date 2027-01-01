@@ -218,17 +218,35 @@ int ANightBuggy::Riders() const
 bool ANightBuggy::CanUse(const ANightFighter& F) const
 {
     const int Index=FreeSeat();
-    if(Index==INDEX_NONE || HP<=0 || Air || FMath::Abs(Pace)>400.f || !F.Alive() || F.Gliding || F.Staged || F.Ride || F.HandsBusy() ||
-       F.SlideProgress()>=0 || F.SwingPhase()>=0 || F.GetCharacterMovement()->IsFalling())return false;
+    if(Index==INDEX_NONE || HP<=0 || !F.Alive() || F.Gliding || F.Staged || F.Ride || F.HandsBusy() ||
+       F.SlideProgress()>=0 || F.SwingPhase()>=0)return false;
     const V From=F.GetActorLocation();
     const V Local=GetActorTransform().InverseTransformPosition(From)-Nose;
-    if(FMath::Abs(Local.Z)>125. || DoorGap2(GetActorTransform(),Local,NightCabin::Bounds(Capacity))>FMath::Square(146.))return false;
+    // The standing capsule's center is above the door test on the roof.
+    // Measure the lower cap against the tilted top of the actual hull.
+    // Accept a small suspension / replication gap, including the landing frame.
+    const V Bounds=NightCabin::Bounds(Capacity);
+    const auto* Capsule=F.GetCapsuleComponent();
+    const double Radius=Capsule->GetScaledCapsuleRadius();
+    const V Cap=Local-GetActorTransform().InverseTransformVectorNoScale(V::UpVector)*
+        (Capsule->GetScaledCapsuleHalfHeight()-Radius);
+    const bool Roof=FMath::Abs(Cap.X)<=Bounds.X+8. && FMath::Abs(Cap.Y)<=Bounds.Y+8. &&
+        FMath::Abs(Cap.Z-Radius-Bounds.Z)<=14.;
+    if(!Roof && (Air || F.GetCharacterMovement()->IsFalling() || FMath::Abs(Local.Z)>125. ||
+        DoorGap2(GetActorTransform(),Local,Bounds)>FMath::Square(146.)))return false;
     FCollisionQueryParams Filter(SCENE_QUERY_STAT(NightBoard),false,&F);
     Filter.AddIgnoredActor(this);
     return !GetWorld()->LineTraceTestByChannel(From,SeatAt(Index).GetLocation(),ECC_Visibility,Filter);
 }
+ANightBuggy* ANightBuggy::Underfoot(const ANightFighter& F)
+{
+    auto* Base=Cast<UPrimitiveComponent>(F.GetMovementBaseObject());
+    auto* Car=Base?Cast<ANightBuggy>(Base->GetOwner()):nullptr;
+    return IsValid(Car) && Car->CanUse(F)?Car:nullptr;
+}
 ANightBuggy* ANightBuggy::Nearby(const ANightFighter& F)
 {
+    if(auto* Car=Underfoot(F))return Car;
     ANightBuggy* Best=nullptr;
     double D=FMath::Square(480.);
     for(TActorIterator<ANightBuggy> It(F.GetWorld());It;++It)

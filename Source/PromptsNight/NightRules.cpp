@@ -29,7 +29,8 @@ void FNightGunfire::Hear(FVector Offset,float Time)
     if(Range<=NightRules::DistantShot || Range>NightRules::ShotRange || Offset.SizeSquared2D()<100.)return;
     const double Angle=Offset.Rotation().Yaw;
     Bursts.RemoveAll([Time](const FNightBearing& S){return Time-S.At>=NightRules::ShotLife;});
-    const float Strength=float(1.-.54*FMath::SmoothStep(4800.,double(NightRules::ShotRange),Range));
+    const float Distance=float((Range-NightRules::DistantShot)/(NightRules::ShotRange-NightRules::DistantShot));
+    const float Strength=1.f-.8f*FMath::Pow(Distance,.8f);
     // Merge repeated fire, also across north, so an SMG produces one pulse.
     for(auto& S:Bursts)
         if(FMath::Abs(FMath::FindDeltaAngleDegrees(S.Yaw,Angle))<18.)

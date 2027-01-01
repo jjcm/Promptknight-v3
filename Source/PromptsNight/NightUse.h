@@ -26,6 +26,9 @@ struct FNightUse
         if(Fighter.Downed)return;
         Patient=Fighter.ReviveTarget();
         if(Patient)return;
+        // Loot under the chassis should not steal E from the rider on top.
+        Car=ANightBuggy::Underfoot(Fighter);
+        if(Car)return;
         Van=ANightAmbulance::Nearby(Fighter);
         if(Van)return;
         Chest=ANightChest::Nearby(Fighter);

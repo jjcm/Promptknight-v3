@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,6 +51,10 @@ func TestLocalRehearsal(t *testing.T) {
 		}
 		users = append(users, obj{"id": p.ID, "username": p.Name, "email": p.Name + "@example.test", "token": token})
 	}
+	// Exercise the real client, including the cache between the two fetches.
+	// Only synthetic loopback accounts and the disposable private trial use this.
+	interruptSkin := os.Getenv("PK_INTERRUPT_SKIN") == "1"
+	var bundles, portraits atomic.Int32
 	var unavailableUntil atomic.Int64
 	interrupt := os.Getenv("PK_INTERRUPT_RELAY") == "1"
 	outage := 1300 * time.Millisecond
@@ -66,6 +71,33 @@ func TestLocalRehearsal(t *testing.T) {
 		if r.URL.Path == "/v1/relay" && time.Now().UnixMilli() < unavailableUntil.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
+		}
+		if interruptSkin && r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/skins/") {
+			switch filepath.Base(r.URL.Path) {
+			case "skin":
+				if bundles.Add(1) == 1 {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				if r.Header.Get("Cache-Control") != "no-cache" {
+					t.Error("bundle retry did not request revalidation")
+				}
+			case "portrait":
+				if portraits.Add(1) == 1 {
+					rec := httptest.NewRecorder()
+					a.h.ServeHTTP(rec, r)
+					buf := rec.Body.Bytes()
+					if rec.Code != 200 || len(buf) < 16 {
+						t.Error("expected a valid portrait before fault injection")
+						w.WriteHeader(http.StatusBadGateway)
+						return
+					}
+					w.Header().Set("X-Checksum-SHA256", rec.Header().Get("X-Checksum-SHA256"))
+					buf[len(buf)-1] ^= 1
+					_, _ = w.Write(buf)
+					return
+				}
+			}
 		}
 		// The development libwebsockets client sends the host without
 		// the ephemeral port. Canonicalize just this loopback origin.
@@ -99,6 +131,9 @@ func TestLocalRehearsal(t *testing.T) {
 	for {
 		select {
 		case <-done:
+			if interruptSkin && (bundles.Load() != 2 || portraits.Load() != 2) {
+				t.Fatalf("expected one recovery per file, got %d bundle and %d portrait requests", bundles.Load(), portraits.Load())
+			}
 			if os.Getenv("PK_CHECK_WEAPONS") == "1" {
 				var users, bots, versions, slots, tags, ai, damage, score int
 				err = a.db.QueryRow(`SELECT count(*),coalesce(sum(bots),0),count(DISTINCT build),coalesce(sum(r.eliminations),0)

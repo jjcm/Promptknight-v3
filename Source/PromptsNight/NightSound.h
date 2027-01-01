@@ -52,7 +52,7 @@ public:
             !Broadcast && FieldVoices.IsEmpty() && Reports.IsEmpty() && Trails.IsEmpty() && Delayed.IsEmpty();
     }
     bool ListeningToField() const {return Active && !ReportMuted && Focus.IsValid() && EffectsGain>0.f;}
-    bool PlayingRadio() const;
+    bool PlayingRadio(int Expected=INDEX_NONE) const;
     void FinishBounce();
     void AudioProof(ANightFighter& Hero);
 #endif

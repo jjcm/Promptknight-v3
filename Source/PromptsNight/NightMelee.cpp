@@ -111,10 +111,11 @@ float ANightFighter::SwingPhase() const
 
 void ANightFighter::SelectTool(bool Equip)
 {
-    if(!HasAuthority() || !Armed() || HandsBusy() || SwapAt>=0 || SwingPhase()>=0 || PendingBlow)return;
+    if(!HasAuthority() || !Armed() || HandsBusy() || SwingPhase()>=0 || PendingBlow)return;
     if(Equip==Mallet || (!Equip && (!Gear.IsValidIndex(Gun) || !Gear[Gun].Equipped)))return;
     HeldStack=HeldKind=INDEX_NONE;
     Mallet=Equip;
+    SwapAt=-20.f; // Cancel the draw, preserving NextShot for both guns and swings.
     IsAiming=Holding=false;
     ReloadAt=HealAt=-20.f;
     ForceNetUpdate();

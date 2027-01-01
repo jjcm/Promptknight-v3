@@ -9,6 +9,7 @@
 #include "NightMode.h"
 #include "NightRules.h"
 #include "NightSound.h"
+#include "NightRadio.h"
 #include "NightSupply.h"
 #include "ProceduralMeshComponent.h"
 #include "NightIsland.h"
@@ -231,6 +232,15 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     NextPhoto=TestClock+Wait;
     if(FParse::Param(FCommandLine::Get(),TEXT("NightHonk")))
     {
+        FString Cue;
+        int Expected=INDEX_NONE;
+        if(FParse::Value(FCommandLine::Get(),TEXT("NightRadioCue="),Cue))
+        {
+            for(int I=0;I<NightRadio::Count;++I)
+                if(Cue==NightRadio::Songs[I])Expected=I;
+            if(Expected==INDEX_NONE)return Fail(TEXT("unknown radio cue"));
+        }
+        const bool Listen=Expected!=INDEX_NONE || FParse::Param(FCommandLine::Get(),TEXT("NightRadioListen"));
         auto Click=[&](bool Press)
         {
             FInputKeyEventArgs Args{};
@@ -250,6 +260,17 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
         }
         else if(TestStep==3)
         {
+            if(Expected!=INDEX_NONE)
+            {
+                // Wait for the requested opening song on the normal station clock.
+                // This exercises the real driver controls without forcing a playback override.
+                const uint32 Start=uint32(NightRules::Now(GetWorld()));
+                if((uint32(State->Seed)+Start)%NightRadio::Count!=uint32(Expected))
+                {
+                    NextPhoto=TestClock+.05f;
+                    return;
+                }
+            }
             Tap(EKeys::E);
             if(!Hero->Ride || Hero->Ride->Driver!=Hero || Hero->Ride->Seats()!=2)return Fail(TEXT("driver seat"));
             Car=Hero->Ride.Get();
@@ -260,14 +281,22 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             FieldControls(.016f);
             Car->SendFrame();
             if(Car->Motor.Keys!=ANightBuggy::Horn)return Fail(TEXT("driver tap missing from network frame"));
-            NextPhoto=TestClock+(FParse::Param(FCommandLine::Get(),TEXT("NightRadioListen"))?14.f:.55f);
+            NextPhoto=TestClock+(Expected!=INDEX_NONE?17.f:Listen?14.f:.55f);
         }
         else if(TestStep==4)
         {
             if(!Car || (Car->Motor.Keys&ANightBuggy::Horn) || Hero->Performance.Shots)
                 return Fail(TEXT("tap release or unintended driver attack"));
-            if(FParse::Param(FCommandLine::Get(),TEXT("NightRadioListen")) &&
-               !GetWorld()->GetSubsystem<UNightSound>()->PlayingRadio())return Fail(TEXT("car radio did not play"));
+            if(Listen)
+            {
+                auto* Sound=GetWorld()->GetSubsystem<UNightSound>();
+                if(!Sound || !Sound->PlayingRadio(Expected))return Fail(TEXT("car radio did not play expected cue"));
+                if(Expected!=INDEX_NONE)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Night radio verified %s"),*Cue);
+                    Sound->FinishBounce();
+                }
+            }
             Click(true);
             NextPhoto=TestClock+.72f;
         }

@@ -34,9 +34,9 @@ FVector2D BoundChart(FVector2D Center,double Width)
 }
 }
 
-void FNightChartView::Place(FVector2D Lo,FVector2D Hi,bool Large,bool Selecting,FVector2D& Center,double& Width)
+void FNightChartView::Place(FVector2D Lo,FVector2D Hi,bool Large,bool Selecting,bool FreeMini,FVector2D& Center,double& Width)
 {
-    if(!Large || Selecting!=Planning)Pinned=0.;
+    if(Large!=Big || Selecting!=Planning || (!Large && !FreeMini))Pinned=0.;
     Frame.Lo=Lo;
     Frame.Hi=Hi;
     Visible=true;
@@ -46,6 +46,7 @@ void FNightChartView::Place(FVector2D Lo,FVector2D Hi,bool Large,bool Selecting,
     {
         // Three detents double the scale. Keep following the glider on descent.
         Width=FMath::Clamp(Width*FMath::Exp2(-Steps/3.),7500.,double(NightRules::MapWidth));
+        if(Pinned>0.)Center=PinnedEye;
     }
     else if(Pinned>0.)
     {
@@ -62,6 +63,7 @@ void FNightChartView::Zoom(FVector2D At,int Wheel)
     if(!Big)
     {
         Steps=FMath::Clamp(Steps+Wheel,-6,6);
+        if(Steps<=0)Pinned=0.;
         return;
     }
     // Zoom about the pointer on the big chart. Only the shore can move it.
@@ -70,6 +72,22 @@ void FNightChartView::Zoom(FVector2D At,int Wheel)
     const FVector2D From=Pinned>0.?PinnedEye:Eye;
     Pinned=FMath::Clamp(Old*FMath::Exp2(-Wheel/3.),15000.,double(NightRules::MapWidth));
     PinnedEye=BoundChart(From+FVector2D(.5-UV.Y,UV.X-.5)*(Old-Pinned),Pinned);
+}
+
+bool FNightChartView::CanPan() const
+{
+    return Visible && (Big?(Pinned>0. && Pinned<NightRules::MapWidth):Steps>0);
+}
+
+void FNightChartView::Pan(FVector2D Delta)
+{
+    if(!CanPan())return;
+    // Grab the terrain under the cursor. North is +X in world space.
+    // Accumulate mouse events without changing the last drawn projection.
+    const FVector2D Shift=Delta/(Frame.Hi-Frame.Lo);
+    const FVector2D From=Pinned>0.?PinnedEye:Eye;
+    if(!Big)Pinned=Span;
+    PinnedEye=BoundChart(From+FVector2D(Shift.Y,-Shift.X)*Pinned,Pinned);
 }
 
 void ANightHUD::DrawHUD()

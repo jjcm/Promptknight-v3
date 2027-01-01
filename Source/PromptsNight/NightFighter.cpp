@@ -620,7 +620,7 @@ void ANightFighter::Cycle(int Slot,bool RedirectDraw)
 {
     if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped ||
        (Gun==Slot && !Mallet && !HoldingSupply()) || (SwapAt>=0 && !RedirectDraw) || PendingBlow || SwingPhase()>=0)return;
-    // A new inventory choice replaces the draw in progress. Restart the
+    // A new player choice replaces the draw in progress. Restart the
     // entire draw interval before the newly selected gun can fire.
     if(Mallet || HoldingSupply())Holding=BufferedPress=false;
     HeldStack=HeldKind=INDEX_NONE;

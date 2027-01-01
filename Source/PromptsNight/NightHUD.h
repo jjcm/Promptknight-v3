@@ -21,8 +21,10 @@ struct FNightChartView
     int Steps=0;
     bool Visible=false,Big=false,Planning=false;
 
-    void Place(FVector2D Lo,FVector2D Hi,bool Large,bool Selecting,FVector2D& Center,double& Width);
+    void Place(FVector2D Lo,FVector2D Hi,bool Large,bool Selecting,bool FreeMini,FVector2D& Center,double& Width);
     void Zoom(FVector2D At,int Wheel);
+    bool CanPan() const;
+    void Pan(FVector2D Delta);
     FVector2D Spot(FVector2D UV) const {return Eye+FVector2D(.5-UV.Y,UV.X-.5)*Span;}
 };
 UCLASS()

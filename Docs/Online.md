@@ -55,9 +55,11 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-0.9.0 uses `wire=14` and the Unreal handshake `0.9.0`. The service supports both 0.8.9 and 0.9.0 with separate 100-fighter pools. Update everyone in your party before you queue. The routes, collision surface and shotgun effects changed together.
+0.9.1 uses `wire=15` and the Unreal handshake `0.9.1`. Supply selection and midair boosts changed how clients communicate with the host. The service keeps earlier versions in separate 100-fighter pools. Update everyone in your party before you queue.
 
 If an established relay connection drops, keep the game open. The client tries to reclaim its seat for up to 17 seconds. When the host is reconnecting, the lobby reports `hostAway` to the other players. A host who quits or exits the game entirely can’t resume that match.
+
+To test skin download recovery, run `.venv/bin/python -Bu Server/ops/playtest.py recovery_skin --loopback --clients 1 --party 1 --render 0 --mode onlinesolo --imperfect-trial --interrupt-skin`. The isolated service returns a temporary model error, then a damaged portrait. The client must reject both, recover the verified trial and finish the match. The player log records the affected asset, HTTP status, byte counts and attempt number.
 
 To check a temporary outage on a local relay, run `.venv/bin/python -Bu Server/ops/playtest.py recovery --loopback --clients 4 --party 4 --render 0 --interrupt-relay`. The test interrupts the host first, then a teammate, and verifies both seats reconnect and finish. The default outage is 1.3 seconds per seat. Add `--relay-outage-ms 8000` for a longer interruption after the squad drop. In the four-client loopback run, each interrupted seat reconnected on its seventh attempt and all four clients finished. The two uninterrupted players kept their connections.
 

@@ -297,8 +297,10 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Eye=Zone.Center;
     }
     else Span=FMath::Lerp(Cartography::FootSpan,110000.,FMath::SmoothStep(1200.,15000.,Above));
-    H.ChartView.Place(Map({X,Y}),Map({X+W,Y+W}),Big,Planning,Eye,Span);
+    H.ChartView.Place(Map({X,Y}),Map({X+W,Y+W}),Big,Planning,P.MiniHeld,Eye,Span);
+    const bool Panning=H.ChartView.CanPan();
     if(CanPick && (Big || P.MiniHeld))Tap(TEXT("mark"),X,Y,W,W);
+    else if(Big && Panning)Tap(TEXT("pan"),X,Y,W,W);
     const double Scale=W/Span,Grain=Span/W,Zoom=Span/Breadth;
     auto Chart=[&](Point World)
     {
@@ -941,7 +943,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         {
             Box(X-4,Y-32,W+8,28,Tint(Night,.94),6);
             Text(Metres(Span),X+5,Y-18,16,Sea,Bold,Left,65);
-            Text(TEXT("Scroll zoom  ·  M3 ping"),X+W-5,Y-18,14,Paper,Bold,Right,W-78);
+            Text(Panning?TEXT("Drag pan  ·  M3 ping"):TEXT("Scroll zoom  ·  M3 ping"),X+W-5,Y-18,14,Paper,Bold,Right,W-78);
         }
         Cut(X+.5*W-9,Y-4,18,17,Tint(Night,.92),0,4);
         Box(X-3,Bottom+31,W+6,42,Tint(Night,.76),10);
@@ -1011,7 +1013,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         }
         if(CanPick)
         {
-            Text(Group?TEXT("Pick a spot for your party."):TEXT("Click the map to choose a spot."),CX,Y+644,20,Paper,Bold,Left,CW);
+            Text(Panning?TEXT("Drag to pan. M3 picks a drop."):(Group?TEXT("Pick a spot for your party."):TEXT("Click the map to choose a spot.")),CX,Y+644,20,Paper,Bold,Left,CW);
             Text(TEXT("Water picks move to dry land."),CX,Y+674,19,Soft,Bold,Left,CW);
             Button(TEXT("drop.reset"),TEXT("USE SUGGESTED DROP"),CX,Y+W-63,CW,63,false,Replay,Custom);
         }
@@ -1095,10 +1097,10 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         PassButton(TEXT("pass_up"),CX,116.,TEXT("9"),TEXT("Drive up"));
         PassButton(TEXT("pass_down"),CX+123.,CW-123.,TEXT("0"),TEXT("Slide down"));
         const FString Hint=P.HasMark?Reference(P.Mark)+TEXT("    ")+Metres((Stand-P.Mark).Size()):
-            FString(TEXT("CLICK THE MAP TO MARK"));
+            FString(Panning?TEXT("DRAG TO PAN  ·  M3 TO MARK"):TEXT("CLICK THE MAP TO MARK"));
         Text(Hint,CX,Y+641,21,Sun,Tall,Left,CW);
         Button(TEXT("visit_mark"),TEXT("Travel to mark"),CX,Y+660,CW,44,false,Pin,P.HasMark);
-        Button(TEXT("back"),TEXT("RETURN"),CX,Y+W-64,CW,64,true,Back);
+        Button(TEXT("back"),TEXT("ESC   RETURN"),CX,Y+W-64,CW,64,true,Back);
     }
     else
     {
@@ -1165,12 +1167,12 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
             Sign(Star,CX+12,Y+529,20,Sun);
             Text(ActiveRelays==1?TEXT("1 ACTIVE RELAY"):TEXT("2 ACTIVE RELAYS"),CX+36,Y+529,22,Sun,Tall,Left,CW-36);
         }
-        else Text(TEXT("CLICK TO PLACE A WAYPOINT"),CX,Y+529,22,Lime,Tall,Left,CW);
+        else Text(Panning?TEXT("DRAG TO PAN  ·  M3 TO PING"):TEXT("CLICK TO PLACE A WAYPOINT"),CX,Y+529,22,Lime,Tall,Left,CW);
         Text(FString::FromInt(State.Alive),CX+36,Y+580,30,Paper,Tall);
         Text(FString::FromInt(Who->Takedowns),CX+160,Y+580,30,Paper,Tall);
         Small(TEXT("back"),Close,End-24,Y+24,47);
         Button(TEXT("remove_mark"),TEXT("Clear point"),CX,Y+612,CW,50,false,-1,P.HasMark);
-        Button(TEXT("back"),TEXT("RETURN"),CX,Y+W-64,CW,64,true,Back);
+        Button(TEXT("back"),TEXT("ESC   RETURN"),CX,Y+W-64,CW,64,true,Back);
     }
 
     // Read a square, a distance and the lie of the land off the chart before

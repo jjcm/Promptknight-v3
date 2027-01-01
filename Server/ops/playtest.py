@@ -93,6 +93,7 @@ def cli(argv=None):
     parser.add_argument('--seed',type=int,default=8179,help='Development match seed. Even seeds play LanternA, odd seeds play LanternB.')
     parser.add_argument('--inbox',action='store_true',help='Exercise friend requests and one-click invitations on a disposable local service')
     parser.add_argument('--friends',action='store_true',help='Test the party context menu and long friend lists against a disposable local service')
+    parser.add_argument('--interrupt-skin',action='store_true',help='Refuse one model fetch, then damage one portrait on the isolated trial')
     parser.add_argument('--imperfect-trial',action='store_true',help='Forfeit a graded copy of the stock octopus on the disposable service')
     parser.add_argument('--weapon-check',action='store_true',help='Verify end-of-match balance counters against a loopback service')
     parser.add_argument('--update-party',choices=('leader','member','ready','queued'),help='Click a simulated update and verify departure before restart on loopback')
@@ -164,6 +165,8 @@ def cli(argv=None):
     if args.report:assert not args.fast_return and args.mode=='online'
     if args.friends and not (args.loopback and args.mode=='onlineprofile' and args.clients==args.render==1 and args.party==2 and not args.quit_party):
         parser.error('--friends needs one rendered loopback profile with a two-person party')
+    if args.interrupt_skin and not args.imperfect_trial:
+        parser.error('--interrupt-skin requires --imperfect-trial on the local rehearsal server')
     if args.imperfect_trial and not (args.loopback and args.mode=='onlinesolo' and args.clients==args.party==1):
         parser.error('--imperfect-trial requires --loopback --clients 1 --party 1 --mode onlinesolo')
     if args.weapon_check:
@@ -334,7 +337,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=14',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=15',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:

@@ -24,7 +24,14 @@
                 if(FNightUse(*F).Fruit.Id!=Picked){Fail(TEXT("network pickup moved"));return true;}
                 Shot(TEXT("ShieldFruit"));
                 P.ServerAction(NightKeys::Forage,Picked+1);
-                Key(true);Key(false);
+                // The current E binding packs the fruit. Use B to exercise
+                // the immediate shield gain, then try to eat it twice.
+                FInputKeyEventArgs Eat{};
+                Eat.Key=EKeys::B;
+                Eat.Event=IE_Pressed;
+                P.InputKey(Eat);
+                Eat.Event=IE_Released;
+                P.InputKey(Eat);
                 P.ServerAction(NightKeys::Forage,Picked);
                 ++GatherStep;
                 PickedAt=0.;

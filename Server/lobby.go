@@ -17,15 +17,16 @@ import (
 // Wire 12 combines the two protocols with the new terrain, weapons and final shot.
 // Wire 13 separates the new playable cliff contours, ledges and cable network.
 // Wire 14 carries the shotgun cone, new traversal paths and snow collision.
+// Wire 15 adds supply selection, chained boosts and new use actions.
 const (
-	fullWire    = "14"
+	fullWire    = "15"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {
