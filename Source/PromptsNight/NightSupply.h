@@ -13,11 +13,13 @@ struct FNightSalvage
     GENERATED_BODY()
     UPROPERTY() int16 Loaded=-1;
     UPROPERTY() int16 Reserve=0;
-    // Handed out or dropped on death, loose ammo has a family. A chest
-    // still supplies its regular refill to every equipped weapon.
+    // A mixed box starts with one finite refill per class. Materialize
+    // balances on first use so the rest can be shared with another player.
+    UPROPERTY() TArray<int32> Remaining;
     UPROPERTY() int8 AmmoFor=-1;
     UPROPERTY() uint8 Tier=0;
     UPROPERTY() uint8 Variant=0;
+    UPROPERTY() int Signature=0;
     bool Recovered() const { return Loaded>=0; }
     int Rounds() const { return Loaded+Reserve; }
 };

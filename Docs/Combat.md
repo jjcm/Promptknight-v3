@@ -2,15 +2,29 @@
 
 ## Finding and trading guns
 
-[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five classes have dedicated slots. The same model can combine across tiers. A Monolith and a Stargazer share the sniper slot, so they cannot combine.
+[Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five slots accept any class. Monolith and Stargazer can occupy different slots and share a sniper reserve. Only exact models combine across tiers.
 
-Tap **E** for an empty slot. Walk within 1.15 m of an exact match for an automatic upgrade. **Hold E** for 0.58 seconds to trade a different model into an occupied slot. Releasing, leaving range, losing sight of the item or changing targets interrupts the trade. The outgoing gun lands in place of the new one with its previous tier, loaded rounds and reserve.
+Tap **E** to take a new model into the first free slot. Hold **E** for 0.58 seconds to upgrade a matching model anywhere in your rack or, if the rack is full, replace the selected gun with a new model. Releasing early, leaving range or losing sight interrupts the hold. Hold **Tab** and use **Move up** and **Move down** to swap neighbouring slots.
+
+Within 1.15 m, walkover pickup stops at two refills for a carried class and a quarter refill for an unowned class, rounded down to whole rounds. Press **E** to fill up to four refills. A class uses the largest supply size among its carried models, or the base model when unowned. Changing models never discards an existing reserve. Mixed boxes start with one base refill per class. Whatever you leave stays for teammates. Use the ammo panel to drop reserves even without a matching gun.
 
 Each model has a distinct close report. The mix blends into an outdoor tail from 45 to 110 m. High frequencies roll off with distance. The HUD merges repeated fire within 18 degrees and listens out to 600 m.
 
+### Recognize ammo
+
+The same glyph appears beside a gun’s loaded and spare rounds, in the inventory’s reserve strip and beside the field reserve. Match it to the pickup shape.
+
+| Class | Pickup silhouette |
+|---|---|
+| Pistol | Short brass rounds in a blue square loader |
+| SMG | Wide teal magazine with silver cases |
+| Rifle | Three pointed rounds with a green band |
+| Shotgun | Three red shells with bright bases |
+| Sniper | Two tall rounds in a purple clip |
+
 ### Inspect your weapons
 
-Hold **Tab** in a match or in practice. The inventory opens on the weapon in your hands. Hover another gun to inspect it without equipping it. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. The highlighted gun has separate buttons for dropping the whole weapon and giving up to one magazine of spare rounds. The supplies row shows Nectar and three individual fruit slots. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
+Hold **Tab** in a match or in practice. The five ammo pools sit below your loadout, just above the selected item’s summary. Hover an item or browse with **Up / Down** to see its summary. Press **I** or click a row to show or hide the comparison panel on the left. **Enter** draws the highlighted gun. The numbers beside each gun show loaded rounds and spare ammo. **F** is your hammer slot. Drop the whole weapon from its row or share up to one magazine of spare rounds from the ammo panel. Weapons and supply stacks share five reorderable rows above the ammo strip. [Pack, use or share supplies](Play.md#field-supplies) without changing weapons. Release **Tab** or press **Esc** to return. The match keeps running, so find cover first. **M** opens the map.
 
 The highlighted column shows your gun. Its two neighbours show the other models at the same rarity, including the parts they would have at that tier. Each bar shows a value relative to the largest in its row. A longer reload bar means more time spent reloading.
 
@@ -18,7 +32,7 @@ The highlighted column shows your gun. Its two neighbours show the other models 
 * Shot interval is the delay between shots within a magazine. The single-shot Monolith needs a reload after every shot.
 * Spread and kick are the base values. Aim, movement and stance affect what you feel in play.
 
-Look for the same roles on ground weapons. **Sunstreak** is a light assault rifle for short bursts. **Horizon** is a marksman rifle for deliberate taps. Both fit the rifle slot. Hold **E** to trade one for the other.
+Look for the same roles on ground weapons. **Sunstreak** is a light assault rifle for short bursts. **Horizon** is a marksman rifle for deliberate taps. Carry both in two slots and share the same rifle reserve.
 
 To exercise the controls and capture the inventory, hover states, empty slots and a pickup in a temporary local game, run
 
@@ -141,7 +155,7 @@ In a squad, the first lethal hit can [down a player](Play.md#rescue-and-results)
 
 Each gun keeps its loaded magazine. Spare rounds land beside it in a separate pile with a distinct model for pistol, SMG, rifle, shotgun or sniper ammunition. Walk over the pile or press **E** to take compatible rounds without swapping your gun. If the server cannot place a pile, the reserve stays with that gun. A duplicate empty gun can still give a rarity upgrade.
 
-Each piece of carried fruit lands separately and keeps its variety and effect. Walk over landed Nectar to pick it up while you have room for more. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
+Each piece of carried fruit lands separately and keeps its variety and effect. Press **E** to start a Nectar stack. Walking over a second bottle fills the stack. Health fruit and shield fruit stack separately in pairs. The server checks reach, line of sight and the three-bottle limit. Spent armour and Tidebreaker stay out of the loot pool.
 
 [Compare Sunstreak finishes](../Proof/Combat/Sunstreak.png) · [Watch all five weapons](../Proof/Combat/Armory.mp4) · [View the in-game footage](../Proof/Combat/Finishes.mp4) · [Watch the duel and pickup](../Proof/Combat/Duel.mp4)
 

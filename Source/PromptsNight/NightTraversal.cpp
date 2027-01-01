@@ -347,7 +347,7 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
     Motion.Running=Trying && (IsMovingOnGround() || IsFalling()) && Acceleration.SizeSquared2D()>1;
     if(Motion.Running && Speed>NightRules::RunSpeed*.92f)
     {
-        Motion.Energy=FMath::Max(0.f,Motion.Energy-NightRules::Burn*Dt);
+        Motion.Energy=FMath::Max(0.f,Motion.Energy-(Hero->Relic==2?0.f:Hero->Relic==4?.67f:1.f)*NightRules::Burn*Dt);
         Motion.Recovery=NightRules::Rest;
         if(Motion.Energy<=0)
         {
@@ -358,7 +358,7 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
     else if(Motion.Recovery>0)Motion.Recovery=FMath::Max(0.f,Motion.Recovery-Dt);
     else if(Motion.Slide<=0 && !Motion.Pulling() && IsMovingOnGround())
     {
-        Motion.Energy=FMath::Min(100.f,Motion.Energy+NightRules::Restore*Dt);
+        Motion.Energy=FMath::Min(100.f,Motion.Energy+(Hero->Relic==4?1.5f:1.f)*NightRules::Restore*Dt);
         if(Motion.Energy>=NightRules::Rejoin)Motion.Exhausted=false;
     }
 }

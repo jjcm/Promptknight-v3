@@ -404,6 +404,7 @@ ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovere
             Loot->Cargo.Reserve=Recovered->Spare;
             Loot->Cargo.Tier=Recovered->Tier;
             Loot->Cargo.Variant=Recovered->Variant;
+            Loot->Cargo.Signature=Recovered->Signature;
         }
         Loot->FinishSpawning(Where);
         Items.Add(Loot);
@@ -770,7 +771,7 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
     {
         ANightFighter* First=nullptr;
         LastSide=true;
-        for(ANightFighter* Other:Fighters)if(IsValid(Other) && Other->Alive())
+        for(ANightFighter* Other:Fighters)if(IsValid(Other) && !Other->Guardian && Other->Alive())
         {
             if(!First)First=Other;
             else if(!First->SameSide(*Other,*Match)){LastSide=false;break;}
@@ -901,6 +902,10 @@ void ANightMode::End()
     Match->Phase=ENightPhase::Results;
     Match->Started=NightRules::Now(GetWorld());
 #if !UE_BUILD_SHIPPING
+    for(const auto& NPC:Fighters)
+        if(IsValid(NPC) && NPC->Guardian>0)
+            UE_LOG(LogTemp,Display,TEXT("Hunt field %d shots=%d damage=%d taken=%d tags=%d hp=%d"),
+                NPC->Guardian,NPC->Performance.Shots,NPC->Performance.Damage,NPC->Performance.Taken,NPC->Takedowns,NPC->Health);
     int Trips=0,Openings=0,Drops=0,Hits=0,Clears=0,Looters=0;
     for(const ANightFighter* Guest:Fighters)
         if(IsValid(Guest) && Guest->Bot)
@@ -918,6 +923,7 @@ void ANightMode::End()
     for(ANightFighter* F:Fighters)
     {
         if(!IsValid(F) || !F->Alive())continue;
+        if(F->Guardian)continue;
         if(Match->Champion.IsEmpty())
         {
             Match->Champion=F->User;
@@ -964,6 +970,10 @@ void ANightMode::ClearIsland()
     if(Wildlife){Wildlife->Clear();Wildlife.Reset();}
     DepartedRows.Reset();
     Formation.Reset();
+    Encounters.Reset();
+    Match->Guardians.Reset();
+    Match->DishSites.Reset();
+    Match->RelicSignals.Reset();
     Match->EventSurfaces.Reset();
     NightEvents::Clear(GetWorld());
     BotSignals.Reset();
@@ -1085,6 +1095,7 @@ void ANightMode::Tick(float Dt)
     }
     if(Match->Phase==ENightPhase::Drop || Match->Phase==ENightPhase::Battle)
     {
+        AdvanceHunts(Dt);
         if(!Wildlife)Wildlife=MakeShared<FNightWildlife>();
         Wildlife->Advance(*this,Dt);
     }
@@ -1136,7 +1147,7 @@ void ANightMode::Tick(float Dt)
         for(int I=0;I<Fighters.Num();++I)
         {
             ANightFighter* F=Fighters[I];
-            if(!IsValid(F) || !F->Alive())continue;
+            if(!IsValid(F) || !F->Alive() || F->Guardian)continue;
             const FVector P=F->GetActorLocation();
             const double Feet=P.Z-F->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
             const bool Drowned=Feet<-NightRules::WadeLimit || !NightRules::CanMark(FVector2D(P));

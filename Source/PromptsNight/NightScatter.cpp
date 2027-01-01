@@ -20,13 +20,14 @@ namespace
         FDropAudit(const ANightMode& Host,const ANightFighter& Fighter)
             : First(Host.Items.Num()),Tonics(Fighter.Tonics),Before(Fighter.Gear)
         {
+            Before.Append(Fighter.OtherModels);
             for(int32 Token:Fighter.FruitBag)Fruit.Add(FNightFruit::FromToken(Token).Kind());
         }
 
         void Inspect(const ANightMode& Host,const ANightFighter& Fighter) const
         {
             int Weapons=0,Piles=0,Rounds=0,Medicine=0;
-            bool Valid=!Fighter.Tonics && Fighter.FruitBag.IsEmpty();
+            bool Valid=!Fighter.Tonics && Fighter.FruitBag.IsEmpty() && Fighter.OtherModels.IsEmpty();
             auto Remaining=Fruit;
             for(const FNightSlot& Slot:Fighter.Gear)Valid&=!Slot.Equipped;
             for(int I=First;I<Host.Items.Num();++I)
@@ -44,14 +45,17 @@ namespace
                 if(Item->Kind==NightRules::Ammo)
                 {
                     const int Family=Item->Cargo.AmmoFor;
-                    Valid&=Before.IsValidIndex(Family) && Before[Family].Equipped && Item->Cargo.Reserve>0 &&
+                    Valid&=Fighter.Gear.IsValidIndex(Family) && Item->Cargo.Reserve>0 &&
                            Before[Family].Spare==Item->Cargo.Reserve && !Item->Cargo.Recovered();
                     Rounds+=Item->Cargo.Reserve;
                     ++Piles;
                     continue;
                 }
-                if(!Before.IsValidIndex(Item->Kind)){Valid=false;continue;}
-                const auto& Source=Before[Item->Kind];
+                if(!Fighter.Gear.IsValidIndex(Item->Kind)){Valid=false;continue;}
+                const auto* Found=Before.FindByPredicate([&](const FNightSlot& W)
+                    {return W.Type==Item->Kind && W.Matches(Item->Cargo.Variant);});
+                if(!Found){Valid=false;continue;}
+                const auto& Source=*Found;
                 const auto& After=Fighter.Gear[Item->Kind];
                 Valid&=Source.Equipped && Source.Loaded==Item->Cargo.Loaded && !Item->Cargo.Reserve &&
                        Source.Variant==Item->Cargo.Variant &&
@@ -66,10 +70,10 @@ namespace
                 int Copies=0,Stacks=0;
                 for(int I=First;I<Host.Items.Num();++I)if(IsValid(Host.Items[I]))
                 {
-                    Copies+=Host.Items[I]->Kind==Slot.Type;
+                    Copies+=Host.Items[I]->Kind==Slot.Type && Host.Items[I]->Cargo.Variant==Slot.Variant;
                     Stacks+=Host.Items[I]->Kind==NightRules::Ammo && Host.Items[I]->Cargo.AmmoFor==Slot.Type;
                 }
-                Valid&=Copies==1 && Stacks==int(Slot.Spare>0);
+                Valid&=Copies==1 && Stacks==int(Before[Slot.Type].Spare>0);
             }
             if(!Valid || !Remaining.IsEmpty() || Medicine!=Tonics || Weapons!=Expected)
             {
@@ -98,11 +102,17 @@ void ANightMode::Scatter(ANightFighter& Player)
     TArray<FParcel,TInlineAllocator<16>> Drop;
     for(const FNightSlot& Slot:Player.Gear)
     {
-        if(!Slot.Equipped || !Player.Gear.IsValidIndex(Slot.Type))continue;
+        if(!Player.Gear.IsValidIndex(Slot.Type))continue;
+        if(!Slot.Equipped)
+        {
+            if(Slot.Spare>0)Drop.Add({NightRules::Ammo,Slot});
+            continue;
+        }
         Drop.Add({Slot.Type,Slot});
         Drop.Last().Payload.Spare=0;
         if(Slot.Spare>0)Drop.Add({NightRules::Ammo,Slot});
     }
+    for(const auto& W:Player.OtherModels)Drop.Add({W.Type,W});
     for(int I=0;I<Player.Tonics;++I)Drop.Add({NightRules::Tonic,{}});
     for(int32 Token:Player.FruitBag)Drop.Add({FNightFruit::FromToken(Token).Kind(),{},Token});
 #if !UE_BUILD_SHIPPING
@@ -149,7 +159,7 @@ void ANightMode::Scatter(ANightFighter& Player)
     for(int J=0;J<Count;++J)
     {
         const int Kind=Drop[J].Kind;
-        if(Kind==NightRules::Ammo && !PairedGun)continue;
+        if(Kind==NightRules::Ammo && Drop[J].Payload.Equipped && !PairedGun)continue;
         const bool Gun=Player.Gear.IsValidIndex(Kind);
         const double Bearing=Offset+UE_DOUBLE_TWO_PI*J/Count;
         FVector Spot=Foot;
@@ -186,14 +196,21 @@ void ANightMode::Scatter(ANightFighter& Player)
             if(Gun)
             {
                 PairedGun=Loot;
+                if(const int Extra=Player.OtherModels.IndexOfByPredicate([&](const FNightSlot& W)
+                    {return W.Type==Kind && W.Variant==Cargo->Variant;});Extra!=INDEX_NONE)
+                {
+                    Player.OtherModels.RemoveAtSwap(Extra);
+                    continue;
+                }
                 auto& Slot=Player.Gear[Kind];
                 Slot.Equipped=false;
                 Slot.Loaded=Slot.Spare=Slot.Tier=Slot.Variant=0;
             }
-            else if(Kind==NightRules::Tonic)--Player.Tonics;
-            else if(FNightFruit::IsFruit(Kind))Player.FruitBag.RemoveSingle(Drop[J].Token);
+            else if(Kind==NightRules::Ammo)Player.Gear[Cargo->Type].Spare=0;
+            else if(Kind==NightRules::Tonic){--Player.Tonics;Player.SyncStacks();}
+            else if(FNightFruit::IsFruit(Kind)){Player.FruitBag.RemoveSingle(Drop[J].Token);Player.SyncStacks();}
         }
-        else if(Kind==NightRules::Ammo)
+        else if(Kind==NightRules::Ammo && Cargo->Equipped && PairedGun)
         {
             // If the second spawn fails, the rounds must still exist once.
             PairedGun->Cargo.Reserve=Cargo->Spare;

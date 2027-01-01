@@ -8,12 +8,12 @@ struct FNightRecharge
     static constexpr double Rest=12.,Every=1.;
     double Due=-1.;
     void Pause(){Due=-1.;}
-    int Advance(int Shield,double Clock,bool Eligible)
+    int Advance(int Shield,double Clock,bool Eligible,int Ceiling=Cap,double Delay=Rest)
     {
-        if(!Eligible || Shield>=Cap){Pause();return Shield;}
-        if(Due<0.)Due=Clock+Rest;
-        while(Clock>=Due && Shield<Cap){++Shield;Due+=Every;}
-        if(Shield>=Cap)Pause();
+        if(!Eligible || Shield>=Ceiling){Pause();return Shield;}
+        if(Due<0.)Due=Clock+Delay;
+        while(Clock>=Due && Shield<Ceiling){++Shield;Due+=Every;}
+        if(Shield>=Ceiling)Pause();
         return Shield;
     }
 };

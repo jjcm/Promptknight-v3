@@ -118,7 +118,7 @@ void NightOrchardChecks(ANightPilot& Pilot,ANightMode& Mode,ANightFighter& Hero,
             Bed=INDEX_NONE;
             for(const auto& Root:Patch.Beds)
             {
-                if(Root.Id<0 || Region!=Root.Region || Blue!=Root.Blue)continue;
+                if(Root.Id<0 || Root.Bounce || Region!=Root.Region || Blue!=Root.Blue)continue;
                 const auto P=Root.At.GetLocation();
                 if(Album && (P.Z<380. || NightReach::Climate(FVector2D(P)).Weight[Region]<.83f))continue;
                 if(!Approach(P,151.))continue;

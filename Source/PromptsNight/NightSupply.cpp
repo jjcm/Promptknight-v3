@@ -653,7 +653,7 @@ void ANightSupply::Assemble()
         if(FNightFruit::IsFruit(Kind))
         {
             const auto Fruit=FNightFruit::FromKind(Kind);
-            NightFruitArt::Build(Body,Fruit.Region,Fruit.Blue?2:1);
+            NightFruitArt::Build(Body,Fruit.Region,Fruit.Part());
             // Plant meshes start at soil level. Centre the fruit on the floating plinth.
             const FBox Bounds(Body.P);
             const double Scale=24./FMath::Max(1.,Bounds.GetExtent().GetMax());

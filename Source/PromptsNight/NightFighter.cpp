@@ -1,6 +1,7 @@
 #include "NightFighter.h"
 #include "NightFinale.h"
 #include "NightOrchard.h"
+#include "NightBounce.h"
 #include "NightProfiling.h"
 #include "NightEvents.h"
 #include "NightSlide.h"
@@ -84,6 +85,13 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Alias);
     DOREPLIFETIME(ANightFighter,Skin);
     DOREPLIFETIME(ANightFighter,Bot);
+    DOREPLIFETIME(ANightFighter,Guardian);
+    DOREPLIFETIME(ANightFighter,Arriving);
+    DOREPLIFETIME(ANightFighter,PrizeTaken);
+    DOREPLIFETIME(ANightFighter,PostHome);
+    DOREPLIFETIME(ANightFighter,PostRegion);
+    DOREPLIFETIME_CONDITION(ANightFighter,Relic,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ANightFighter,OwlContacts,COND_OwnerOnly);
     DOREPLIFETIME(ANightFighter,GuardPost);
     DOREPLIFETIME(ANightFighter,PursuedBy);
     DOREPLIFETIME(ANightFighter,CrownRank);
@@ -107,6 +115,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Stroke);
     DOREPLIFETIME(ANightFighter,Place);
     DOREPLIFETIME(ANightFighter,Tonics);
+    DOREPLIFETIME_CONDITION(ANightFighter,StackRows,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,FruitBag,COND_OwnerOnly);
     // The owner already predicts this from the held button. An older echo
     // would also be sampled as the next move's aim flag and sent back.
@@ -131,6 +140,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,EndDrop);
     DOREPLIFETIME(ANightFighter,EndVelocity);
     DOREPLIFETIME(ANightFighter,Gear);
+    DOREPLIFETIME(ANightFighter,OtherModels);
 }
 void ANightFighter::BeginPlay()
 {
@@ -150,13 +160,15 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     RoamSeed=Seed;
     Strategy.Initialize(Seed);
     BotLook=GetActorRotation();
+    OtherModels.Reset();
     Gear.SetNum(5);
     for(int I=0;I<5;++I)
     {
         auto& Slot=Gear[I];
+        Slot.Position=INDEX_NONE;
         Slot.Type=I;
         Slot.Equipped=false;
-        Slot.Tier=Slot.Variant=0;
+        Slot.Signature=Slot.Tier=Slot.Variant=0;
         Slot.Loaded=Slot.Spare=0;
     }
     // Every contestant begins with the permanent melee tool. Even the
@@ -165,6 +177,7 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     TradeItem.Reset();
     TradeConfirmed=false;
     NextSweep=NextAction=0;
+    StackRows.Reset();
     Tonics=0;
     FruitBag.Reset();
     if(IsBot)bUseControllerRotationYaw=false;
@@ -258,7 +271,7 @@ float ANightFighter::Speed() const
     if(HealAt>0 || Walking)return WalkSpeed;
     if(IsAiming)return AimSpeed;
     if(SwingPhase()>=0)return RunSpeed*.74f;
-    if(Bursting() && CanBurst())return SprintSpeed;
+    if(Bursting() && CanBurst())return Relic==2?SprintSpeed*1.1f:SprintSpeed;
     return RunSpeed;
 }
 bool ANightFighter::Armed() const
@@ -359,6 +372,189 @@ void ANightFighter::Trigger(bool Down)
     // held. Never queue across a reload, draw or other use of the hands.
     else if(!WeaponStats().Repeating && ReadyBy(Now()+NightHandling::PressWindow))BufferedPress=true;
 }
+const FNightSlot* ANightFighter::AtKey(int Key) const
+{
+    if(!Gear.IsValidIndex(Key))return nullptr;
+    for(const auto& S:Gear)if(S.Equipped && S.Key()==Key)return &S;
+    for(const auto& S:OtherModels)if(S.Key()==Key)return &S;
+    return nullptr;
+}
+
+// Keep collection order for 7-9 and select the nth fruit of a single
+// effect for numbered stacks. A new variety never changes an existing key.
+int ANightFighter::FruitCount(bool Blue) const
+{
+    int Count=0;
+    for(int Token:FruitBag)if(!(Token&FNightFruit::BounceFlag) && FNightFruit::FromToken(Token).Blue==Blue)++Count;
+    return Count;
+}
+
+int ANightFighter::FruitToken(int Stack,int Offset) const
+{
+    const bool Bounce=Stack==BounceStack;
+    if(Stack<HealthStack || Stack>=StackCount || Offset<0 || Offset>=(Bounce?3:PerStack))return INDEX_NONE;
+    int Skip=(Stack%2)*PerStack+Offset;
+    for(int Token:FruitBag)
+    {
+        const auto Fruit=FNightFruit::FromToken(Token);
+        if(Fruit.Bounce==Bounce && (Bounce || Fruit.Blue==(Stack>=ShieldStack)) && Skip--==0)return Token;
+    }
+    return INDEX_NONE;
+}
+
+int ANightFighter::StackSize(int Stack) const
+{
+    if(Stack<0 || Stack>=StackCount)return 0;
+    if(Stack==BounceStack)
+    {
+        int Count=0;
+        for(int Token:FruitBag)if(Token&FNightFruit::BounceFlag)++Count;
+        return Count;
+    }
+    const int Total=Stack<HealthStack?Tonics:FruitCount(Stack>=ShieldStack);
+    return FMath::Clamp(Total-(Stack%2)*PerStack,0,PerStack);
+}
+
+void ANightFighter::SyncStacks()
+{
+    if(StackRows.Num()!=StackCount)StackRows.Init(INDEX_NONE,StackCount);
+    for(int I=0;I<StackCount;++I)if(!StackSize(I))StackRows[I]=INDEX_NONE;
+    for(int I=0;I<StackCount;++I)
+    {
+        if(StackRows[I]!=INDEX_NONE || !StackSize(I))continue;
+        for(int J=Ammo-1;J>=0;--J)
+            if(!AtKey(J) && !StackRows.Contains(J)){StackRows[I]=J;break;}
+    }
+}
+
+int ANightFighter::StackAt(int Row) const
+{
+    if(!Gear.IsValidIndex(Row) || AtKey(Row))return INDEX_NONE;
+    const int I=StackRows.Find(Row);
+    return StackSize(I)?I:INDEX_NONE;
+}
+
+int ANightFighter::SupplyAt(int Row) const
+{
+    const int I=StackAt(Row);
+    return I<HealthStack?StackSize(I):-StackSize(I);
+}
+
+// Quick use follows the missing meter. A direct key explicitly selects
+// the effect, so a wounded player can still choose to restore shield.
+int ANightFighter::QuickToken(int Row) const
+{
+    for(int J=0;J<Ammo;++J)
+    {
+        if(Row!=INDEX_NONE && J!=Row)continue;
+        const int I=StackAt(J);
+        if(I==INDEX_NONE)continue;
+        if(I==BounceStack)
+        {
+            if(Row!=INDEX_NONE)return FruitToken(I,0);
+            continue;
+        }
+        const bool Blue=I>=ShieldStack;
+        if(Row==INDEX_NONE && Blue!=(Health>=100))continue;
+        if((Blue?Shield:Health)>=100)continue;
+        return I<HealthStack?0:FruitToken(I,0);
+    }
+    return INDEX_NONE;
+}
+
+void ANightFighter::UseSupply(int Row)
+{
+    if(!HasAuthority())return;
+    const int Token=QuickToken(Row);
+    if(Token==0)Heal();
+    else if(Token>0)EatFruit(Token);
+}
+
+bool ANightFighter::CanPack(bool Blue,bool Bounce) const
+{
+    const int Packed=StackSize(BounceStack);
+    if(Bounce)return Packed<3 && (Packed || FreeKey()!=INDEX_NONE);
+    return FruitBag.Num()-Packed<FNightFruit::Capacity && (FruitCount(Blue)%PerStack || FreeKey()!=INDEX_NONE);
+}
+
+int ANightFighter::FreeKey() const
+{
+    for(int I=0;I<Ammo;++I)if(!AtKey(I) && !SupplyAt(I))return I;
+    return INDEX_NONE;
+}
+
+const FNightSlot* ANightFighter::FindWeapon(int Kind,int Model) const
+{
+    if(!Gear.IsValidIndex(Kind))return nullptr;
+    if(Gear[Kind].Matches(Model))return &Gear[Kind];
+    for(const auto& S:OtherModels)if(S.Type==Kind && S.Matches(Model))return &S;
+    return nullptr;
+}
+
+void ANightFighter::MoveWeapon(int Request)
+{
+    if(!CanHandleInventory() || Request<0 || Request>=Ammo*Variants*2)return;
+    const int Id=Request/2;
+    const auto* Weapon=FindWeapon(Id%Ammo,Id/Ammo);
+    if(!Weapon)return;
+    const int From=Weapon->Key(),To=From+(Request%2?1:-1);
+    SwapRows(From,To,Id,ModelAt(To));
+}
+
+int ANightFighter::ModelAt(int Row) const
+{
+    const auto* Weapon=AtKey(Row);
+    if(Weapon)return Weapon->Type+Ammo*Weapon->Variant;
+    const int Stack=StackAt(Row);
+    return Stack==INDEX_NONE?INDEX_NONE:Ammo*Variants+1+Stack;
+}
+
+// One atomic exchange. Never replay intermediate moves through occupied
+// slots or move a replacement that arrived while the pointer was down.
+void ANightFighter::SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo)
+{
+    if(!CanHandleInventory() || From==To || !Gear.IsValidIndex(From) || !Gear.IsValidIndex(To) ||
+       ExpectedFrom<0 || ModelAt(From)!=ExpectedFrom || ModelAt(To)!=ExpectedTo)return;
+    auto* A=const_cast<FNightSlot*>(AtKey(From));
+    auto* B=const_cast<FNightSlot*>(AtKey(To));
+    const int First=StackAt(From),Second=StackAt(To);
+    if(A)A->Position=To;
+    else StackRows[First]=To;
+    if(B)B->Position=From;
+    else if(Second!=INDEX_NONE)StackRows[Second]=From;
+    ForceNetUpdate();
+}
+
+void ANightFighter::CycleKey(int Key)
+{
+    auto* S=const_cast<FNightSlot*>(AtKey(Key));
+    if(!S || !HasAuthority() || !Standing() || !CanUseGun() || Gliding || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
+    const int Kind=S->Type;
+    auto& Primary=Gear[Kind];
+    if(S!=&Primary)
+    {
+        Swap(*S,Primary);
+        Swap(S->Spare,Primary.Spare);
+        if(Gun==Kind)Mallet=true; // force the normal draw delay even within a class
+    }
+    Cycle(Kind);
+}
+
+void ANightFighter::RemoveWeapon(int Kind,int Model)
+{
+    auto& S=Gear[Kind];
+    const bool Primary=S.Matches(Model);
+    const int Index=OtherModels.IndexOfByPredicate([&](const FNightSlot& W){return W.Type==Kind && (Primary || W.Matches(Model));});
+    if(Primary)
+    {
+        const int Reserve=S.Spare;
+        S=Index==INDEX_NONE?FNightSlot{}:OtherModels[Index];
+        S.Type=Kind;
+        if(S.Equipped)S.Spare=Reserve;
+    }
+    if(Index!=INDEX_NONE)OtherModels.RemoveAtSwap(Index);
+}
+
 void ANightFighter::Cycle(int Slot)
 {
     if(!HasAuthority() || !Standing() || !CanUseGun() || Gliding || !Gear.IsValidIndex(Slot) || !Gear[Slot].Equipped || (Gun==Slot && !Mallet) || SwapAt>=0 || PendingBlow || SwingPhase()>=0)return;
@@ -418,7 +614,7 @@ void ANightFighter::Landed(const FHitResult& Hit)
     Super::Landed(Hit);
     LandAge=0;
     LandingDip=!IsAiming && LocalZoom<=0.f;
-    if(Fall>0.f)Hurt(Fall,nullptr,FallElimination,Hit.ImpactPoint,Hit.ImpactNormal);
+    if(Fall>0.f)Hurt(Relic==5?Fall*.5f:Fall,nullptr,FallElimination,Hit.ImpactPoint,Hit.ImpactNormal);
     if(Gliding)
     {
 #if !UE_BUILD_SHIPPING
@@ -441,16 +637,33 @@ void ANightFighter::Landed(const FHitResult& Hit)
     if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())FX->Land(Hit.ImpactPoint);
 }
 
+int ANightFighter::AmmoRoom(int Kind,bool Automatic) const
+{
+    if(!Gear.IsValidIndex(Kind))return 0;
+    const auto& Bag=Gear[Kind];
+    int Unit=NightRules::Gun(Kind,Bag.Equipped?Bag.Variant:0).Supply;
+    for(const auto& W:OtherModels)if(W.Type==Kind)Unit=FMath::Max(Unit,NightRules::Gun(Kind,W.Variant).Supply);
+    const int Limit=!Automatic?4*Unit:Bag.Equipped?2*Unit:FMath::Max(1,Unit/4);
+    return FMath::Max(0,Limit-Bag.Spare);
+}
+
+int ANightFighter::BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const
+{
+    const auto& Left=Item.Cargo.Remaining;
+    const int Count=Left.IsValidIndex(Kind)?Left[Kind]:NightRules::Gun(Kind).Supply;
+    return FMath::Min(Count,AmmoRoom(Kind,Automatic));
+}
+
 bool ANightFighter::Usable(int Kind) const
 {
     if(!Alive() || Gliding || HandsBusy())return false;
     if(Kind==Armor)return Shield<100;
-    if(Kind==Tonic)return Tonics<3;
-    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && FruitBag.Num()<FNightFruit::Capacity;
+    if(Kind==Tonic)return Tonics<NectarLimit && (Tonics%PerStack || FreeKey()!=INDEX_NONE);
+    if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && CanPack(FNightFruit::FromKind(Kind).Blue,Kind==FNightFruit::BounceKind);
     if(Kind==Ammo)
     {
         for(auto& Slot:Gear)
-            if(Slot.Equipped && Slot.Spare<NightRules::Gun(Slot.Type,Slot.Variant).Supply*4)return true;
+            if((!Bot || Slot.Equipped) && AmmoRoom(Slot.Type,false)>0)return true;
         return false;
     }
     return Gear.IsValidIndex(Kind) && (!Gear[Kind].Equipped || Gear[Kind].Tier<MaxTier || Gear[Kind].Spare<NightRules::Gun(Kind,Gear[Kind].Variant).Supply*4);
@@ -461,14 +674,33 @@ bool ANightFighter::DifferentModel(const ANightSupply& Item) const
     return Gear.IsValidIndex(Item.Kind) && Gear[Item.Kind].Equipped && Gear[Item.Kind].Variant!=Item.Cargo.Variant;
 }
 
+bool ANightFighter::NeedsHold(const ANightSupply& Item) const
+{
+    if(Bot || !Gear.IsValidIndex(Item.Kind))return false;
+    if(const auto* S=FindWeapon(Item.Kind,Item.Cargo.Variant))return S->Tier<MaxTier;
+    return FreeKey()==INDEX_NONE;
+}
+
 bool ANightFighter::CanTake(const ANightSupply& Item) const
 {
     if(Downed || Item.InFlight() || Item.Cargo.Variant>=NightRules::Variants)return false;
-    // A full legendary inventory can still be exchanged deliberately. AI
-    // keeps its current model, avoiding two bots trading the same loot forever.
-    if(DifferentModel(Item))return !Bot && Alive() && !Gliding && !HandsBusy() && !PendingBlow && SwingPhase()<0;
+    if(!Bot && Gear.IsValidIndex(Item.Kind))
+    {
+        if(!Alive() || Gliding || HandsBusy() || PendingBlow || SwingPhase()>=0 || SwapAt>=0)return false;
+        if(const auto* S=FindWeapon(Item.Kind,Item.Cargo.Variant))
+            return S->Tier<MaxTier || (AmmoRoom(Item.Kind,false)>0 && (!Item.Cargo.Recovered() || Item.Cargo.Rounds()>0));
+        return FreeKey()!=INDEX_NONE || (Gear.IsValidIndex(Gun) && Gear[Gun].Equipped);
+    }
+    // AI keeps its current model to avoid trading the same loot forever.
+    if(Bot && DifferentModel(Item))return false;
+    if(Bot && Gear.IsValidIndex(Item.Kind) && !Gear[Item.Kind].Equipped && FreeKey()==INDEX_NONE)return false;
     if(!Usable(Item.Kind))return false;
-    if(Item.Kind==Ammo && Item.Cargo.AmmoFor>=0)return SharedRounds(Item)>0;
+    if(Item.Kind==Ammo)
+    {
+        if(Item.Cargo.AmmoFor>=0)return SharedRounds(Item)>0;
+        for(const auto& S:Gear)if((!Bot || S.Equipped) && BoxRounds(Item,S.Type,false)>0)return true;
+        return false;
+    }
     if(!Item.Cargo.Recovered() || !Gear.IsValidIndex(Item.Kind))return true;
     const auto& Bag=Gear[Item.Kind];
     // An empty gun still grants a weapon or a rarity upgrade, but it
@@ -512,10 +744,11 @@ void ANightFighter::SweepPickups()
     NextSweep=T+.06f;
     const auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Host || !Host->Match || !Host->Match->OnIsland() || Host->Match->Phase==ENightPhase::Results)return;
-    ANightSupply* Best=nullptr;
     TArray<ANightSupply*,TInlineAllocator<8>> Refills;
+    ANightSupply* Bottle=nullptr;
     const double RadiusSq=FMath::Square(double(AutoRadius));
-    double Distance=RadiusSq;
+    double Nearest=RadiusSq;
+
     for(ANightSupply* Loot : Host->Items)
     {
         if(!IsValid(Loot))continue;
@@ -526,23 +759,18 @@ void ANightFighter::SweepPickups()
             if(T<Loot->SharedUntil || D<FMath::Square(Clear))continue;
             Loot->SharedBy.Reset();
         }
-        if(Loot->Kind==Ammo)
+        if(Loot->Kind==Ammo && D<RadiusSq && CanTake(*Loot) && CanReachSupply(*Loot,AutoRadius))
+            Refills.Add(Loot);
+        // A walkover may top up a half stack but cannot spend another slot.
+        if(Loot->Kind==Tonic && Tonics%PerStack && D<Nearest && CanTake(*Loot) && CanReachSupply(*Loot,AutoRadius))
         {
-            if(D<RadiusSq && CanTake(*Loot) && CanReachSupply(*Loot,AutoRadius))Refills.Add(Loot);
-            continue;
+            Bottle=Loot;
+            Nearest=D;
         }
-        if(D>=Distance)continue;
-        const bool Duplicate=Gear.IsValidIndex(Loot->Kind) && Gear[Loot->Kind].Matches(Loot->Cargo.Variant);
-        if(Loot->Kind!=Tonic && (!Duplicate || T<NextAction))continue;
-        if(!CanTake(*Loot) || !CanReachSupply(*Loot,AutoRadius))continue;
-        Best=Loot;
-        Distance=D;
     }
-    // Pickup can remove an item. Finish scanning first, then recheck
-    // capacity for each stack. Use the chest refill before partial piles.
-    for(auto* Loot:Refills)if(Loot->Cargo.AmmoFor<0)Pickup(Loot);
-    for(auto* Loot:Refills)if(IsValid(Loot) && Loot->Cargo.AmmoFor>=0)Pickup(Loot);
-    if(Best)Pickup(Best);
+    // Recompute the soft limit after each overlapping pile.
+    for(auto* Loot:Refills)Collect(Loot,false,true);
+    if(Bottle)Pickup(Bottle);
 }
 
 void ANightFighter::RequestTrade(ANightSupply* Item,bool Confirm)
@@ -561,7 +789,8 @@ void ANightFighter::RequestTrade(ANightSupply* Item,bool Confirm)
     }
     TradeItem.Reset();
     TradeConfirmed=false;
-    if(!DifferentModel(*Item) || !CanTake(*Item) || ClosestSupply()!=Item)return;
+    if(!NeedsHold(*Item) || !CanTake(*Item) || ClosestSupply()!=Item)return;
+    TradeTarget=FindWeapon(Item->Kind,Item->Cargo.Variant)?INDEX_NONE:Gun+Gear[Gun].Variant*Ammo;
     TradeItem=Item;
     TradeStart=Now();
 }
@@ -573,7 +802,9 @@ void ANightFighter::UpdateTrade()
         // Bind a hold to the visible actor. A different item sliding under the
         // player, an intervening wall, leaving range or a lost client cancels it.
         const float Age=Now()-TradeStart;
-        if(Age>3.f || !CanTake(*Item) || !DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+6.f))
+        if(Age>3.f || !CanTake(*Item) || !NeedsHold(*Item) ||
+           (TradeTarget!=INDEX_NONE && (Gun+Gear[Gun].Variant*Ammo!=TradeTarget || FindWeapon(Item->Kind,Item->Cargo.Variant))) ||
+           (TradeTarget==INDEX_NONE && !FindWeapon(Item->Kind,Item->Cargo.Variant)) || !CanReachSupply(*Item,CollectRadius+6.f))
         {
             TradeItem.Reset();
             return;
@@ -589,8 +820,10 @@ void ANightFighter::UpdateTrade()
 // identical fruits change places. A delayed use cannot consume a replacement.
 void ANightFighter::PackFruit(int Kind)
 {
-    if(++FruitSerial>MAX_int32/FNightFruit::Varieties)FruitSerial=1;
-    FruitBag.Add(FruitSerial*FNightFruit::Varieties+(Kind-FNightFruit::FirstKind));
+    if(++FruitSerial>=FNightFruit::BounceFlag/FNightFruit::Varieties)FruitSerial=1;
+    FruitBag.Add(FruitSerial*FNightFruit::Varieties+
+        (Kind==FNightFruit::BounceKind?FNightFruit::BounceFlag:Kind-FNightFruit::FirstKind));
+    SyncStacks();
 }
 
 bool ANightFighter::CanHandleInventory() const
@@ -602,19 +835,28 @@ bool ANightFighter::CanHandleInventory() const
 void ANightFighter::EatFruit(int32 Token)
 {
     if(!CanHandleInventory() || !FruitBag.Contains(Token))return;
-    if(!FNightFruit::FromToken(Token).Restore(*this))return;
+    const auto Fruit=FNightFruit::FromToken(Token);
+    if(Fruit.Bounce)
+    {
+        if(!ANightBounce::Toss(*this))return;
+    }
+    else if(!Fruit.Restore(*this))return;
     FruitBag.RemoveSingle(Token);
+    SyncStacks();
     NextAction=Now()+.28f;
     ForceNetUpdate();
 }
 
 void ANightFighter::DropSupply(int32 Token)
 {
-    if(!CanHandleInventory() || (Token==0?Tonics<=0:!FruitBag.Contains(Token)))return;
-    const int Kind=Token==0?Tonic:FNightFruit::FromToken(Token).Kind();
+    // Negative values address a specific bottle by row. Fruit tokens are positive.
+    const int Row=Token<0 && Token>=-Ammo?-Token-1:INDEX_NONE;
+    if(!CanHandleInventory() || (Token<0?SupplyAt(Row)<=0:!FruitBag.Contains(Token)))return;
+    const int Kind=Token<0?Tonic:FNightFruit::FromToken(Token).Kind();
     if(!PlaceDrop(Kind,nullptr))return;
-    if(Token==0)--Tonics;
+    if(Token<0)--Tonics;
     else FruitBag.RemoveSingle(Token);
+    SyncStacks();
     if(Pilot)Pilot->ClientPickup(TEXT("Dropped ")+ItemName(Kind),false);
     ForceNetUpdate();
 }
@@ -665,15 +907,19 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
     const int Kind=Selection%Ammo;
     if(!Gear.IsValidIndex(Kind) || (!Inventory && (Mallet || Kind!=Gun)))return;
     auto& Slot=Gear[Kind];
-    if(!Slot.Equipped || Slot.Variant!=Selection/Ammo)return;
-    const auto Stats=RankedGun(Kind,Slot.Tier,Slot.Variant);
+    const auto* Chosen=FindWeapon(Kind,Selection/Ammo);
+    if(!Chosen && !(Inventory && AmmoOnly && !Slot.Equipped && Selection==Kind))return;
+    if(!Inventory && Chosen!=&Slot)return;
+    const bool Active=Chosen==&Slot && Gun==Kind;
+    FNightSlot Drop=Chosen?*Chosen:Slot;
+    const auto Stats=Profile(Drop);
     const int Count=FMath::Min<int>(Stats.Magazine,Slot.Spare);
     if(AmmoOnly && Count<=0)
     {
         if(Pilot)Pilot->ClientPickup(TEXT("No spare ammo"),false);
         return;
     }
-    FNightSlot Drop=Slot;
+    if(OtherModels.ContainsByPredicate([&](const FNightSlot& S){return S.Type==Kind;}))Drop.Spare=0;
     if(AmmoOnly)Drop.Spare=Count;
     if(!PlaceDrop(AmmoOnly?Ammo:Kind,&Drop))return;
     if(AmmoOnly)
@@ -683,20 +929,20 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
     }
     else
     {
-        Slot=FNightSlot{};
-        Slot.Type=Kind;
-        if(Kind==Gun)
+        RemoveWeapon(Kind,Selection/Ammo);
+        if(Active)
         {
             const bool KeepHammer=Mallet;
             Holding=BufferedPress=IsAiming=false;
             ReloadAt=-20.f;
             Mallet=true;
-            for(int I=1;I<Gear.Num();++I)
+            for(int I=1;I<=Ammo;++I)
             {
-                const int Next=(Kind+I)%Gear.Num();
-                if(!Gear[Next].Equipped)continue;
-                if(KeepHammer)Gun=Next;
-                else Cycle(Next);
+                const int Next=(Drop.Key()+I)%Ammo;
+                const auto* W=AtKey(Next);
+                if(!W)continue;
+                if(KeepHammer)Gun=W->Type;
+                else CycleKey(Next);
                 break;
             }
         }
@@ -708,10 +954,8 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
 int ANightFighter::SharedRounds(const ANightSupply& Item) const
 {
     const int Kind=Item.Cargo.AmmoFor;
-    if(Item.Kind!=NightRules::Ammo || !Gear.IsValidIndex(Kind) || !Gear[Kind].Equipped)return 0;
-    const auto& Slot=Gear[Kind];
-    const int Space=NightRules::Gun(Kind,Slot.Variant).Supply*4-Slot.Spare;
-    return FMath::Clamp<int>(Item.Cargo.Reserve,0,FMath::Max(0,Space));
+    if(Item.Kind!=NightRules::Ammo || !Gear.IsValidIndex(Kind) || (Bot && !Gear[Kind].Equipped))return 0;
+    return FMath::Clamp<int>(Item.Cargo.Reserve,0,AmmoRoom(Kind,false));
 }
 
 void ANightFighter::Pickup(ANightSupply* Item)
@@ -719,27 +963,30 @@ void ANightFighter::Pickup(ANightSupply* Item)
     Collect(Item,false);
 }
 
-void ANightFighter::Collect(ANightSupply* Item,bool Trade)
+void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
 {
     if(!HasAuthority() || !IsValid(Item) || !CanTake(*Item))return;
     // Walking through a refill never delays a gun pickup or a held swap.
     const bool Passive=Item->Kind==Tonic || Item->Kind==Ammo;
     if(!Passive && Now()<NextAction)return;
-    if(Trade!=DifferentModel(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
-    if(Trade)
+    if(Trade!=NeedsHold(*Item) || !CanReachSupply(*Item,CollectRadius+15.f))return;
+    // Class is not a slot, even for bots. A carried bottle can already occupy that key.
+    int Key=FreeKey();
+    const bool Replace=Trade && !FindWeapon(Item->Kind,Item->Cargo.Variant);
+    if(Replace)
     {
-        // Atomically put the previous gun on the same clear patch of ground.
-        // Its exact magazine, reserve, tier and model leave the inventory.
         auto* Host=GetWorld()->GetAuthGameMode<ANightMode>();
         if(!Host || !Host->Match || Host->Match->Phase==ENightPhase::Results)return;
-        auto& Previous=Gear[Item->Kind];
-        auto* Out=Host->Supply(Item->GetActorLocation()-FVector(0,0,3),Item->Kind,&Previous);
+        FNightSlot Previous=Gear[Gun];
+        Key=Previous.Key();
+        if(OtherModels.ContainsByPredicate([&](const FNightSlot& S){return S.Type==Gun;}))Previous.Spare=0;
+        auto* Out=Host->Supply(Item->GetActorLocation()-FVector(0,0,3),Gun,&Previous);
         if(!Out)return;
         Out->TossFrom(GetActorLocation()-FVector(0,0,33),92.f);
-        Previous=FNightSlot{};
-        Previous.Type=Item->Kind;
-        Holding=false;
+        RemoveWeapon(Gun,Previous.Variant);
+        Holding=BufferedPress=IsAiming=false;
         ReloadAt=HealAt=-20.f;
+        Mallet=true;
     }
     if(!Passive)NextAction=Now()+.17f;
 #if !UE_BUILD_SHIPPING
@@ -748,12 +995,12 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     const int K=Item->Kind;
     bool Announced=false;
     FString Notice=TEXT("+  ")+ItemName(K,Item->Cargo.Variant);
-    if(K==Tonic)Tonics++;
+    if(K==Tonic){Tonics++;SyncStacks();}
     else if(FNightFruit::IsFruit(K))PackFruit(K);
     else if(K==Armor)Shield=FMath::Min(100,Shield+50);
     else if(K==Ammo && Item->Cargo.AmmoFor>=0)
     {
-        const int Count=SharedRounds(*Item);
+        const int Count=FMath::Min(SharedRounds(*Item),AmmoRoom(Item->Cargo.AmmoFor,Automatic));
         if(Count<=0)return;
         auto& Bag=Gear[Item->Cargo.AmmoFor];
         Bag.Spare+=Count;
@@ -774,19 +1021,34 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
     }
     else if(K==Ammo)
     {
-        for(auto& Slot:Gear)
+        auto& Left=Item->Cargo.Remaining;
+        if(Left.IsEmpty())for(int I=0;I<Ammo;++I)Left.Add(NightRules::Gun(I).Supply);
+        int Taken=0;
+        for(auto& S:Gear)
         {
-            if(!Slot.Equipped)continue;
-            const int Supply=NightRules::Gun(Slot.Type,Slot.Variant).Supply;
-            Slot.Spare=FMath::Min(Supply*4,Slot.Spare+Supply);
+            if(Bot && !S.Equipped)continue;
+            const int Count=BoxRounds(*Item,S.Type,Automatic);
+            S.Spare+=Count;
+            Left[S.Type]-=Count;
+            Taken+=Count;
+        }
+        if(!Taken)return;
+        if(Left.ContainsByPredicate([](int N){return N>0;}))
+        {
+            if(Pilot)Pilot->ClientPickup(Notice,false);
+            ForceNetUpdate();
+            Item->ForceNetUpdate();
+            return;
         }
     }
     else
     {
-        auto& Slot=Gear[K];
+        auto& Bag=Gear[K];
+        auto* Existing=const_cast<FNightSlot*>(FindWeapon(K,Item->Cargo.Variant));
+        const bool New=!Existing;
+        auto& Slot=Existing?*Existing:Bag.Equipped?OtherModels.AddDefaulted_GetRef():Bag;
         const int Tier=Slot.AfterPickup(Item->Cargo.Tier,Item->Cargo.Variant);
         const auto Stats=RankedGun(K,Tier,Item->Cargo.Variant);
-        const bool New=!Slot.Equipped;
         const int PreviousTier=New?0:Slot.Tier;
         const bool Salvaged=Item->Cargo.Recovered();
         int Rounds=Salvaged?(New?Item->Cargo.Reserve:Item->Cargo.Rounds()):Stats.Supply;
@@ -797,22 +1059,14 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
             if(Bot && FirstWeapon && FParse::Param(FCommandLine::Get(),TEXT("NightLandingTrace")))
                 UE_LOG(LogTemp,Display,TEXT("Night first weapon %s %.3f %d %d"),*User,Now(),K,RoomOpens);
 #endif
+            Slot.Type=K;
+            Slot.Position=Key;
             Slot.Equipped=true;
             Slot.Variant=Item->Cargo.Variant;
+            Slot.Signature=Item->Cargo.Signature;
             Slot.Loaded=Salvaged?Item->Cargo.Loaded:Stats.Magazine;
-            if(Trade)
-            {
-                Gun=K;
-                Mallet=false;
-                SwapAt=Now();
-                NextShot=FMath::Max(NextShot,SwapAt+SwapSeconds);
-                Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
-            }
-            else
-            {
-                if(FirstWeapon)Gun=K;
-                if(FirstWeapon || Gun==Pistol || !Bot || Gun==Sniper)Cycle(K);
-            }
+            if(FirstWeapon)Gun=K;
+            if(Replace)Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
         }
         else if(Slot.Tier<MaxTier)
         {
@@ -825,17 +1079,31 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
         }
         else Notice=FString::Printf(TEXT("+  %s ammo · %s"),Stats.Name,Stats.Role);
         Slot.Tier=uint8(Tier);
-        Slot.Spare=FMath::Min(Stats.Supply*4,Slot.Spare+Rounds);
+        Bag.Spare+=FMath::Min(Rounds,AmmoRoom(K,false));
+        if(New)
+        {
+            if(!Bot)CycleKey(Key);
+            else if(Mallet || Gun==Pistol || Gun==Sniper)Cycle(K);
+        }
         if(Pilot && Tier>PreviousTier)
         {
-            Pilot->ClientUpgrade(uint8(K),Slot.Variant,uint8(PreviousTier),Slot.Tier,New);
+            Pilot->ClientUpgrade(uint8(K),Item->Cargo.Variant,uint8(PreviousTier),uint8(Tier),New);
             Announced=true;
         }
     }
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("NightAuditLoot")))
+    {
+        int Expected=OtherModels.Num();
+        for(int I=0;I<StackCount;++I)if(StackSize(I))++Expected;
+        for(const auto& Weapon:Gear)if(Weapon.Equipped)++Expected;
+        int Occupied=0;
+        for(int Row=0;Row<Ammo;++Row)if(AtKey(Row) || SupplyAt(Row))++Occupied;
+        if(Expected!=Occupied)
+            UE_LOG(LogTemp,Error,TEXT("Inventory slot discrepancy %d items in %d rows"),Expected,Occupied);
         UE_LOG(LogTemp,Display,TEXT("Loot collected %s %d %d %d %d %d"),*Item->GetName(),K,
             int(Item->Cargo.Tier),int(Item->Cargo.Loaded),int(Item->Cargo.Reserve),int(Item->InFlight()));
+    }
 #endif
     if(Pilot && !Announced)Pilot->ClientPickup(Notice,false);
     if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Items.RemoveSingleSwap(Item);
@@ -844,15 +1112,21 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade)
 }
 void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point,FVector Normal,bool Critical,int ShotModel)
 {
-    if(!HasAuthority() || !Alive() || !Armed() || Source==this || Amount<=0)return;
+    if(!HasAuthority() || !Alive() || !Armed() || Source==this || Arriving || Amount<=0)return;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State &&
         (State->Practice || (Source && SameSide(*Source,*State))))return;
+    if(Guardian==3 && Source && !Critical &&
+        FVector::DotProduct(GetActorForwardVector(),Source->GetActorLocation()-GetActorLocation())>0.)Amount*=.45f;
     int Gone=FMath::Max(1,FMath::RoundToInt(Amount));
     // Only weapon damage can be absorbed by shields.
     int Buff=Source?FMath::Min(Shield,Gone):0;
     const int Loss=FMath::Min(Health,Gone-Buff);
     Shield-=Buff;
     Health-=Loss;
+#if !UE_BUILD_SHIPPING
+    if(Guardian>=6 && Source && Source->RelayOrder.IsValid())
+        UE_LOG(LogTemp,Display,TEXT("Relay hit %d unit=%d damage=%d"),Guardian,int(Source->BotSquad),Loss+Buff);
+#endif
     Performance.Taken+=Loss+Buff;
     if(Source)Source->Performance.Damage+=Loss+Buff;
     HitAt=Now();
@@ -887,6 +1161,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     ForceNetUpdate();
     if(Health<=0)
     {
+        if(Guardian!=0){Finish(2,Source?Source->Alias:FString());return;}
         if(auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>())Mode->Death(this,Source,Reason,ShotModel);
     }
 }
@@ -1656,6 +1931,7 @@ void ANightFighter::Tick(float Dt)
 {
     NIGHT_TIMED_SCOPE(Fighter);
     Super::Tick(Dt);
+    if(Relic)GetCharacterMovement()->JumpZVelocity=JumpLift*(Relic==5?1.118f:1.f);
     if(HasAuthority() && Downed)
     {
         CheckBleedOut();
@@ -1773,7 +2049,7 @@ void ANightFighter::Tick(float Dt)
         const float Clock=Now();
         const bool Active=Standing() && !Staged && Armed();
         const int OldShield=Shield;
-        Shield=Recharge.Advance(Shield,Clock,Active);
+        Shield=Relic==3?Recharge.Advance(Shield,Clock,Active,50,10.):Recharge.Advance(Shield,Clock,Active);
         if(Shield!=OldShield)ForceNetUpdate();
         if(Bot && Active && Clock>=NextForage && (Shield<100 || Health<100))
         {
@@ -1781,9 +2057,9 @@ void ANightFighter::Tick(float Dt)
             // strip the best cover before the ring gets there.
             NextForage=Clock+.47f;
             const FNightFruit Nearby=FNightFruit::Near(*this);
-            if(Nearby.Id!=INDEX_NONE && !Nearby.Full)FNightFruit::Eat(*this,Nearby.Id);
+            if(Nearby.Id!=INDEX_NONE && !Nearby.Bounce && !Nearby.Full)FNightFruit::Eat(*this,Nearby.Id);
         }
-        if(Bot)PilotBot(Dt);
+        if(Bot){if(!Guardian)PilotBot(Dt);}
         else
         {
             UpdateTrade();
@@ -1793,7 +2069,8 @@ void ANightFighter::Tick(float Dt)
         if(HealPhase()>=1.f)
         {
             --Tonics;
-            Health=FMath::Min(100,Health+55);
+            SyncStacks();
+            Health=FMath::Min(100,Health+NectarGain);
             HealAt=-20;
             ForceNetUpdate();
         }

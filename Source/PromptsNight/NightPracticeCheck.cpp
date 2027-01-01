@@ -332,6 +332,7 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
                 Hero->EquipRangePistol();
                 Hero->Health=21;
                 Hero->Tonics=2;
+                Hero->SyncStacks();
                 Tap(EKeys::F);
                 if(!Hero->Mallet || Hero->HealAt>0)return Fail(TEXT("F must equip the hammer"));
                 break;
