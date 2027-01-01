@@ -69,6 +69,16 @@ struct FNightLantern
     float Rate=1.f;
 };
 
+// A lightweight shelter wired to fail as a unit on an uphill vehicle
+// impact. The load-bearing floor and the approach are deliberately separate.
+struct FNightPavilion
+{
+    int Deck;
+    FVector2D Toe,Out;
+    double Length,BaseZ;
+    TArray<int> Members,Ramp;
+};
+
 struct FNightArchitecture
 {
     TArray<FNightLantern> Lamps;
@@ -82,6 +92,8 @@ struct FNightArchitecture
     // panel. Dress transfers only these hints to the drawing components.
     TMap<int,TArray<FIntPoint>> FineDetail;
     TArray<FNightChestSocket> Rooms;
+    TArray<FNightPavilion> Pavilions;
+    bool InRunUp(FVector2D Point,double Radius) const;
     TArray<TArray<FVector>> Walks;
     // Immutable after Seal. A single chest can be reached by multiple
     // approaches. These only identify entrances, never mark a floor safe.
@@ -134,6 +146,7 @@ struct FNightBuild
     // Upper panels survive while ANY support is standing. Use roots only
     // for things touching terrain. Multiple calls add alternative supports.
     void RestOn(int Id,int Support);
+    void Pavilion(int Deck,V Toe,V Top,TArray<int> Members,TArray<int> Ramp);
     // A cord is cut when either end breaks. It never blocks movement.
     int Tether(int First,int Second);
     // Chest faces local +X, yaw from that direction, base centered on the

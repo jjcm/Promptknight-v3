@@ -1,4 +1,5 @@
 #include "NightEcology.h"
+#include "NightWind.h"
 #include "NightScarps.h"
 #include "NightProfiling.h"
 #include "NightFighter.h"
@@ -285,7 +286,6 @@ void FNightEcology::Plant(FNightLandscape& Land)
         FTransform Pose;
         if(Rock)
         {
-            ++Stones;
             const auto Lean=FQuat::FindBetweenNormals(Up,FMath::Lerp(Up,Land.Normal(X,Y),.53).GetSafeNormal());
             Turn=Lean*Turn;
             // The visual and solid share the same anchor on the slope.
@@ -296,13 +296,25 @@ void FNightEcology::Plant(FNightLandscape& Land)
         }
         else
         {
-            ++Trunks;
             const double Breadth=Height*Width;
             Pose=FTransform(Turn,Base,V(Breadth,Breadth,Height));
             const double Stem=StemHalf(Region,Choice);
             Center=Base+V(0,0,(Stem-StemRoot)*Height);
             Half=V(31.*Breadth,31.*Breadth,Stem*Height);
         }
+        const double PadRadius=Half.Size2D();
+        if(Land.Architecture.InRunUp(Foot,PadRadius))continue;
+        // Clear a chassis-width landing strip through trunks only. A short
+        // run puts the wheels down near 40 m, a full boost closer to 75 m.
+        // Keep the terrain, rocks and all authored cover on the far side.
+        if(!Rock && Land.Architecture.Pavilions.ContainsByPredicate([&](const FNightPavilion& Ramp)
+        {
+            const auto Delta=Ramp.Toe-Foot;
+            const double Range=Delta|Ramp.Out;
+            return Range>=3000.-PadRadius && Range<=7800.+PadRadius &&
+                   FMath::Abs(Delta^Ramp.Out)<160.+PadRadius;
+        }))continue;
+        if(Rock)++Stones;else ++Trunks;
         // Trunks and outcrops share the same log and collapse rules as
         // buildings. Geometry is instanced, one collider per object.
         const int Id=Parts.AddDefaulted();
@@ -422,7 +434,9 @@ struct FNightMeadow
         Wind->SetVectorParameterValue(TEXT("Foot"),FLinearColor(Tip.X,Tip.Y,Tip.Z));
         Wind->SetVectorParameterValue(TEXT("Trail"),FLinearColor(Apart.X,Apart.Y,Apart.Z));
         Wind->SetScalarParameterValue(TEXT("Radius"),Radius);
-        Wind->SetScalarParameterValue(TEXT("Gust"),NightWeather::At(PC->GetWorld(),Tip).Gust);
+        const float Local=float(NightWind::At(*PC->GetWorld(),FVector2D(Tip)).Strength);
+        const float Ambient=NightWeather::At(PC->GetWorld(),Tip).Gust;
+        Wind->SetScalarParameterValue(TEXT("Gust"),FMath::Lerp(Ambient,1.35f,Local));
     }
     FIntPoint Center=FIntPoint(MAX_int32,MAX_int32);
     struct FFootprint

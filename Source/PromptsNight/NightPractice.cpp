@@ -2,6 +2,7 @@
 #include "NightAtlas.h"
 #include "NightBuggy.h"
 #include "NightCabin.h"
+#include "NightChest.h"
 #include "NightDestinations.h"
 #include "NightFighter.h"
 #include "NightPilot.h"
@@ -16,6 +17,36 @@
 // Neither entry point is an RPC. A listen host cannot move another player.
 namespace
 {
+    // A straight run can point the driver into a cliff hidden by the loft.
+    // Sample the rise over a buggy length through the normal landing zone.
+    // Keep the usual line unless a shallow turn gives a gentler landing.
+    FVector2D JumpHeading(const FNightPavilion& Loft)
+    {
+        auto Grade=[&](FVector2D Along)
+        {
+            auto Height=[&](double Range)
+            {
+                const auto P=Loft.Toe+Along*Range;
+                return ANightIsland::Height(P.X,P.Y);
+            };
+            double Last=Height(3000.),Rise=0.;
+            for(double Range=3200.;Range<=6200.;Range+=200.)
+            {
+                const double Next=Height(Range);
+                Rise=FMath::Max(Rise,(Next-Last)/200.);
+                Last=Next;
+            }
+            return Rise;
+        };
+        const FVector2D Straight=-Loft.Out;
+        if(Grade(Straight)<=1.)return Straight;
+        // At 16 degrees a centred entry still crosses the top within
+        // the breakable span. Favour a clear side on either handed mill.
+        const FVector2D Left=Straight.GetRotated(-16.),Right=Straight.GetRotated(16.);
+        const double A=Grade(Left),B=Grade(Right);
+        return FMath::Min(A,B)<.65?(A<B?Left:Right):Straight;
+    }
+
     bool CanPractice(const ANightMode& Session,ANightPilot* Pilot)
     {
         const ANightState* State=Session.Match;
@@ -108,9 +139,10 @@ bool ANightMode::Visit(ANightPilot* Pilot,int Destination)
     }
     const int Capacity=NightDestinations::Seats(Destination);
     const bool Wall=Destination==NightDestinations::WallRun;
-    if(Destination<0 || (Destination>NightDestinations::SnowSlide && !Capacity && !Wall))return false;
+    const bool Jump=Destination==NightDestinations::RoofJump;
+    if(Destination<0 || (Destination>NightDestinations::SnowSlide && !Capacity && !Wall && !Jump))return false;
     const bool Up=Destination==NightDestinations::SnowDrive;
-    const bool Course=Wall || Up || Destination==NightDestinations::SnowSlide;
+    const bool Course=Jump || Wall || Up || Destination==NightDestinations::SnowSlide;
     const auto* Land=Match->Island.Get();
     const auto* Shape=Hero->GetCapsuleComponent();
     const double Half=Shape->GetUnscaledCapsuleHalfHeight()*Shape->GetShapeScale();
@@ -158,31 +190,75 @@ bool ANightMode::Visit(ANightPilot* Pilot,int Destination)
             Pilot->Toast(TEXT("All four walls are down. Restart practice to try them again."));
             return false;
         }
-        const bool Driving=Up || Wall;
-        const FVector2D Start=Run?Run->Start:FVector2D(Up?NightDestinations::SnowFoot:NightDestinations::SnowCrest);
-        const FVector2D End=Run?Run->Mark():FVector2D(Up?NightDestinations::SnowCrest:NightDestinations::SnowFoot);
-        const FVector Line((End-Start).GetSafeNormal(),0.);
-        const FVector2D Side(-Line.Y,Line.X);
+        const bool Driving=Up || Wall || Jump;
         if(CourseCar.IsValid())Query.AddIgnoredActor(CourseCar.Get());
-        const double Step=Wall?249.:183.;
-        const FVector2D Door=Start+(Wall?FVector2D(Line)*90.:FVector2D::ZeroVector);
-        Found=Driving?(Place(Door-Step*Side,End) || Place(Door+Step*Side,End)):Place(Start,End);
-        if(!Found){Pilot->Toast(TEXT("The start of this run is blocked."));return false;}
-        DesiredYaw=Line.Rotation().Yaw;
+        FVector2D End;
+        FVector Ground;
+        FRotator Rot;
+        bool Occupied=false;
+        auto LineUp=[&](FVector2D Start,FVector2D Goal)
+        {
+            End=Goal;
+            const FVector Line((End-Start).GetSafeNormal(),0.);
+            const FVector2D Side(-Line.Y,Line.X);
+            const double Step=Wall?249.:183.;
+            const FVector2D Door=Start+(Wall?FVector2D(Line)*90.:FVector2D::ZeroVector);
+            if(Driving?(!Place(Door-Step*Side,End) && !Place(Door+Step*Side,End)):!Place(Start,End))return false;
+            DesiredYaw=Line.Rotation().Yaw;
+            if(!Driving)return true;
+            Ground=ANightIsland::At(Start.X,Start.Y);
+            const FVector Surface=ANightIsland::Normal(Start.X,Start.Y);
+            const FVector Forward=(FVector::UpVector^Line)^Surface;
+            Rot=FRotationMatrix::MakeFromZX(Surface,Forward).Rotator();
+            const auto Bounds=FCollisionShape::MakeBox(NightCabin::Bounds(Wall?4:1)+FVector(52.,48.,56.));
+            Occupied=!Land->Room(Ground,Wall?330.:262.) || GetWorld()->OverlapBlockingTestByChannel(
+                Ground+FVector(0,0,146),Rot.Quaternion(),ECC_Pawn,Bounds,Query);
+            return !Occupied;
+        };
+        if(Jump)
+        {
+            // Pick from the current practice island. Repeating after a miss
+            // lines up the same roof. A hit leaves the deck and prizes behind.
+            TSet<int> Stocked;
+            for(const ANightChest* Chest:Chests)
+                if(IsValid(Chest) && Chest->Closed() && !Chest->Locked && !Chest->InFlight())
+                    Stocked.Add(Chest->Footing);
+            const auto& Plan=Land->Architecture;
+            auto Spent=[&](int Part){return !Plan.IsLive(Part);};
+            for(bool Prize:{true,false})
+            {
+                for(const auto& Loft:Plan.Pavilions)
+                {
+                    if(Stocked.Contains(Loft.Deck)!=Prize || Spent(Loft.Deck) ||
+                       Loft.Ramp.ContainsByPredicate(Spent) || Loft.Members.ContainsByPredicate(Spent))continue;
+                    auto TryLine=[&](FVector2D Along)
+                    {
+                        for(double RunUp:{1900.,900.})
+                            if(LineUp(Loft.Toe-Along*RunUp,Loft.Toe+Along*950.))return true;
+                        return false;
+                    };
+                    const FVector2D Approach=JumpHeading(Loft);
+                    Found=TryLine(Approach) || (!Approach.Equals(-Loft.Out) && TryLine(-Loft.Out));
+                    if(Found)break;
+                }
+                if(Found)break;
+            }
+            if(!Found){Pilot->Toast(TEXT("No clear roof jumps left. Restart practice to ride again."));return false;}
+        }
+        else
+        {
+            Found=Run?LineUp(Run->Start,Run->Mark()):Up?
+                LineUp(FVector2D(NightDestinations::SnowFoot),FVector2D(NightDestinations::SnowCrest)):
+                LineUp(FVector2D(NightDestinations::SnowCrest),FVector2D(NightDestinations::SnowFoot));
+            if(!Found)
+            {
+                Pilot->Toast(Occupied?TEXT("Move the other vehicle away from the start."):TEXT("The start of this run is blocked."));
+                return false;
+            }
+        }
         ANightBuggy* Next=nullptr;
         if(Driving)
         {
-            const FVector Ground=ANightIsland::At(Start.X,Start.Y);
-            const FVector Surface=ANightIsland::Normal(Start.X,Start.Y);
-            const FVector Forward=(FVector::UpVector^Line)^Surface;
-            const FRotator Rot=FRotationMatrix::MakeFromZX(Surface,Forward).Rotator();
-            const auto Bounds=FCollisionShape::MakeBox(NightCabin::Bounds(Wall?4:1)+FVector(52.,48.,56.));
-            if(!Land->Room(Ground,Wall?330.:262.) || GetWorld()->OverlapBlockingTestByChannel(
-                Ground+FVector(0,0,146),Rot.Quaternion(),ECC_Pawn,Bounds,Query))
-            {
-                Pilot->Toast(TEXT("Move the other vehicle away from the start."));
-                return false;
-            }
             FActorSpawnParameters Params;
             Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             Next=GetWorld()->SpawnActor<ANightBuggy>(Ground+FVector(0,0,2),Rot,Params);
@@ -258,12 +334,13 @@ bool ANightMode::Visit(ANightPilot* Pilot,int Destination)
     Travel->SetMovementMode(MOVE_Falling);
     Hero->SetActorLocationAndRotation(Position,FRotator(0,DesiredYaw,0),false,nullptr,ETeleportType::TeleportPhysics);
     Hero->UnCrouch();
-    const double Pitch=Capacity>0?-22.:Wall?-10.:Course?(Up?-12.:-21.):-9.;
+    const double Pitch=Capacity>0?-22.:(Wall || Jump)?-10.:Course?(Up?-12.:-21.):-9.;
     Pilot->SetControlRotation(FRotator(Pitch,DesiredYaw,0));
     Pilot->HasMark=Course;
     if(Match->PracticeRain)Weather(Pilot,true);
     if(Pilot->TravelTip)Pilot->Toast(FString(),0.f);
     if(Wall)Pilot->Toast(TEXT("E   Drive     •     Hold W straight through the wall"));
+    else if(Jump)Pilot->Toast(FString::Printf(TEXT("E   Drive     •     W + Shift   Hit the ramp at %d+ km/h"),ANightBuggy::RampKmh));
     else if(Course)Pilot->Toast(Up?TEXT("E   Get in     •     Hold W to drive up the pass"):TEXT("Hold W to run     •     Tap C on the slope to slide"));
     if(Capacity>0)Pilot->Toast(TEXT("E   Drive     •     Space   Brake     •     E   Exit"));
     Pilot->TravelTip=Course || Capacity>0;

@@ -611,8 +611,57 @@ void ANightIsland::Rechart(bool Full)
     Breaches.Reset();
 }
 
+// A remote driver's motor runs ahead of the server. Let just this roof
+// give way on first contact, including the chase camera. No damage, wear,
+// chest state or loot is predicted. Sweep again against everything else.
+bool ANightIsland::PreviewBurst(const FNightPavilion& Loft,int Id,FVector Point,FVector Out)
+{
+    const auto* State=GetWorld()->GetGameState<ANightState>();
+    if(!State || State->HasAuthority() || State->Island!=this || !Ready() || !PreviewParts.IsEmpty() ||
+       (State->Phase!=ENightPhase::Drop && State->Phase!=ENightPhase::Battle))return false;
+    TArray<uint16> Parts{uint16(Id)};
+    for(int Part:Loft.Members)
+        if(Part!=Id && Architecture.IsLive(Part))Parts.Add(uint16(Part));
+    for(int Part:Parts)Reveal(Part,false);
+    Fracture(Parts,Point,Out,State->Seed,true,true);
+    PreviewParts=MoveTemp(Parts);
+    PreviewUntil=GetWorld()->GetTimeSeconds()+.75;
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightLateWear")))
+        CheckWearAfter=GetWorld()->GetTimeSeconds()+1.25;
+#endif
+    return true;
+}
+
+// Only the local driver's matching launch snapshot can confirm a preview.
+// A late acknowledgement can arrive after the speculative timeout. Keep
+// only that roof hidden until its wear arrives or the island is restored.
+void ANightIsland::ConfirmBurst(int Index)
+{
+    if(!Ready() || !Architecture.Pavilions.IsValidIndex(Index))return;
+    const auto& Loft=Architecture.Pavilions[Index];
+    if(!PreviewParts.IsEmpty() && !Loft.Members.Contains(PreviewParts[0]))return;
+    if(PreviewParts.IsEmpty())
+        for(int Id:Loft.Members)if(Architecture.IsLive(Id))
+        {
+            PreviewParts.Add(uint16(Id));
+            Reveal(Id,false);
+        }
+    BurstConfirmed=!PreviewParts.IsEmpty();
+}
+
+void ANightIsland::EndPreview()
+{
+    // Only the replicated wear log changes Remaining. Put back every part
+    // the server didn't break, even if another player damaged it meanwhile.
+    for(int Id:PreviewParts)if(Architecture.IsLive(Id))Reveal(Id,true);
+    PreviewParts.Reset();
+    BurstConfirmed=false;
+}
+
 void ANightIsland::Restore()
 {
+    EndPreview();
     bool Opened=false;
     for(int Id:ChangedPanels)
     {
@@ -626,7 +675,7 @@ void ANightIsland::Restore()
     BuiltFor.Reset();
 }
 
-bool ANightIsland::Strike(int Id,int Damage,FVector Point,FVector Normal)
+bool ANightIsland::Strike(int Id,int Damage,FVector Point,FVector Normal,TConstArrayView<int> Linked)
 {
     auto* State=GetWorld()->GetGameState<ANightState>();
     if(!State || !State->HasAuthority() || State->Island!=this || !Ready() ||
@@ -634,6 +683,17 @@ bool ANightIsland::Strike(int Id,int Damage,FVector Point,FVector Normal)
     TArray<int> Changes;
     Architecture.Strike(Id,Damage,Changes);
     if(!Changes.Num())return false;
+    // Remove linked timbers before resolving the cascade's collision, loot
+    // and replication. Each live member enters the damage log only once.
+    if(!Architecture.IsLive(Id))
+    {
+        TArray<int> Cascade;
+        for(int Part:Linked)if(Architecture.IsLive(Part))
+        {
+            Architecture.Strike(Part,Architecture.Panels[Part].Remaining,Cascade);
+            Changes.Append(Cascade);
+        }
+    }
     const uint32 Stamp=State->RoundStamp();
     for(int Changed:Changes)
     {
@@ -650,7 +710,7 @@ bool ANightIsland::Strike(int Id,int Damage,FVector Point,FVector Normal)
         SplinterIds.Add(uint16(Group));
         if(SplinterIds.Num()>=84)break;
     }
-    State->Splinters(Stamp,SplinterIds,Point,Normal,!Architecture.IsLive(Id));
+    State->Splinters(Stamp,SplinterIds,Point,Normal,!Architecture.IsLive(Id),!Linked.IsEmpty());
     for(int Changed:Changes)
         if(!Architecture.IsLive(Changed) && Orchard.Pots.Contains(Changed))Orchard.Splash(*this,Changed);
     if(!Architecture.IsLive(Id))
@@ -696,14 +756,16 @@ bool ANightIsland::Strike(int Id,int Damage,FVector Point,FVector Normal)
 }
 
 void ANightState::Splinters_Implementation(uint32 Round,const TArray<uint16>& Groups,
-    FVector_NetQuantize Point,FVector_NetQuantizeNormal Normal,bool Broken)
+    FVector_NetQuantize Point,FVector_NetQuantizeNormal Normal,bool Broken,bool Drive)
 {
     if(Island && Round==RoundStamp() && Island->Ready() && GetNetMode()!=NM_DedicatedServer)
-        Island->Fracture(Groups,Point,Normal,Seed,Broken);
+        Island->Fracture(Groups,Point,Normal,Seed,Broken,Drive);
 }
 
-void ANightIsland::Fracture(TConstArrayView<uint16> Groups,FVector Point,FVector Out,int Seed,bool Broken)
+void ANightIsland::Fracture(TConstArrayView<uint16> Groups,FVector Point,FVector Out,int Seed,bool Broken,bool Drive)
 {
+    // The multicast can reach the driver on either side of the wear log.
+    if(Drive && !Groups.IsEmpty() && PreviewParts.Contains(Groups[0]))return;
     for(int I=0;I<Groups.Num();++I)
     {
         if(!Architecture.Panels.IsValidIndex(Groups[I]))continue;
@@ -762,7 +824,7 @@ void ANightIsland::Fracture(TConstArrayView<uint16> Groups,FVector Point,FVector
                 B.Extent=Bounds.GetExtent();
             }
         }
-        Rubble.Impact(Landscape,B,P.Type,Point,I?FVector::ZeroVector:Out,Seed,Broken);
+        Rubble.Impact(Landscape,B,P.Type,Point,I?FVector::ZeroVector:Out,Seed,Broken,Drive?-Out:FVector::ZeroVector);
     }
 }
 
@@ -774,6 +836,12 @@ void ANightIsland::ApplyEdits(const ANightState& State)
         Restore();
         BuiltFor=State.Match;
     }
+    if(!PreviewParts.IsEmpty() && GetWorld()->GetTimeSeconds()>=PreviewUntil &&
+       (!BurstConfirmed || !PreviewParts.ContainsByPredicate([&](int Id){return Architecture.IsLive(Id);})))
+        EndPreview();
+#if !UE_BUILD_SHIPPING
+    if(GetWorld()->GetTimeSeconds()<CheckWearAfter)return;
+#endif
     if(RevisionSeen==State.Damage.Revision || BuiltFor.IsEmpty())return;
     const uint32 Round=State.RoundStamp();
     State.Damage.Since(RevisionSeen,[&](const FNightWear& Edit)

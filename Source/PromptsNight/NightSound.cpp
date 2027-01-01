@@ -2,6 +2,7 @@
 #include "NightProfiling.h"
 #include "Algo/AllOf.h"
 #include "NightSquall.h"
+#include "NightWind.h"
 #include "NightEvents.h"
 #include "NightPilot.h"
 #include "Camera/CameraActor.h"
@@ -409,7 +410,6 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         if(Results && RecordingSeconds>0.f)FinishBounce();
     }
 #endif
-    Bed("Aloft",Wind,Flying?.296f*EffectsGain:0.f,4.3f,Dt);
     // One attack on contact, then crossfade the two materials under the
     // player. A long descent can cross a trail, a meadow and a snow shelf.
     // Release departed materials even if the slide or spectator view ended.
@@ -503,6 +503,10 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     const float Wall=Roaming?GetWorld()->GetSubsystem<UNightSquall>()->RainLevel():0.f;
     const float Weather=FMath::Max(Wall,.78f*Sky.Cloud());
     const float Atmosphere=EffectsGain*(1.f-.46f*Pressure);
+    // Use a quiet swell of the existing wind loop as each band sweeps
+    // the grass. Keep the glider mix intact and duck it under gunfire.
+    const float Breeze=Coast && !Flying?float(NightWind::At(*GetWorld(),FVector2D(Ear)).Strength):0.f;
+    Bed("Aloft",Wind,Flying?.296f*EffectsGain:.112f*Breeze*Atmosphere*(1.f-Shelter)*(1.f-Weather),4.3f,Dt);
     Landscape(Match,Dt,Roaming,Wall);
     Bed("Shoreline",Ocean,Surf*Atmosphere*(1.f-.38f*Weather),Coast?2.4f:36.f,Dt);
 #if !UE_BUILD_SHIPPING

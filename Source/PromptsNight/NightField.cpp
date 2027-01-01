@@ -1,6 +1,7 @@
 #include "NightCanvas.h"
 #include "NightHunt.h"
 #include "NightBounce.h"
+#include "NightWind.h"
 #include "NightEvents.h"
 #include "NightReticle.h"
 #include "NightSquadLayout.h"
@@ -237,7 +238,20 @@ void FUI::GunRack(ANightFighter* Who)
         Text(Who->CanUseNow(Kind)?Verb:Who->HealAt>=0?TEXT("Drinking…"):Who->HeldStack>=Who->ShieldStack?
             TEXT("Full shield"):TEXT("Full health"),X+277,Y-48,20,Paper,Bold,Left,171,2);
         if(Bounce && Book.ShowHints)
-            Text(Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Aim down in midair to boost again"),X+452,Y-76,17,Paper,Bold,Right,420,2);
+        {
+            FString Hint=Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Aim down in midair to boost again");
+            const auto Breeze=NightWind::At(*Who->GetWorld(),FVector2D(Who->GetActorLocation()));
+            const auto Heading=NightWind::Steering(*Who);
+            if(Breeze.Strength>.12 && !Heading.IsNearlyZero())
+            {
+                const double Scale=Breeze.Carry(Heading);
+                if(Scale<.05)Hint=Boost?TEXT("Headwind   ·   Vertical boost"):TEXT("Headwind   ·   Aim down for height");
+                else if(FMath::Abs(Scale-1.)>.055)
+                    Hint=FString::Printf(TEXT("%s   ·   %s×%.1f forward boost"),Scale>1.?TEXT("Tailwind"):TEXT("Headwind"),
+                        Boost?TEXT(""):TEXT("Aim down for "),Scale);
+            }
+            Text(Hint,X+452,Y-76,17,Paper,Bold,Right,420,2);
+        }
         return;
     }
     if(Tool)
@@ -1118,10 +1132,13 @@ void FUI::InGame()
         Text(TEXT("km/h"),At+98,Top+46,19,Paper,Bold);
         const TCHAR* Surface=Car->Airborne()?TEXT("AIR"):Car->Traction()>.72f?TEXT("PAVED"):
             Car->Traction()>.17f?TEXT("DIRT"):TEXT("FIELD");
-        Text(Surface,At+98,Top+22,15,Car->Airborne()?Lime:Sea,Bold,Left,62);
-        Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,152);
-        Cut(At+170,Top+47,126,10,Tint(Paper,.19),3,3);
-        if(Car->HP>0)Cut(At+170,Top+47,126.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
+        const bool Short=Driver && Car->Motor.Sample.Ramp<0;
+        const bool Jump=Driver && Car->Motor.Sample.Ramp>0 && !Car->Airborne();
+        Text(Short?TEXT("SHORT"):Jump?TEXT("JUMP"):Surface,At+98,Top+22,15,
+             Short?Sun:(Jump || Car->Airborne())?Lime:Sea,Bold,Left,54);
+        Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,132);
+        Cut(At+164,Top+47,132,10,Tint(Paper,.19),3,3);
+        if(Car->HP>0)Cut(At+164,Top+47,132.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
         if(Driver)
         {
             const auto Power=Car->Resting()?Sun:Car->Boosting()?Lime:Sea;
@@ -1129,8 +1146,9 @@ void FUI::InGame()
             Text(Car->Resting()?TEXT("Rest"):TEXT("Boost"),At+106,Top+125,18,Power,Bold);
             Cut(At+174,Top+118,122,14,Tint(Paper,.19),3,4);
             if(Car->Fuel()>.005f)Cut(At+174,Top+118,122*Car->Fuel(),14,Power,3,4);
-            Key(TEXT("Space"),At+55,Top+86,78,28);
-            Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
+            const bool Retry=Short && FMath::Abs(Car->Speed())<100.f;
+            Key(Retry?TEXT("S"):TEXT("Space"),At+55,Top+86,Retry?38:78,28);
+            Text(Retry?TEXT("Back up"):TEXT("Brake"),At+106,Top+86,18,Paper,Bold,Left,80);
             Key(TEXT("R"),At+55,Top+164,38,28);
             Text(TEXT("Slop Radio"),At+106,Top+164,18,Paper,Bold);
             Text(Car->RadioOn()?TEXT("ON"):TEXT("OFF"),At+296,Top+164,22,

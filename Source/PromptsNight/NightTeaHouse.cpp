@@ -955,8 +955,6 @@ static void TeaMill(FNightBuild& Kit,FRandomStream& Dice)
         J.Decal(Deck,Vec(0,-250.5+K*103.,311.2),Vec(348,51.2,0),Up,Shade(Cedar,K%2?1.12f:1.f));
     J.Decal(Landing,Vec(-285,207,311.2),Vec(64,93,0),Up,Cedar);
     J.Decal(Nook,Vec(273,207,311.2),Vec(76,93,0),Up,Cedar);
-    J.Solid(Deck,Vec(-7,105,352),Vec(203,6,42),Cedar);
-    J.Rolled(Deck,Vec(-7,105,396),Vec(207,10,4),Trim,2.8);
     for(double X:{-185.,185.})Dressed(J,Deck,Vec(X,-94,281),Vec(10,204,8),1.8,Oak,2);
     Kit.Stairs(J.Mirror(Vec(195,205,0)),UE_DOUBLE_PI,415.,310.,176.,Cedar,Oak);
 
@@ -1001,11 +999,15 @@ static void TeaMill(FNightBuild& Kit,FRandomStream& Dice)
     Strut(J,Flank,Vec(0,312,490),Vec(13,10,88),1.8,Oak);
     Strut(J,Flank,Vec(0,312,588),Vec(347,11,12),1.8,Oak);
     J.Rest(Gate,{Deck});
+    // Keep a 1.72 m footway between the posts. Even the narrow buggy
+    // now catches the entry sill before its chase camera meets the roof.
+    J.Solid(Gate,Vec(-7,105,352),Vec(203,6,42),Cedar);
+    J.Rolled(Gate,Vec(-7,105,396),Vec(207,10,4),Trim,2.8);
     for(double S:{-1.,1.})
     {
-        J.Solid(Gate,Vec(232.*S,-312,356),Vec(116,10,46),Lime);
-        J.Rolled(Gate,Vec(233.*S,-312,406),Vec(110,16,5),Trim,3.2);
-        Dressed(J,Gate,Vec(121.*S,-312,364),Vec(9,13,54),1.8,Oak,2);
+        J.Solid(Gate,Vec(217.*S,-312,356),Vec(131,10,46),Lime);
+        J.Rolled(Gate,Vec(218.*S,-312,406),Vec(125,16,5),Trim,3.2);
+        Dressed(J,Gate,Vec(92.*S,-312,364),Vec(9,13,54),1.8,Oak,2);
     }
 
     // The upper roof is a pair of sagging slopes on a shared ridge.
@@ -1152,6 +1154,8 @@ static void TeaMill(FNightBuild& Kit,FRandomStream& Dice)
     const int Table=Kit.Panel(EPart::Prop);
     const Vec Setting(-235,-200,310);
     J.Rest(Table,{Deck});
+    Kit.Pavilion(Deck,J.Mirror(Slide.At(0.,642.)),J.Mirror(Slide.At(0.,0.)),
+                 {Frame[0],Frame[1],Flank,Gate,Brow,Lee,Wheel,Table},{Fall[0],Fall[1],Fall[2]});
     J.Solid(Table,Setting+Vec(0,0,21),Vec(46,46,21),Oak);
     // Its board has round corners and a soft edge.
     Kerb(J,Table,Setting+Vec(0,0,45),FVector2D(54,54),8.,{{-3.4,-4.,Shade(Cedar,.52f)},{-.4,-2.8,Shade(Cedar,.78f)},{0.,.4,Cedar},

@@ -24,6 +24,7 @@ struct FChestArt
     // Seconds since opening, or any negative value while shut. Every frame
     // depends on the arguments alone, so a late joiner can start at the end.
     void Pose(float OpenSeconds,float Clock);
+    bool Scatter(double Age);
 
 private:
     enum class EShown : uint8 { Nothing, Shut, Opening, Open };

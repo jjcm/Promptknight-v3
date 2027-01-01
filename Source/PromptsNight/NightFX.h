@@ -13,6 +13,7 @@ struct FNightSpark
     FVector At,V;
     FLinearColor Color;
     float Width,Life,Age,Tail,Drag,Gravity;
+    bool Star=false;
 };
 
 UCLASS()
@@ -35,6 +36,7 @@ public:
     void Celebrate(FVector At);
     void SafeFall(ANightFighter& Rider);
     void Spark(FVector Point,FVector Velocity,FLinearColor Hue,float Size,float Duration,float Trail,float Drag,float Gravity);
+    void Treasure(FVector Point);
     void Burst(FVector Point,FVector Normal,int Count,uint32 Color,float Spread,float Size,float Life);
     void Wreck(UProceduralMeshComponent* Shell,const TArray<TObjectPtr<UProceduralMeshComponent>>& Rims,FVector Motion);
     FNightBurst Combat;

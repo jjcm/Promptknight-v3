@@ -30,7 +30,7 @@ struct FNightSteeringHistory
         Ticket=0;
     }
 
-    void Record(uint16 Seat,uint8 Keys)
+    void Record(uint16 Seat,uint8 Keys,double Rest=0.)
     {
         if(Ticket!=Seat){Reset();Ticket=Seat;}
         // Repeated datagrams keep the dead-man switch alive, but do not
@@ -38,7 +38,14 @@ struct FNightSteeringHistory
         if(!Changes.IsEmpty() && Changes.Last().Keys==Keys)return;
         while(Changes.Num()>=64 || (Changes.Num()>1 && Changes[1].Start<LocalTime-Limit))
             Changes.RemoveAt(0,1,EAllowShrinking::No);
-        Changes.Add({LocalTime,Keys});
+        // The first throttle after a long frame starts at the end of
+        // the idle span. Repeated packets retain the same boundary.
+        Changes.Add({FMath::Max(AtInput(),LocalTime+Rest),Keys});
+    }
+
+    double AtInput() const
+    {
+        return Changes.IsEmpty()?LocalTime:FMath::Max(LocalTime,Changes.Last().Start);
     }
 
     uint16 HeldMs() const
@@ -55,7 +62,7 @@ struct FNightSteeringHistory
         for(int J=0;J<Changes.Num();++J)
         {
             const double Begin=FMath::Max(Cursor,Changes[J].Start);
-            const double End=J+1<Changes.Num()?Changes[J+1].Start:LocalTime;
+            const double End=J+1<Changes.Num()?FMath::Min(LocalTime,Changes[J+1].Start):LocalTime;
             if(End>Begin+1.e-6)Step(Changes[J].Keys,float(End-Begin));
         }
         return true;
@@ -112,6 +119,53 @@ struct FNightSteeringBuffer
     }
 };
 
+// The chassis advances by the end speed of each wheel step. Compared
+// with one full step, two half steps travel slightly less under throttle.
+// Track the missing distance on the run-up so that splitting an input
+// cannot buy extra acceleration room. Never change the physical sweep.
+struct FNightRunUp
+{
+    static constexpr float Step=.016667f;
+    float Gap=0.f;
+
+    void Advance(float Before,float After,float Dt)
+    {
+        if(Before<=0.f || After<=Before)Gap=0.f;
+        if(After>Before && Before>=0.f)
+            Gap=FMath::Min(.5f*After*Step,Gap+.5f*(After-Before)*FMath::Max(0.f,Step-Dt));
+    }
+};
+
+// Local to the remote driver. A replication callback can replay a whole
+// approach before the HUD gets its first frame with the host's decision.
+struct FNightRampPrediction
+{
+    int16 Shown=0,Ready=0;
+    bool Easing=false;
+
+    void Receive(int16 Call)
+    {
+        if(Shown!=Call)Shown=Ready=0;
+    }
+
+    void BeginTick(int16 Call)
+    {
+        // Several snapshots can arrive between driver ticks. Release
+        // the last stretch only on the tick after the call was shown.
+        Ready=Shown==Call?Call:0;
+        Shown=Call;
+    }
+
+    float Travel(float Dt,double Room,double Closing)
+    {
+        // Ease the predicted bumper towards the lip over the final
+        // 0.2 seconds. Leave the input clock and motor speed alone.
+        if(Closing<=0. || Room>=.2*Closing)return Dt;
+        Easing=true;
+        return Dt*float(FMath::Max(0.,Room)/(.2*Closing));
+    }
+};
+
 // Analytic critical damping. Retain the rate across packets so a correction
 // doesn't produce a new kick in the seat camera every time a frame arrives.
 struct FNightMotorSmoothing
@@ -125,7 +179,7 @@ struct FNightMotorSmoothing
         Turn=FRotator::ZeroRotator;
     }
 
-    void Step(float Dt,FVector& Error,FRotator& Bank,bool Driving)
+    void Step(float Dt,FVector& Error,FRotator& Bank,bool Driving,double Closing=0.)
     {
         const double Rate=Driving?17.5:18.;
         const double Decay=FMath::Exp(-Rate*Dt);
@@ -142,7 +196,8 @@ struct FNightMotorSmoothing
             // A clipped packet train after a hitch can put the drawn car
             // several metres behind. Carry the unapplied part into later
             // frames instead of correcting it in one large camera step.
-            const double Limit=FMath::Min(18.,double(Dt)*FMath::Clamp(246.+1.95*Before.Size(),246.,756.));
+            const double Budget=FMath::Min(18.,double(Dt)*FMath::Clamp(246.+1.95*Before.Size(),246.,756.));
+            const double Limit=FMath::Max(Budget,.7*Closing);
             const FVector Applied=Error-Before;
             if(Applied.SizeSquared()>Limit*Limit)
             {

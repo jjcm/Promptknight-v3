@@ -1,4 +1,5 @@
 #include "NightBuggy.h"
+#include "NightChest.h"
 #include "NightProfiling.h"
 #include "Async/Async.h"
 #include <atomic>
@@ -426,8 +427,12 @@ void ANightBuggy::OnRep_Driver()
     PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
     AtRest=0;
     History.Reset();
+    Ramp=PreviewRamp=0;
+    RampView={};
+    Launched=false;
     Inputs.Reset();
     Correction.Reset();
+    RunUp={};
     if(GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
         GetWorld()->GetSubsystem<UNightSound>()->At(Driver,HasDriver()?"MotorOn":"MotorOff",GetActorLocation(),.46f);
 }
@@ -438,14 +443,25 @@ void ANightBuggy::SetPedals(uint8 Buttons)
 }
 void ANightBuggy::PredictPedals(uint8 Buttons,uint16 Ticket,uint16& Clock,uint16& Held)
 {
+    // A stall before pressing W is time spent parked. Don't give a
+    // fresh press the whole hitch locally or date it before the hitch
+    // on the server. Held throttle and moving cars keep every substep.
+    const bool Starting=!(Pedals&(Gas|Back)) && (Buttons&(Gas|Back)) &&
+        !Air && !Rebound.Moving() && FMath::Abs(Pace)<1.f && LastDriveFrame!=GFrameCounter;
+    const double Rest=Starting?FMath::Clamp(GetWorld()->GetDeltaSeconds()-.05f,0.f,.35f):0.;
     SetPedals(Buttons);
-    History.Record(Ticket,Pedals);
-    Clock=NightWheelTime(History.LocalTime);
+    History.Record(Ticket,Pedals,Rest);
+    Clock=NightWheelTime(History.AtInput());
     Held=History.HeldMs();
 }
 void ANightBuggy::QueuePedals(uint8 Buttons,uint16 Ticket,uint16 Clock,uint16 Held)
 {
     LastPedals=NightRules::Now(GetWorld());
+    // After idle the motor clocks may be several frames apart. Anchor the
+    // first pull-away to its input boundary while there is no motion to lose.
+    if(!(Pedals&(Gas|Back)) && (Buttons&(Gas|Back)) && Inputs.Pending.IsEmpty() &&
+        !Air && !Rebound.Moving() && FMath::Abs(Pace)<1.f)
+        Inputs.Reset();
     Inputs.Accept(Ticket,Clock,Held,Buttons&Controls,Pedals);
 }
 FTransform ANightBuggy::Seat(const ANightFighter* Who) const
@@ -623,7 +639,9 @@ void ANightBuggy::DriveView(FRotator Look,FMinimalViewInfo& View)
     // Leave room for trim that projects past the collision box.
     View.Location=Short>0. && World->SweepSingleByChannel(Hit,Aim,End,FQuat::Identity,ECC_Camera,
         FCollisionShape::MakeSphere(Lens+8.*Low),Q)?Hit.Location:End;
-    View.FOV=84.f+10.f*Rush+float(11.*Short);
+    const double Pop=T-BurstTime;
+    const double Kick=FMath::SmoothStep(0.,.07,Pop)*(1.-FMath::SmoothStep(.07,.57,Pop));
+    View.FOV=84.f+10.f*Rush+float(11.*Short+7.*Kick);
     View.Rotation=Look;
     const double Field=FMath::Tan(FMath::DegreesToRadians(.5*View.FOV));
     const double Frame=FMath::RadiansToDegrees(FMath::Atan(Field*(.112+.055*Rush-.129*Short)));
@@ -825,9 +843,164 @@ bool ANightBuggy::PassFighter(ANightFighter& Foot,const FHitResult& Hit,V Direct
     return true;
 }
 
+// Call a likely jump or a short run on approach. Include the host's
+// decision in every motor snapshot through the jump, even if the first
+// packet gets lost.
+void ANightBuggy::ReadRamp(V Direction,float Before,float Dt)
+{
+    const int Previous=Ramp;
+    const auto* Match=GetWorld()->GetGameState<ANightState>();
+    const auto* Site=Match?Match->Island.Get():nullptr;
+    if(!HasDriver() || !Site || !Site->Ready() || Pace<0.f || (!Previous && Pace<1.f))
+    {
+        Ramp=0;
+        Launched=false;
+        return;
+    }
+    const auto& Plan=Site->Architecture;
+    const FVector2D Ahead(Direction);
+    const bool Braking=(Pedals&(Brake|Back))!=0;
+    const int Current=FMath::Abs(Previous)-1;
+    const int First=Previous?Current:0;
+    const int Last=Previous?Current+1:Plan.Pavilions.Num();
+    Ramp=0;
+    for(int I=First;I<Last && Plan.Pavilions.IsValidIndex(I);++I)
+    {
+        const auto& Loft=Plan.Pavilions[I];
+        const FVector2D D=FVector2D(Hub)-Loft.Toe;
+        const double Along=-(D|Loft.Out);
+        if(Along< -2200. || Along>Loft.Length+750. || !Plan.IsLive(Loft.Deck))continue;
+        const double Forward=-(Ahead|Loft.Out);
+        if(Forward<.8 || FMath::Abs(D^Loft.Out)>620.)continue;
+        if(Launched)
+        {
+            if(Air || Fall>0.f)Ramp=Previous;
+            break;
+        }
+        // Project the actual line onto the lip. A passing car beside the
+        // building, or one cutting back across the roof, has no claim.
+        const double ToLip=Loft.Length-Along;
+        if(FMath::Abs((D+Ahead*(ToLip/Forward))^Loft.Out)>355.)continue;
+        // A high or offset run can clear the rail and first touch the
+        // canopy. Keep the call across the loft, never start one on it.
+        if(!Previous && (ToLip<0. || Air || FMath::Abs(Hub.Z-Loft.BaseZ)>185.))continue;
+        if(!Loft.Members.ContainsByPredicate([&](int Id){return Plan.IsLive(Id);}))continue;
+        // A driver already at speed can commit farther out. For a short
+        // run, forecast speed at the line 1.25 m before the toe using
+        // v² + 2as. Hold back 5% of the measured pull as torque falls.
+        const double Room=(-125.-Along)/Forward-RunUp.Gap;
+        const double Pull=FMath::Max(0.,double(Pace-Before)/Dt)*.95;
+        // A charged boost has enough pull to call even a short run
+        // on the first few metres. Allow more for torque falloff over
+        // that extra distance. Keep ordinary starts and coasting local.
+        const bool Boosted=Burning && Charge*BoostDuration>.55f;
+        const double AheadTime=Boosted?.55:.34;
+        if(Previous<0)Ramp=Previous;
+        else if(Braking || (Previous>0 && Pace<865.f && (Room<=0. || Pull<=0.)))
+        {
+            if(Room<=Pace*Dt)Ramp=-(I+1);
+        }
+        // Give the driver a round trip of headroom even on a fast
+        // approach. Only extend the call for a car already at speed.
+        else if(Previous>0 || (AtRampSpeed(Before) && Along>=-1.2*Before))Ramp=I+1;
+        else
+        {
+            // At low frame rates the first boost step can end just
+            // outside the forecast. Call a strong launch one update
+            // sooner. Marginal runs still use the usual decision line.
+            constexpr double Early=.65;
+            const bool Decide=Room<=AheadTime*(Before+.5*Pull*AheadTime);
+            if(Decide || (Boosted && Charge*BoostDuration>Early && Room<=Early*(Before+.5*Pull*Early)))
+            {
+                const double Energy=FMath::Square(double(Before))+2.*Pull*(Boosted?.95:1.)*FMath::Max(0.,Room);
+                if(Decide)Ramp=AtRampSpeed(FMath::Sqrt(Energy))?I+1:-(I+1);
+                else if(Energy>=FMath::Square(1.03*RampKmh/.036))Ramp=I+1;
+            }
+        }
+        break;
+    }
+    if(!Ramp)Launched=false;
+}
+
+float ANightBuggy::ApproachStep(V Heading,float Dt)
+{
+    const auto* Match=GetWorld()->GetGameState<ANightState>();
+    const auto* Site=Match?Match->Island.Get():nullptr;
+    const int Id=FMath::Abs(int(Ramp))-1;
+    if(!Site || !Site->Architecture.Pavilions.IsValidIndex(Id))return Dt;
+    const auto& Loft=Site->Architecture.Pavilions[Id];
+    const double Forward=-(FVector2D(Heading)|Loft.Out);
+    const double ToLip=Loft.Length+((FVector2D(Hub)-Loft.Toe)|Loft.Out);
+    if(Forward<.8 || ToLip<=0.)return Dt;
+    return RampView.Travel(Dt,ToLip-NightCabin::Bounds(Capacity).X,Pace*Forward);
+}
+
+void ANightBuggy::LaunchRamp()
+{
+    Launched=true;
+    Pace=FMath::Max(Pace,ExitKmh/.036f);
+    Fall=FMath::Max(Fall,1120.f);
+    UntilHit=.26f;
+}
+
+ANightBuggy::ERoofHit ANightBuggy::MeetRoof(const FHitResult& Hit,V Direction,V Next)
+{
+    if(!Ramp || Launched || !HasDriver() || Pace<=0.f || Hit.ImpactNormal.Z>=.55)return ERoofHit::Miss;
+    auto* Site=Cast<ANightIsland>(Hit.GetActor());
+    const int Index=FMath::Abs(int(Ramp))-1;
+    if(!Site || !Site->Architecture.Pavilions.IsValidIndex(Index))return ERoofHit::Miss;
+    const auto& Loft=Site->Architecture.Pavilions[Index];
+    const int Id=Site->Breakable(Hit);
+    const auto& Plan=Site->Architecture;
+    if(!Loft.Members.Contains(Id) || !Plan.IsLive(Loft.Deck) || !Plan.IsLive(Id) ||
+        (FVector2D(Direction)|Loft.Out)>-.8)return ERoofHit::Miss;
+    const bool Hold=Ramp<0 || (Pedals&(Brake|Back)) || Pace<865.f || Fall<=260.f;
+#if !UE_BUILD_SHIPPING
+    static const bool Crew=FParse::Param(FCommandLine::Get(),TEXT("NightCrewRamp"));
+    if(Crew && (Pace>400.f || !Motor.Sample.Ramp))
+        UE_LOG(LogTemp,Display,TEXT("Ramp crew contact time=%.4f call=%d stop=%d speed=%.1f"),
+            GetWorld()->GetTimeSeconds(),int(Ramp),int(Hold),Pace);
+#endif
+    if(Hold)
+    {
+        // Settle against the sill. Held throttle cannot chip the gate,
+        // rattle the chase camera or turn a stopped run into a launch.
+        if(HasAuthority() && Pace>420.f)Crash(Hit.ImpactPoint,false);
+        if((Ramp<0 || (Pedals&(Brake|Back))) && !Air && !Hit.bStartPenetrating)
+            Hub=FMath::Lerp(Hub,Next,double(Hit.Time));
+        Pace=0.f;
+        Fall=0.f;
+        Slip=0.f;
+        return ERoofHit::Stop;
+    }
+    // A rotating chassis can start a little inside the uphill sill.
+    if(Hit.bStartPenetrating && (Hit.PenetrationDepth>.07*NightCabin::Bounds(Capacity).X ||
+       (Hit.ImpactNormal|Direction)>-.25))return ERoofHit::Miss;
+    const V Point=Hit.ImpactPoint;
+    if(HasAuthority())
+    {
+        if(!Site->Strike(Id,Plan.Panels[Id].Remaining,Point,-Direction,Loft.Members))return ERoofHit::Miss;
+        if(auto* Host=GetWorld()->GetAuthGameMode<ANightMode>())
+            for(ANightChest* Chest:Host->Chests)
+                if(IsValid(Chest) && Chest->Footing==Loft.Deck)Chest->Smash(*this);
+        BreakThrough(Point);
+    }
+    else
+    {
+        if(!Driver->IsLocallyControlled() || !Site->PreviewBurst(Loft,Id,Point,-Direction))return ERoofHit::Miss;
+        // Replays from before this sweep see an already hidden collider.
+        // Remember only the crossing, never replay damage, VFX or loot.
+        PreviewAt=FMath::Lerp(Hub,Next,FMath::Max(.01f,Hit.Time));
+        PreviewRamp=Ramp;
+    }
+    LaunchRamp();
+    return ERoofHit::Through;
+}
+
 bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSpeed)
 {
-    if(!HasAuthority() || !HasDriver() || !Hit.IsValidBlockingHit() || ImpactLock>0.f)return false;
+    if(!HasDriver() || ImpactLock>0.f)return false;
+    if(!HasAuthority() || !Hit.IsValidBlockingHit())return false;
     const bool Crown=Air && Fall<0 && Hit.ImpactNormal.Z>.64 && StruckStem(Hit);
     if(FMath::Abs(Hit.ImpactNormal.Z)>.64 && !Crown)return false;
     V Travel=Direction*(SharedSpeed!=0.f?SharedSpeed:Pace);
@@ -862,6 +1035,12 @@ bool ANightBuggy::ResolveImpact(const FHitResult& Hit,V Direction,float SharedSp
         Clear=!Site->Architecture.IsLive(Id);
         if(Id==PracticePanel)PracticeImpact(NormalSpeed,Damage,Piece.Remaining);
         Loss=FMath::Min(1.,double(Resist)/Damage)*(SharedSpeed==0.f?1.:.35);
+    }
+    else if(auto* Chest=Cast<ANightChest>(Hit.GetActor()))
+    {
+        if(NormalSpeed<1120. || !Chest->Smash(*this))return false;
+        Pace*=.97f;
+        return true;
     }
     else if(auto* Obstacle=Cast<ANightEvent>(Hit.GetActor());Obstacle && Obstacle->Breakable())
     {
@@ -1043,7 +1222,26 @@ void ANightBuggy::Advance(float Dt)
     }
     const FRotator Flat(0,Yaw,0);
     const V Heading=FRotator(0,Yaw+Slip,0).Vector();
-    V Next=Hub+Heading*Pace*Dt;
+    // Forecast a short run on the wheel timeline as well, so an
+    // unacknowledged throttle packet cannot carry the driver past a
+    // solid sill. A local forecast never authorizes a break or lift.
+    float TravelDt=Dt;
+    RampView.Easing=false;
+    if(HasAuthority())ReadRamp(Heading,Before,Dt);
+    else if(HasDriver() && Driver->IsLocallyControlled())
+    {
+        if(!Motor.Sample.Ramp)ReadRamp(Heading,Before,Dt);
+        if(Ramp && Ramp!=RampView.Ready && !Launched && !Air && !Stop && Demand>0.f && Pace>0.f)
+            TravelDt=ApproachStep(Heading,Dt);
+        if(!Motor.Sample.Ramp && Ramp>0)Ramp=0;
+    }
+    if(Ramp || Air || Stop || Demand<=0.f || AtRampSpeed(Pace))RunUp={};
+    else RunUp.Advance(Before,Pace,Dt);
+    // SHORT limits a powered approach. With the brakes on, the host
+    // cancels JUMP before that change reaches the driver's next motor
+    // sample. Both must keep the same braking distance through the change.
+    if(Ramp<0 && !(Pedals&(Brake|Back)))Pace=FMath::Min(Pace,(RampKmh-1)/.036f);
+    V Next=Hub+Heading*Pace*TravelDt;
     double Height=Hub.Z;
     FRotator Slope=Flat;
     float Travel[4];
@@ -1174,9 +1372,19 @@ void ANightBuggy::Advance(float Dt)
     }
     UntilHit=FMath::Max(0.f,UntilHit-Dt);
     ImpactLock=FMath::Max(0.f,ImpactLock-Dt);
+    // A replay can end with a fraction of a tick. That tiny throttle
+    // step fits inside the sweep skin and repeatedly restarts a stopped
+    // car. Check one centimetre up the slope for the same live sill.
+    // Reverse, missing rails and ordinary obstacles still move normally.
+    if(!Block && Ramp<0 && !Air && Before>=0.f && Before<1.f && Pace>0.f)
+    {
+        FHitResult Sill;
+        if(World->SweepSingleByChannel(Sill,SweepStart,SweepStart+Angle.Vector(),PrevBody.GetRotation(),ECC_Pawn,Body,Filter) &&
+           MeetRoof(Sill,Heading,Hub)==ERoofHit::Stop)return;
+    }
     auto ContactReady=[&]()
     {
-        return Hit.IsValidBlockingHit() || (Hit.bStartPenetrating && Cast<ANightFighter>(Hit.GetActor()));
+        return Hit.IsValidBlockingHit() || Hit.bStartPenetrating;
     };
     if(Block && ContactReady())
     {
@@ -1203,10 +1411,25 @@ void ANightBuggy::Advance(float Dt)
             if(auto* Foot=Cast<ANightFighter>(Hit.GetActor()))
             {
                 if(!PassFighter(*Foot,Hit,Heading))break;
+                // A player on a bursting deck still gets the normal hit,
+                // but cannot snatch momentum out of an earned jump.
+                if(Launched)
+                {
+#if !UE_BUILD_SHIPPING
+                    if(Pace!=StartPace && FParse::Param(FCommandLine::Get(),TEXT("NightCrewRamp")))
+                        UE_LOG(LogTemp,Display,TEXT("Ramp crew crossing retained=%.1f contact=%.1f"),StartPace,Pace);
+#endif
+                    Pace=StartPace;
+                }
                 Bumped.Add(Foot,Now+.85);
                 Filter.AddIgnoredActor(Foot);
             }
-            else if(!ResolveImpact(Hit,Heading,Same?Incoming:0.f))break;
+            else
+            {
+                const ERoofHit Roof=MeetRoof(Hit,Heading,Next);
+                if(Roof==ERoofHit::Stop)return;
+                if(Roof==ERoofHit::Miss && !ResolveImpact(Hit,Heading,Same?Incoming:0.f))break;
+            }
             const double Fraction=Hit.Time+(1.-Hit.Time)*FMath::Clamp(double(FMath::Abs(Pace)/FMath::Max(1.f,FMath::Abs(StartPace))),0.,1.);
             Next=FMath::Lerp(Hub,Next,Fraction);
             const V Check=SweepEnd+(Next-OriginalNext);
@@ -1236,7 +1459,7 @@ void ANightBuggy::Advance(float Dt)
         // a wall. Tires can walk off an uneven perch at parking speed.
         if(!Hit.bBlockingHit && !Water && Ground>=2)
         {
-            const V Attempt=Heading*Pace*Dt;
+            const V Attempt=Heading*Pace*TravelDt;
             if(!World->SweepSingleByChannel(Hit,SweepStart,SweepStart+Attempt,PrevBody.GetRotation(),ECC_Pawn,Body,Filter))
             {
                 Hub+=Attempt;
@@ -1247,7 +1470,12 @@ void ANightBuggy::Advance(float Dt)
                 return;
             }
         }
-        const V Motion=Heading*Pace+V(0,0,WasAir?InFall:Fall);
+        // A hull can brush a steep bank for several steps before the
+        // tyres find ground. Reusing InFall on each blocked step erases
+        // gravity and lets the car hang against the face indefinitely.
+        const bool HitBank=WasAir && Cast<UNightTile>(Hit.GetComponent());
+        const float Vertical=HitBank?FMath::Max(-3100.f,InFall-Gravity*Dt):(WasAir?InFall:Fall);
+        const V Motion=Heading*Pace+V(0,0,Vertical);
         const V Fallback=FMath::Abs(Pace)>1.f?-Heading*FMath::Sign(Pace):V::UpVector;
         const V Normal=(Hit.bStartPenetrating?Hit.Normal:Hit.ImpactNormal).GetSafeNormal(SMALL_NUMBER,Fallback);
         if(Hit.bStartPenetrating)
@@ -1259,7 +1487,7 @@ void ANightBuggy::Advance(float Dt)
         }
         else if(Hit.IsValidBlockingHit())
         {
-            Hub+=Heading*Pace*Dt*FMath::Clamp(double(Hit.Time),0.,1.);
+            Hub+=Heading*Pace*TravelDt*FMath::Clamp(double(Hit.Time),0.,1.);
             Hub+=Normal*.37;
         }
         const V Point=Hit.bBlockingHit?Hit.ImpactPoint:SweepStart+Heading*FMath::Sign(Pace)*NightCabin::Bounds(Capacity).X;
@@ -1284,6 +1512,9 @@ void ANightBuggy::Advance(float Dt)
     for(int K=0;K<4;++K)Shocks[K]=FMath::FInterpTo(Shocks[K],Air?-9.f:Travel[K],Dt,18.f);
     if(Landed)Touchdown=FMath::Max(Touchdown,Compression);
     if(!Landed)Spring=FMath::FInterpTo(Spring,Air?2.f:FMath::Clamp(float(-Gap)*.34f,-5.f,5.f),Dt,13.f);
+    if(PreviewRamp>0 && PreviewRamp==Ramp && !Launched && Pace>=865.f && Fall>260.f &&
+        !(Pedals&(Brake|Back)) && ((Hub-PreviewAt)|Heading)<0. && ((Next-PreviewAt)|Heading)>=0. &&
+        V::DistSquared(Next,PreviewAt)<FMath::Square(132.))LaunchRamp();
     Hub=Next;
     Angle=Slope;
     if(Landed && !Terrain && (Twist>6. || Edge))HitGround(Compression,Surface,Corner);
@@ -1299,6 +1530,9 @@ void ANightBuggy::SendFrame()
     Motor.Steer=FMath::RoundToInt(Steering*100);
     Motor.Keys=Pedals;
     Motor.Air=Air;
+    if(Motor.Sample.Ramp!=Ramp || Motor.Sample.Launched!=Launched)ForceNetUpdate();
+    Motor.Sample.Ramp=Ramp;
+    Motor.Sample.Launched=Launched;
     Motor.PitchRate=FMath::RoundToInt(Rebound.Rate.Pitch*10.);
     Motor.RollRate=FMath::RoundToInt(Rebound.Rate.Roll*10.);
     Motor.YawRate=FMath::RoundToInt(Rebound.Rate.Yaw*10.);
@@ -1309,7 +1543,7 @@ void ANightBuggy::SendFrame()
     Motor.Cool=FMath::RoundToInt(Cool*250.f);
     Motor.Firing=Burning;
     Motor.Exhausted=Exhausted;
-    Motor.Stamp=NightRules::Now(GetWorld());
+    Motor.Sample.Stamp=NightRules::Now(GetWorld());
     Motor.Ticket=Inputs.Ticket;
     Motor.Through=NightWheelTime(Inputs.Cursor);
 }
@@ -1327,6 +1561,16 @@ void ANightBuggy::OnRep_Motor()
     Fall=Motor.Fall;
     Slip=Motor.Slip*.01f;
     Air=Motor.Air;
+    Ramp=Motor.Sample.Ramp;
+    RampView.Receive(Ramp);
+    RunUp={};
+    Launched=Motor.Sample.Launched;
+    // The car and the island are replicated on different channels. A
+    // confirmed launch must not sweep into a restored rail during replay.
+    if(Predict && Launched && Ramp>0 && Ramp==PreviewRamp)
+        if(auto* State=GetWorld()->GetGameState<ANightState>();State && State->Island)
+            State->Island->ConfirmBurst(Ramp-1);
+    if(Launched || Ramp!=PreviewRamp)PreviewRamp=0;
     Rebound.Rate=FRotator(Motor.PitchRate*.1,Motor.YawRate*.1,Motor.RollRate*.1);
     Rebound.Deflection=FRotator(Motor.NoseLift*.01,0.,Motor.Heel*.01);
     Rebound.Slide=Motor.Drift*.001f;
@@ -1355,7 +1599,7 @@ void ANightBuggy::OnRep_Motor()
         {
             // Observers have no local wheel history. Extend just to the
             // estimated server frame and ease the new pose in below.
-            Replay(Motor.Keys,FMath::Clamp(NightRules::Now(GetWorld())-Motor.Stamp,0.f,.24f));
+            Replay(Motor.Keys,FMath::Clamp(NightRules::Now(GetWorld())-Motor.Sample.Stamp,0.f,.24f));
         }
     }
     Pedals=Current;
@@ -1407,15 +1651,30 @@ void ANightBuggy::Tick(float Dt)
                 Inputs.Pending.Reset();
             }
         }
-        if(Predict)History.LocalTime+=Time;
+        if(Predict)
+        {
+            RampView.BeginTick(Motor.Sample.Ramp);
+            LastDriveFrame=GFrameCounter;
+            const double Parked=History.AtInput()-History.LocalTime;
+            History.LocalTime+=Time;
+            Time=FMath::Max(0.f,Time-float(Parked));
+        }
         while(Time>.0001f && HP>0)
         {
-            const float Step=Inputs.Step(FMath::Min(Time,.016667f),Pedals);
+            const float Step=Inputs.Step(FMath::Min(Time,FNightRunUp::Step),Pedals);
             Advance(Step);
             Time-=Step;
         }
-        if(!HasAuthority())Correction.Step(Dt,Offset,Bank,Predict);
         const auto Body=Chassis();
+        if(!HasAuthority())
+        {
+            // On a short approach use part of the forward travel to take
+            // up any lead of the drawn car. Keeping a fixed per-frame
+            // budget through a stall lets the bumper cross a solid sill.
+            const V Stride=Body.GetLocation()+Offset-GetActorLocation();
+            const double Closing=Predict && (Ramp<0 || RampView.Easing)?FMath::Max(0.,Stride|Offset.GetSafeNormal()):0.;
+            Correction.Step(Dt,Offset,Bank,Predict,Closing);
+        }
         SetActorLocationAndRotation(Body.GetLocation()+Offset,Body.Rotator()+Bank);
         if(HasAuthority())SendFrame();
 #if !UE_BUILD_SHIPPING
@@ -1425,7 +1684,7 @@ void ANightBuggy::Tick(float Dt)
             const V Seen=GetActorLocation();
             UE_LOG(LogTemp,Display,TEXT("Night wheel %d %.6f %.6f %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f"),
                 int(Driver->DriveTicket),GetWorld()->GetTimeSeconds(),Dt,int(Pedals),Seen.X,Seen.Y,Seen.Z,
-                GetActorRotation().Yaw,Pace,Steering,Slip,Offset.Size(),Bank.Yaw,NightRules::Now(GetWorld())-Motor.Stamp);
+                GetActorRotation().Yaw,Pace,Steering,Slip,Offset.Size(),Bank.Yaw,NightRules::Now(GetWorld())-Motor.Sample.Stamp);
         }
 #endif
     }
@@ -1680,6 +1939,19 @@ void ANightBuggy::Dent(int Damage)
     Crash(Chassis().TransformPosition(V(0,0,98)),true);
     SetActorHiddenInGame(true);
     SetLifeSpan(.22f);
+}
+
+void ANightBuggy::BreakThrough_Implementation(FVector_NetQuantize Where)
+{
+    if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
+    BurstTime=GetWorld()->GetTimeSeconds();
+    if(auto* FX=GetWorld()->GetSubsystem<UNightFX>())
+    {
+        const V Spray=(GetActorForwardVector()+V::UpVector).GetSafeNormal();
+        FX->Burst(Where,Spray,36,0xffbe57,930,4.8f,.48f);
+        FX->Burst(Where,Spray,21,0xfff1bd,1260,2.8f,.32f);
+    }
+    GetWorld()->GetSubsystem<UNightSound>()->At(Driver,"MotorBump",Where,.91f,.81f);
 }
 
 void ANightBuggy::Crash_Implementation(FVector_NetQuantize Where,bool Total)

@@ -151,6 +151,16 @@ void ANightPilot::ServerWarmed_Implementation(const FString& Ticket)
     if(auto* Match=StateOfPlay();Match && HasSeat && Match->Phase==ENightPhase::Countdown && Ticket==Match->Match)
         Warmed=Ticket;
 }
+void ANightPilot::GetPlayerViewPoint(FVector& Location,FRotator& Rotation) const
+{
+    Super::GetPlayerViewPoint(Location,Rotation);
+    // Seated pawns stop sending walking updates. The server's cached client
+    // camera can stay at the door for the whole ride. Keep network relevance
+    // on the occupied seat, including passengers, without moving a local lens.
+    if(HasAuthority() && !IsLocalController())
+        if(const auto* Rider=Fighter();Rider && Rider->Ride)Location=Rider->GetPawnViewLocation();
+}
+
 void ANightPilot::PlayerTick(float Dt)
 {
     NIGHT_TIMED_SCOPE(Pilot);

@@ -111,6 +111,7 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void PawnLeavingGame() override;
     virtual void PlayerTick(float Delta) override;
+    virtual void GetPlayerViewPoint(FVector& Location,FRotator& Rotation) const override;
     virtual void UpdateHiddenComponents(const FVector& Location,TSet<FPrimitiveComponentId>& Hidden) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     bool Text(TCHAR Ch);

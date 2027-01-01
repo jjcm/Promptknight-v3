@@ -1,8 +1,11 @@
 #include "NightPilot.h"
 #if !UE_BUILD_SHIPPING
 #include "NightBook.h"
+#include "NightAtlas.h"
 #include "InputKeyEventArgs.h"
 #include "NightBuggy.h"
+#include "NightChest.h"
+#include "NightHUD.h"
 #include "NightDestinations.h"
 #include "NightFighter.h"
 #include "Performer.h"
@@ -204,6 +207,7 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     }
     if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightPassRun"))){TestPassRun();return;}
     if(TestStep==2 && FParse::Param(FCommandLine::Get(),TEXT("NightSnowRun"))){TestSnowRun();return;}
+    static const bool RoofTest=FParse::Param(FCommandLine::Get(),TEXT("NightPracticeJump"));
     if(TestStep<=29)
     {
         if(!State->Practice || State->Field!=1 || Book->Committed() || !MatchTicket.IsEmpty() || Book->Games ||
@@ -211,7 +215,7 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
             return Fail(TEXT("Practice reserved or spent a skin"));
         if(State->Phase==ENightPhase::Countdown)return;
         if(!Hero || !Hero->Alive() || !Hero->Armed() || Mode->Fighters.Num()!=1 || State->Alive!=1 ||
-            Mode->Chests.Num()==0 || Mode->Motors.Num()==0 || Mode->Items.Num()!=0)
+            Mode->Chests.Num()==0 || Mode->Motors.Num()==0 || (!RoofTest && Mode->Items.Num()!=0))
             return Fail(TEXT("Wrong population, starting loadout or loot"));
         if(!Hero->Ride && State->Elapsed()<.56f)return;
         if(Hero->Gliding || !Hero->Body || Hero->Body->GliderVisible())return Fail(TEXT("Glider still deployed after travel"));
@@ -230,6 +234,116 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     auto Map=[&](){if(!InputMap)Tap(EKeys::M);};
     const float Wait=FApp::CanEverRender()?.67f:.25f;
     NextPhoto=TestClock+Wait;
+    if(TestStep==2 && RoofTest)
+    {
+        // Use both map actions. Keep every opened chest, earlier drop and
+        // damaged roof in the very same practice world for the next run.
+        static int Step=0,Lap=0,Count=0,Cars=0,Prize=0;
+        static double Start=0.;
+        static FVector2D Last;
+        static const FNightPavilion* Roof=nullptr;
+        const auto& Plan=State->Island->Architecture;
+        static TWeakObjectPtr<ANightChest> Box;
+        const FString Label=FString::Printf(TEXT("Jump%d"),Lap);
+        auto* Car=Mode->CourseCar.Get();
+        if(Step==0)
+        {
+            if(!Lap)Cars=Mode->Motors.Num();
+            Map();
+            if(!InputMap)return Fail(TEXT("Jump map"));
+            Capture(*(Label+TEXT("Map")));
+        }
+        else if(Step==1)
+        {
+            if(Lap%2 && FApp::CanEverRender())
+            {
+                auto* HUD=Cast<ANightHUD>(GetHUD());
+                const auto* Button=HUD?HUD->Buttons.FindByPredicate([](const FNightBox& B){return B.Name==TEXT("roof_jump");}):nullptr;
+                if(!Button)return Fail(TEXT("Missing jump button"));
+                MovePointer((Button->Lo+Button->Hi)*.5);
+                PointerPress();
+                Pointer(false);
+            }
+            else if(Lap%2)Invoke(TEXT("roof_jump"));
+            else Tap(EKeys::J);
+            if(InputMap || !Mode->CourseCar.IsValid() || !HasMark || (Lap && Mark.Equals(Last,1.)) ||
+               Mode->Motors.Num()!=Cars+1)return Fail(TEXT("Roof jump selection or duplicate car"));
+            Last=Mark;
+        }
+        else if(Step==2)
+        {
+            if(!Car || Car->Seats()!=1 || ANightBuggy::Nearby(*Hero)!=Car)return Fail(TEXT("Buggy door"));
+            Roof=Plan.Pavilions.FindByPredicate([&](const auto& Loft){return FVector2D::Distance(Loft.Toe,Last)<1200.;});
+            if(!Roof)return Fail(TEXT("Jump marker"));
+            const FVector2D Line=(Last-Roof->Toe).GetSafeNormal();
+            const double Turns=FMath::RadiansToDegrees(FMath::Atan2((-Roof->Out)^Line,(-Roof->Out)|Line));
+            UE_LOG(LogTemp,Display,TEXT("Night practice line %d run=%.1f turn=%.1f"),Lap,
+                (Roof->Toe-FVector2D(Car->GetActorLocation()))|Line,Turns);
+            Box.Reset();
+            for(ANightChest* Chest:Mode->Chests)
+                if(IsValid(Chest) && Chest->Closed() && Chest->Footing==Roof->Deck)
+                    Box=Chest;
+            if(!Box.IsValid() && !Lap)return Fail(TEXT("No chest on first jump"));
+            Count=Mode->Items.Num();
+            Capture(*(Label+TEXT("Start")));
+        }
+        else if(Step==3)
+        {
+            Tap(EKeys::E);
+            if(!Car || Hero->Ride!=Car || Car->Driver!=Hero)return Fail(TEXT("Cannot board jump buggy"));
+        }
+        else if(Step==4)
+        {
+            HeldKeys.Add(EKeys::W);
+            HeldKeys.Add(EKeys::LeftShift);
+            Start=TestClock;
+            NextPhoto=TestClock+.35f;
+        }
+        else if(Step==5)
+        {
+            if(!Car || Hero->Ride!=Car || TestClock-Start>5.)return Fail(TEXT("Did not leave roof"));
+            const auto Along=(FVector2D(Car->GetActorLocation())-Last)|FVector2D(Car->GetActorForwardVector());
+            NextPhoto=TestClock;
+            if(!Car->Airborne() || Along<620.)return;
+            if(Car->Speed()<900.f || Car->HP!=Car->MaxHP || (Box.IsValid() && Box->Closed()))
+                return Fail(TEXT("Collision in jump"));
+            if(!Plan.IsLive(Roof->Deck))return Fail(TEXT("Jump lost its deck"));
+            for(int Id:Roof->Members)if(Plan.IsLive(Id))return Fail(TEXT("Jump missed roof"));
+            if(Box.IsValid())++Prize;
+            UE_LOG(LogTemp,Display,TEXT("Night practice jump %d mark %.0f %.0f speed %.0f chest %d"),
+                Lap,Last.X,Last.Y,Car->Speed(),int(Box.IsValid()));
+            Capture(*(Label+TEXT("Flight")));
+        }
+        else if(Step==6)
+        {
+            if(!Car || Hero->Ride!=Car || TestClock-Start>9.)return Fail(TEXT("Jump landing"));
+            NextPhoto=TestClock;
+            if(Car->Airborne())return;
+            if(Mode->Items.Num()!=Count+(Box.IsValid()?2:0))return Fail(TEXT("Jump drops"));
+            UE_LOG(LogTemp,Display,TEXT("Night practice landing %d hp=%d"),Lap,Car->HP);
+            if(Car->HP!=Car->MaxHP)return Fail(TEXT("Damaged jump landing"));
+            HeldKeys.Remove(EKeys::W);
+            HeldKeys.Remove(EKeys::LeftShift);
+            HeldKeys.Add(EKeys::SpaceBar);
+            NextPhoto=TestClock+1.64f;
+        }
+        else
+        {
+            HeldKeys.Remove(EKeys::SpaceBar);
+            Tap(EKeys::E);
+            if(Hero->Ride)return Fail(TEXT("Jump exit"));
+            int Laps=3;
+            FParse::Value(FCommandLine::Get(),TEXT("NightPracticeLaps="),Laps);
+            if(++Lap<Laps){Step=0;return;}
+            UE_LOG(LogTemp,Display,TEXT("Night practice jumps passed %d launched, %d chests, %d items"),Lap,Prize,Mode->Items.Num());
+            Invoke(TEXT("back"));
+            Invoke(TEXT("leave"));
+            TestStep=29;
+            return;
+        }
+        ++Step;
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightHonk")))
     {
         FString Cue;
@@ -461,8 +575,9 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     }
     else if(TestStep==12)
     {
-        const auto& Last=NightDestinations::Districts().Last();
-        if(FVector2D::Distance(Last.At,FVector2D(Hero->GetActorLocation()))>Last.Flatten+3100. || Hero->Travel()->IsFalling())
+        // The district list can continue beyond the fort shortcuts.
+        const auto* Last=NightReach::Lots().FindByPredicate([](const auto& Lot){return Lot.Kind==40+NightDestinations::FortCount-1;});
+        if(!Last || FVector::Dist2D(Last->Origin,Hero->GetActorLocation())>Last->Radius+3100. || Hero->Travel()->IsFalling())
             return Fail(TEXT("Last fort arrival"));
         Capture(TEXT("Fort7"));
     }
@@ -719,8 +834,18 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     else if(TestStep==32)
     {
         if(State->Phase==ENightPhase::Countdown){NextPhoto=TestClock+.15f;return;}
-        if(!Hero || !Book->Committed() || State->Alive<2 || State->Practice || Mode->Fighters.Num()!=NightRules::SoloSize)
+        // Guardians can join the actor list before the first drop tick.
+        // Require the full player field regardless of boss spawn timing.
+        int Players=0;
+        for(ANightFighter* F:Mode->Fighters)
+        {
+            if(!IsValid(F))return Fail(TEXT("Invalid fighter at drop"));
+            if(!F->Guardian)++Players;
+            else if(!State->Guardians.Contains(F))return Fail(TEXT("Unregistered guardian at drop"));
+        }
+        if(!Hero || !Book->Committed() || State->Alive<2 || State->Practice || Players!=NightRules::SoloSize)
             return Fail(TEXT("Trial not committed on the next actual drop"));
+        UE_LOG(LogTemp,Display,TEXT("Night rematch contestants %d guardians %d"),Players,Mode->Fighters.Num()-Players);
         NextPhoto=TestClock+.68f;
     }
     else if(TestStep==33)
@@ -735,7 +860,8 @@ void ANightPilot::TestPractice(TFunctionRef<void(const TCHAR*)> Capture)
     {
         if(Book->Results.Num()!=1 || Book->Games!=1 || Book->Wins()!=0 || Book->Committed() ||
             !Book->Pool().Contains(ReviewKey))return Fail(TEXT("Incorrect settlement on real departure"));
-        UE_LOG(LogTemp,Display,TEXT("Night practice passed. Eight forts, storm, marked travel, 1/2/4 seat travel and boarding, Snowcap Pass keys and buttons, untouched trial, regular %d-player rematch and one forfeiture."),NightRules::SoloSize);
+        const TCHAR* Coverage=RoofTest?TEXT("Roof jumps"):TEXT("Eight forts, storm, marked travel, 1/2/4 seat travel and boarding, Snowcap Pass keys and buttons");
+        UE_LOG(LogTemp,Display,TEXT("Night practice passed. %s, untouched trial, regular %d-player rematch and one forfeiture."),Coverage,NightRules::SoloSize);
         TestStep=-1;
         FPlatformMisc::RequestExit(false);
         return;

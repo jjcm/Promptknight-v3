@@ -29,7 +29,7 @@ Bots in Solo and Multiplayer split up over the island’s 18 towns and forts. St
 * **Chase the caravan.** Follow the red marker and look for guards wearing a crest. Fight them or pull them away. After the opening grace period, the chest unlocks when there are no standing guards within 40 m. In practice you can board the wagon without fighting the escort.
 * **Race a supply drop.** Gold on the map marks a parachute descending for 23 seconds. The smoke also tells nearby squads where to look. Find cover before it touches down.
 * **Go underground.** Each biome has a rock vault to explore. In the open, watch for explosive barrels and bridges you can shoot apart. At workshops, broken glass and open shutters can give away a recent visit.
-* **Read the sky.** Light and weather vary by time and location. Listen for thunder, blowing snow and wind on exposed ground. A change in local weather can affect a bot’s sight and hearing. The damaging storm around the safe circle has its own warning.
+* **Read the sky.** Light and weather vary by time and location. Look for cold mist between snowy ridges, green haze deep in Blossom Wood and low violet haze in Moonlit Marsh. Low sun breaks through the canopy in shafts. Listen for thunder, blowing snow and wind on exposed ground. A change in local weather can affect a bot’s sight and hearing. The damaging storm around the safe circle has its own warning.
 
 [Hear the express leave the platform](../Proof/Excursion.html#express) and [compare the six engines](../Proof/Excursion.html#dune) with the play buttons in the field guide. Use headphones to follow [incoming rounds from the right and left](../Proof/Excursion.html#shot).
 
@@ -116,6 +116,8 @@ Five numbered slots are shared between guns and supplies. Each slot holds one we
 Press **E** to pack ripe fruit, Nectar or Shell shields, even at full health or shield. Press **B** to use one immediately without a free slot. Green fruit restores up to 25 health, blue fruit restores up to 25 shield and a Shell shield restores up to 50 shield. Starting Nectar from the ground still takes 2.05 seconds. Moving out of reach interrupts the drink and leaves the bottle. Hold **Tab** to use it later or drop it for another player. **E** on dropped fruit puts it in your bag. Each plant grows another fruit after 75 seconds. Break a glazed nectar jar to restore up to 35 health to standing players within 4.75 metres. Anyone nearby can benefit, including opponents.
 
 Each purple bush grows **three Bounceberries**. Press **E** to fill your stack. Spare berries stay on the bush. **B** throws one straight from the plant or ground. Select the stack with its number, **Q** or the wheel. Left-click to throw one where you aim. For distance, run, jump, aim down and click. Keep moving and click again on the descent to chain boosts before touching down. With no movement, a throw at your feet launches you straight up. Within 6.5 m, the pulse pushes you, allies and opponents away from the impact. Solid cover blocks the pulse. The pulse does no damage. Sparkles mean your next landing is protected, even over a cliff. Later falls hurt as usual. **G** and **H** leave this stack alone.
+
+**Ride the wind in Goldwind Downs.** Follow the gold streaks in open grass. A tailwind adds up to 68% to a Bounceberry’s forward launch. A full headwind can take all the forward kick out of it. You still get the height, steering and safe landing. Cross the wind for a regular jump. Each throw catches the gust where you are, so look again before chaining.
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Shield fruit and Shell shields can take you to 100.
 
@@ -219,6 +221,8 @@ For faster travel, follow the **paved roads**. Eight sections connect the coasta
 
 [Drive test results](../Proof/Motors/Crests.json) cover 64 island routes in each vehicle at 24, 30, 60 and 120 FPS. The driver stays on a straight line even when a tree or building blocks the route. The stops at solid obstacles agree across frame rates. To replay all 768 drives after building the editor target, run `python3 Tools/Art/check_crests.py hills1 --report Saved/hills1.json`.
 
+**Roof jump** puts a buggy in front of a tea mill ramp. Press **M**, then **J** or choose **Roof jump**. Press **E** to board and hold **W + Shift** through the crest. Swing back for the prizes after you land. To try again, step out with **E** and use **M**, **J**. The course uses intact roofs on this island, starting with those that have a sealed chest. Previous damage and loot stay where you left them.
+
 [**Wall run**](../Proof/Motors/WallRun.mp4) lets you try a full Rover on your own. Press **M**, then **B** or choose **Wall run**. Three animated passengers have taken their seats. Press **E** and hold **W** straight ahead. The impact readout shows the speed into the wall, damage and whether the panel held. Brake with **Space**. Use the mouse to look around.
 
 Step out with **E** and choose **Wall run** again. If the wall is still standing, you get another run at it with its remaining health. Otherwise you go to the next intact wall. The first of four runs starts at Beacon Hill. All four use the same structures and impact rules as a match. You can restart practice to restore the island. [See the speeds and damage on each run](../Proof/Validation/Island/WallRun323.json). [Compare the broken boards at Beacon Hill](../Proof/Motors/Timber.jpg) or [check the six practice sessions](../Proof/Validation/Island/Practice323.json).
@@ -229,7 +233,14 @@ Step out with **E** and choose **Wall run** again. If the wall is still standing
 
 Hold **W** and **Shift** for up to **3.2 seconds** of boost. It raises the speed limit by 32%, up to about **148 km/h** on pavement. The gauge starts recovering after 0.8 seconds and takes 6.4 seconds to refill from empty. The charge stays with the car when you get out.
 
-A fast head-on hit sends an opponent farther and deals more damage than a glancing hit. Your car loses some speed and keeps moving. The same rule applies in reverse.
+**Jump a tea mill.** Line up with the wide sloping roof that reaches the ground. Leave about nine metres to accelerate, hold **W** and **Shift** and drive straight up. Aim for **40 km/h** by the foot of the ramp. Watch the terrain label beside the speedometer.
+
+- **JUMP** means you have the run-up. Stay on line and hit the upper rail or canopy on the rise. You'll punch through at 60 km/h or more. You can still brake or steer away before contact.
+- **SHORT** means the rail will stop you. Hold **S** to back down and make a fresh run. Holding the throttle against the rail won't wear it down.
+
+The loft floor stays up. A sealed chest on it spills both items onto the deck. Swing back or have a teammate collect them. Someone who beats you to the lid keeps what they took. Ramming an ordinary unlocked chest directly also breaks it open.
+
+A fast head-on hit sends an opponent farther and deals more damage than a glancing hit. Your car loses some speed and keeps moving, including in reverse. While bursting through the loft, hitting a player still deals damage but keeps your launch speed.
 
 A car has **460 HP**. Gunfire, hammer blows and hard crashes can destroy it. Glance off a rock and the car can spin or roll. The harder you hit a solid object head-on, the more speed and health you lose. Everyone still aboard gets thrown clear when the vehicle breaks apart.
 

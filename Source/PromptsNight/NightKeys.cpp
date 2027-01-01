@@ -928,6 +928,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
                 else if(K==EKeys::Nine)Invoke(TEXT("pass_up"));
                 else if(K==EKeys::Zero)Invoke(TEXT("pass_down"));
                 else if(K==EKeys::B)Invoke(TEXT("wall_run"));
+                else if(K==EKeys::J)Invoke(TEXT("roof_jump"));
             }
             return true;
         }
@@ -1633,7 +1634,7 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("remove_mark")){Signal(FVector2D::ZeroVector,true);}
     else if(State->Practice && InputMap && GetNetMode()==NM_Standalone &&
             (Tag.StartsWith(TEXT("fort.")) || Tag==TEXT("visit_mark") || Tag==TEXT("visit_car") ||
-             Tag==TEXT("visit_runner") || Tag==TEXT("visit_rover") || Tag==TEXT("wall_run") ||
+             Tag==TEXT("visit_runner") || Tag==TEXT("visit_rover") || Tag==TEXT("wall_run") || Tag==TEXT("roof_jump") ||
              Tag==TEXT("pass_up") || Tag==TEXT("pass_down") || Tag==TEXT("rain")))
     {
         if(auto* Host=GetWorld()->GetAuthGameMode<ANightMode>())
@@ -1645,6 +1646,7 @@ void ANightPilot::Invoke(FString Tag)
                     Tag==TEXT("visit_runner")?NightDestinations::Runner:
                     Tag==TEXT("visit_rover")?NightDestinations::Rover:
                     Tag==TEXT("wall_run")?NightDestinations::WallRun:
+                    Tag==TEXT("roof_jump")?NightDestinations::RoofJump:
                     Tag==TEXT("pass_up")?NightDestinations::SnowDrive:
                     Tag==TEXT("pass_down")?NightDestinations::SnowSlide:
                     Tag==TEXT("visit_mark")?NightDestinations::Waypoint:FCString::Atoi(*Tag.Mid(5));

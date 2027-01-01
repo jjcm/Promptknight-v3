@@ -5,6 +5,7 @@
 #include "NightChest.generated.h"
 
 class ANightFighter;
+class ANightBuggy;
 class ANightMode;
 class ANightIsland;
 struct FNightChestSocket;
@@ -25,6 +26,7 @@ public:
     static ANightChest* Nearby(const ANightFighter& Fighter);
     bool CanReach(const ANightFighter& Fighter,bool ShowGuarded=false) const;
     bool Open(ANightFighter* Fighter);
+    bool Smash(ANightBuggy& Car);
     void PinLanding();
     void Settle(ANightIsland& Land);
     UFUNCTION() void BeginFall();
@@ -37,7 +39,7 @@ public:
 #endif
     static ANightChest* Prize(AActor& Owner,const FTransform& Pose,int Seed);
     UPROPERTY(Replicated) bool Locked=false;
-    bool Closed() const {return Opened<0;}
+    bool Closed() const {return !Shattered && Opened<0;}
     bool IsLegendary() const {return Legendary;}
 #if !UE_BUILD_SHIPPING
     static bool CheckFortune(ANightFighter& Hero);
@@ -47,6 +49,8 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<class UBoxComponent> Case;
     int Socket=INDEX_NONE,Footing=INDEX_NONE;
 private:
+    UPROPERTY(ReplicatedUsing=Refresh) bool Shattered=false;
+    bool Spill(ANightFighter* Fighter,ANightBuggy* Car);
     UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Load;
     UPROPERTY(ReplicatedUsing=BeginFall) FNightDescent Descent;
     void UpdateFall(float Clock,bool Sound);

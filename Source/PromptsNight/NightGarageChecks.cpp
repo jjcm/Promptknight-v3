@@ -1156,6 +1156,55 @@ struct FNightMotorCourse
                     Car->Tick(Dt);
                 }
             };
+            // The same pull over one wheel step must buy the same
+            // forecast distance even if an input divides the step.
+            {
+                FNightRunUp Run;
+                constexpr float Span=FNightRunUp::Step;
+                const float First=FMath::Min(Span,Dt*.35f);
+                constexpr float Speed=500.f;
+                constexpr float Gain=18.f;
+                const float Mid=Speed+Gain*(First/Span);
+                Run.Advance(Speed,Mid,First);
+                Run.Advance(Mid,Speed+Gain,Span-First);
+                const float Travel=Mid*First+(Speed+Gain)*(Span-First);
+                Check(Run.Gap>0.f && FMath::IsNearlyEqual(Travel+Run.Gap,(Speed+Gain)*Span,.0001f),
+                    TEXT("a split pull has the same forecast range"));
+                Run.Advance(Speed+Gain,Speed,First);
+                Check(Run.Gap==0.f,TEXT("slowing clears the run-up"));
+                Run.Advance(0.f,Gain,Span);
+                Check(Run.Gap==0.f,TEXT("a full step needs no adjustment"));
+                Run.Advance(-Gain,0.f,First);
+                Check(Run.Gap==0.f,TEXT("reverse adds no run-up"));
+                const int Mark=FMath::RoundToInt(Motor::RampKmh/.036);
+                Check(Motor::AtRampSpeed(Mark-.49) && !Motor::AtRampSpeed(Mark-.51),
+                    TEXT("forecast uses the same cm/s rounding as the motor"));
+            }
+            {
+                FNightRampPrediction View;
+                constexpr float TickSpan=FNightRunUp::Step;
+                Check(View.Travel(TickSpan,410.,1800.)==TickSpan && !View.Easing,
+                    TEXT("an early approach retains its full travel"));
+                View.Receive(3);
+                View.BeginTick(3);
+                View.Receive(3);
+                View.Receive(3);
+                Check(View.Ready==0 && View.Shown==3,TEXT("replayed packets cannot acknowledge a new call"));
+                double Left=180.;
+                for(int J=0;J<36;++J)Left-=1800.*View.Travel(TickSpan,Left,1800.);
+                Check(View.Easing && Left>0. && Left<10.,TEXT("an unconfirmed bumper approaches the lip without crossing"));
+                View.BeginTick(3);
+                Check(View.Ready==3,TEXT("the next driver tick can cross"));
+                View.Receive(-3);
+                Check(!View.Ready && !View.Shown,TEXT("changing outcome revokes the old call immediately"));
+                View.BeginTick(-3);
+                View.BeginTick(-3);
+                Check(View.Ready==-3,TEXT("short runs follow the same notice rule"));
+                View.Receive(0);
+                Check(!View.Ready && !View.Shown,TEXT("leaving the approach clears the decision"));
+                Check(View.Travel(TickSpan,-1.,1800.)==0.f && View.Travel(TickSpan,0.,-150.)==TickSpan,
+                    TEXT("no extra forward travel at the lip and no restriction on backing out"));
+            }
             // A delayed frame straddles a turn and brake, with a repeated
             // datagram, sequence wrap, and then a new owner for this seat.
             {
@@ -1178,6 +1227,20 @@ struct FNightMotorCourse
                 Check(!Tape.Replay(3,0,Replay),TEXT("old driver inputs discarded"));
                 Tape.Record(5,Motor::Gas);
                 Check(Tape.Changes.Num()==1 && Tape.LocalTime==0.,TEXT("new seat drops old steering"));
+                FNightSteeringHistory Start;
+                Start.Record(7,0);
+                Start.LocalTime=.1;
+                Start.Record(7,Motor::Gas,.3);
+                Start.Record(7,Motor::Gas,.35);
+                Check(NightWheelTime(Start.AtInput())==400 && Start.HeldMs()==0,TEXT("new gas follows a parked hitch"));
+                float Premature=0.f;
+                Start.Replay(7,100,[&](uint8,float Time){Premature+=Time;});
+                Check(Premature==0.f,TEXT("no unelapsed history on the first frame"));
+                Start.LocalTime=.45;
+                float Powered=0.f,Idle=0.f;
+                Start.Replay(7,100,[&](uint8 Keys,float Time){(Keys?Powered:Idle)+=Time;});
+                Check(Start.HeldMs()==50 && FMath::IsNearlyEqual(Powered,.05f) && FMath::IsNearlyEqual(Idle,.3f),
+                    TEXT("replay keeps the idle part of a stalled start"));
                 FNightSteeringBuffer Timeline;
                 uint8 Pedals=0;
                 Timeline.Accept(5,65512,0,Motor::Gas,Pedals);
@@ -1195,6 +1258,36 @@ struct FNightMotorCourse
                     }
                 }
                 Check(FMath::Abs(Left-.202f)<.001f,TEXT("late steering stays on the input timeline"));
+                // The seat can be idle for a long frame before W. In a
+                // network run, a 251 ms lead got clipped to 150 ms and
+                // replay applied the extra 101 ms of throttle twice.
+                for(int Lead:{251,-157})
+                {
+                    constexpr uint16 Press=65520;
+                    auto& Buffer=Car->Inputs;
+                    Buffer.Reset();
+                    Buffer.Ticket=8;
+                    Buffer.Cursor=.001*(int(Press)-Lead);
+                    Car->QueuePedals(Motor::Gas,8,Press,0);
+                    Check(Buffer.Pending.Num()==1 && NightWheelTime(Buffer.Pending[0].At)==Press,
+                        TEXT("parked throttle starts at the driver timestamp"));
+                    Car->QueuePedals(Motor::Gas,8,17,33);
+                    Check(Buffer.Pending.Num()==1 && NightWheelTime(Buffer.Pending[0].At)==Press,
+                        TEXT("repeated throttle leaves the queued start intact"));
+                    uint8 Held=0;
+                    float Running=0.f;
+                    for(float Elapsed=0.f;Elapsed<.36f;)
+                    {
+                        if(Elapsed>=.21f && Buffer.Pending.IsEmpty() && Held==Motor::Gas)
+                            Buffer.Accept(8,184,0,Motor::Brake,Held);
+                        const float Span=Buffer.Step(Dt,Held);
+                        Elapsed+=Span;
+                        if(Held==Motor::Gas)Running+=Span;
+                    }
+                    Check(Held==Motor::Brake && FMath::Abs(Running-.2f)<.001f,
+                        TEXT("braking preserves powered time across clock wrap"));
+                }
+                Car->Inputs.Reset();
                 FNightMotorSmoothing Spring;
                 V Error(230.,-45.,5.);
                 FRotator Lean(0.,21.,0.);
@@ -1207,6 +1300,15 @@ struct FNightMotorCourse
                 }
                 Check(PeakCorrection<18.01,TEXT("correction stays bounded across long frames"));
                 Check(Error.Size()<.03 && Lean.IsNearlyZero(.003),TEXT("car correction settles at rest"));
+                Spring.Reset();
+                Error=V(160.,0.,0.);
+                for(int I=0;I<4;++I)
+                {
+                    const double Seen=Error.X;
+                    Spring.Step(.12f,Error,Lean,true,128.);
+                    Check(Error.X>=0. && Error.X+128.-Seen>=38.,TEXT("short run keeps moving toward the rail"));
+                }
+                Check(Error.X<5.,TEXT("no camera lunge through the sill"));
             }
             // Collect real supplies on the authority, including a full
             // reserve. At Legendary allow ammo only if it can be used.
@@ -1552,6 +1654,27 @@ struct FNightMotorCourse
                 Car->Leave(true);
                 Hero->Destroy();
                 Car->Destroy();
+            }
+            {
+                FNightMotorSample Out,In;
+                auto RoundTrip=[&](int16 Ramp,bool Launched)
+                {
+                    Out.Stamp+=Dt;
+                    Out.Ramp=Ramp;
+                    Out.Launched=Launched;
+                    FBitWriter Wire(128);
+                    bool Sent=false,Received=false;
+                    Out.NetSerialize(Wire,nullptr,Sent);
+                    FBitReader Reader(Wire.GetData(),Wire.GetNumBits());
+                    In.NetSerialize(Reader,nullptr,Received);
+                    Check(Sent && Received && Reader.GetBitsLeft()==0 && Wire.GetNumBits()==(Ramp?50:33) &&
+                        In.Stamp==Out.Stamp && In.Ramp==Ramp && In.Launched==Launched,
+                        TEXT("motor timestamp carries the current roof decision"));
+                };
+                RoundTrip(-5,false);
+                RoundTrip(14,false);
+                RoundTrip(14,true);
+                RoundTrip(0,false);
             }
             {
                 // A delayed downhill frame leaves enough free flight to

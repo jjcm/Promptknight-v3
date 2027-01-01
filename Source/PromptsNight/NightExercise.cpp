@@ -220,6 +220,8 @@ bool ANightIsland::CheckGuestReturn()
 }
 
 void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionRef<void(const TCHAR*)> Capture);
+void NightRampCrew(ANightPilot&,ANightFighter&,ANightIsland&,bool,TFunctionRef<void(const TCHAR*)>);
+void NightRampChecks(ANightPilot&,ANightFighter&,ANightMode&,int,TFunctionRef<void(const TCHAR*)>);
 void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,int Frame,TFunctionRef<void(const TCHAR*)> Capture);
 bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
 #include "ReefGeometry.h"
@@ -1879,6 +1881,13 @@ void ANightPilot::Exercise(float Dt)
         Ready();
         TestStep++;
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewRamp")) && Book->Temporary &&
+       FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) && (Scenario==TEXT("host") || Scenario==TEXT("guest")))
+    {
+        if(F && Match->Phase==ENightPhase::Battle && Match->Island)
+            NightRampCrew(*this,*F,*Match->Island,IsHost(),Capture);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewHunt")) && Book->Temporary &&
         (Scenario==TEXT("host") || Scenario==TEXT("guest")))
     {
@@ -2246,6 +2255,8 @@ void ANightPilot::Exercise(float Dt)
             }
             for(auto Item:GM->Items)
                 if(IsValid(Item) && FVector::Dist2D(Item->GetActorLocation(),FVector(7521,264,0))<340)Item->Destroy();
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightRampFilm")) &&
+               FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))Book->Music=0;
             F->SetActorLocation(ANightIsland::At(7521,264,100));
             F->Gliding=false;
             F->GetCharacterMovement()->GravityScale=1.31;
@@ -2278,6 +2289,12 @@ void ANightPilot::Exercise(float Dt)
             FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         {
             HuntStep(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),HuntId,Dt,Capture);
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightRampCheck")) && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
+           GetNetMode()==NM_Standalone)
+        {
+            NightRampChecks(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),TestStep++-4,Capture);
             return;
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightUtilityCheck")) && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))

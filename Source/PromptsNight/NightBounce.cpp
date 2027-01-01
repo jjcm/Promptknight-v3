@@ -1,4 +1,5 @@
 #include "NightBounce.h"
+#include "NightWind.h"
 #include "NightFighter.h"
 #include "NightMode.h"
 #include "NightFruitArt.h"
@@ -89,11 +90,15 @@ void ANightBounce::Push(UWorld& World,FVector Center,AActor* Ignore,bool Arrival
             // projectile would land slightly ahead of a sprinting player.
             // Set a new, bounded arc on each click instead of adding impulses.
             const auto* Move=Other->GetCharacterMovement();
-            const FVector Wish=Move->GetCurrentAcceleration().GetSafeNormal2D();
-            const FVector Travel=Move->Velocity.Size2D()>90.?Move->Velocity.GetSafeNormal2D():FVector::ZeroVector;
-            const FVector Heading=Wish.IsNearlyZero()?Travel:Wish;
+            const FVector Heading=NightWind::Steering(*Other);
             const double Pace=FMath::Clamp(Move->Velocity.Size2D()+250.,1820.,2120.);
-            Other->LaunchCharacter(Heading*Pace+FVector(0,0,1510.),true,true);
+            const auto Breeze=NightWind::At(World,FVector2D(Other->GetActorLocation()));
+            const double Speed=Pace*Breeze.Carry(Heading);
+            Other->LaunchCharacter(Heading*Speed+FVector(0,0,1510.),true,true);
+#if !UE_BUILD_SHIPPING
+            UE_LOG(LogTemp,Display,TEXT("Berry launch base=%.0f carry=%.4f gust=%.4f horizontal=%.1f direction=%.2f wind=%.2f"),
+                Pace,Speed/Pace,Breeze.Strength,Speed,Heading.Rotation().Yaw,FVector(Breeze.Along,0.).Rotation().Yaw);
+#endif
         }
         else if(Arrival)
             Other->LaunchCharacter((Away*950.+FVector(0,0,430.))*Force,false,false);

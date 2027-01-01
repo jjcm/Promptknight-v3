@@ -6,7 +6,7 @@
 namespace NightDestinations
 {
     constexpr int FortCount=8,Waypoint=8,Garage=9,SnowDrive=10,SnowSlide=11,
-        Runner=12,Rover=13,WallRun=14;
+        Runner=12,Rover=13,WallRun=14,RoofJump=15;
     constexpr int Seats(int Destination)
     {
         return Destination==Garage?1:Destination==Runner?2:Destination==Rover?4:0;

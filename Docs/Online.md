@@ -55,6 +55,8 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
+The island playtest uses `wire=16` and the Unreal handshake `0.9.0-island.2`. All peers need the new vehicle snapshots, breakable lofts, chest effects and wind-driven Bounceberry jumps. The lobby must accept wire 16 before online rollout. It keeps the 0.9.1 and 0.9.0 releases on wires 15 and 14 in separate 100-player pools.
+
 0.9.1 uses `wire=15` and the Unreal handshake `0.9.1`. Supply selection and midair boosts changed how clients communicate with the host. The service keeps earlier versions in separate 100-fighter pools. Update everyone in your party before you queue.
 
 If an established relay connection drops, keep the game open. The client tries to reclaim its seat for up to 17 seconds. When the host is reconnecting, the lobby reports `hostAway` to the other players. A host who quits or exits the game entirely can’t resume that match.
