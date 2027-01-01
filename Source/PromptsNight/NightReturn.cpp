@@ -112,6 +112,7 @@ bool ANightMode::ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVecto
     NewBody->Takedowns=Patient.Takedowns;
     NewBody->Performance=Patient.Performance;
     NewBody->WeaponLog=Patient.WeaponLog;
+    NewBody->CopyWildlifeTrackerFrom(Patient);
     NewBody->Pilot=P;
     NewBody->Shield=0;
     NewBody->Health=100;

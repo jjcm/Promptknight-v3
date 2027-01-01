@@ -93,6 +93,9 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,PostRegion);
     DOREPLIFETIME_CONDITION(ANightFighter,Relic,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,OwlContacts,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ANightFighter,WildlifeKills,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ANightFighter,WildlifeBuffAt,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ANightFighter,TrackedMarks,COND_OwnerOnly);
     DOREPLIFETIME(ANightFighter,GuardPost);
     DOREPLIFETIME(ANightFighter,PursuedBy);
     DOREPLIFETIME(ANightFighter,CrownRank);
@@ -187,6 +190,11 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     Tonics=Shells=0;
     CastAt=-20.f;CastKind=INDEX_NONE;
     HeldKind=HeldStack=INDEX_NONE;
+    WildlifeKills=0;
+    WildlifeBuffAt=-20.f;
+    TrackedMarks.Reset();
+    TrackedEnemies.Reset();
+    NextTrackSync=0.f;
     GroundDrink.Reset();
     FruitBag.Reset();
     if(IsBot)bUseControllerRotationYaw=false;
@@ -1268,6 +1276,94 @@ void ANightFighter::FinishPickup(ANightSupply* Item,const FString& Notice)
     Item->Destroy();
     ForceNetUpdate();
 }
+void ANightFighter::RecordWildlifeKill()
+{
+    if(!HasAuthority() || !Alive())return;
+    if(const auto* State=GetWorld()->GetGameState<ANightState>();State && State->Practice)return;
+    const bool AlreadyUnlocked=HasWildlifeTracker();
+    if(WildlifeKills<255)++WildlifeKills;
+    if(!AlreadyUnlocked && HasWildlifeTracker())
+    {
+        WildlifeBuffAt=Now();
+        ForceNetUpdate();
+    }
+}
+void ANightFighter::MarkTrackedEnemy(ANightFighter* Victim)
+{
+    if(!HasAuthority() || !HasWildlifeTracker() || !IsValid(Victim) || !Victim->Alive() || Victim==this)return;
+    const float Expiry=Now()+NightRules::WildlifeTrackDuration;
+    for(FTrackedEnemy& Entry:TrackedEnemies)
+    {
+        if(Entry.Target.Get()==Victim)
+        {
+            Entry.ExpiresAt=Expiry;
+            NextTrackSync=0.f;
+            return;
+        }
+    }
+    TrackedEnemies.Add({Victim,Expiry});
+    NextTrackSync=0.f;
+}
+void ANightFighter::UpdateTrackedMarks()
+{
+    if(!HasAuthority())return;
+    const float TimeNow=Now();
+    if(TimeNow<NextTrackSync)return;
+    NextTrackSync=TimeNow+.2f;
+    TArray<FNightTrackedMark> Next;
+    Next.Reserve(TrackedEnemies.Num());
+    for(int I=TrackedEnemies.Num()-1;I>=0;--I)
+    {
+        ANightFighter* Enemy=TrackedEnemies[I].Target.Get();
+        if(!IsValid(Enemy) || !Enemy->Alive() || TrackedEnemies[I].ExpiresAt<=TimeNow)
+        {
+            TrackedEnemies.RemoveAtSwap(I,1,EAllowShrinking::No);
+            continue;
+        }
+        FNightTrackedMark Mark;
+        Mark.Location=Enemy->GetActorLocation();
+        Mark.ExpiresAt=TrackedEnemies[I].ExpiresAt;
+        Next.Add(Mark);
+    }
+    if(Next.Num()!=TrackedMarks.Num())
+    {
+        TrackedMarks=MoveTemp(Next);
+        ForceNetUpdate();
+        return;
+    }
+    bool Changed=false;
+    for(int I=0;I<Next.Num();++I)
+    {
+        if(FVector::DistSquared(FVector(Next[I].Location),FVector(TrackedMarks[I].Location))>FMath::Square(25.) ||
+           !FMath::IsNearlyEqual(Next[I].ExpiresAt,TrackedMarks[I].ExpiresAt,.05f))
+        {
+            Changed=true;
+            break;
+        }
+    }
+    if(Changed)
+    {
+        TrackedMarks=MoveTemp(Next);
+        ForceNetUpdate();
+    }
+}
+void ANightFighter::CopyWildlifeTrackerFrom(const ANightFighter& Previous)
+{
+    if(!HasAuthority())return;
+    WildlifeKills=Previous.WildlifeKills;
+    WildlifeBuffAt=Previous.WildlifeBuffAt;
+    TrackedEnemies.Reset();
+    const float TimeNow=Now();
+    for(const FTrackedEnemy& Entry:Previous.TrackedEnemies)
+    {
+        ANightFighter* Enemy=Entry.Target.Get();
+        if(IsValid(Enemy) && Enemy->Alive() && Entry.ExpiresAt>TimeNow)
+            TrackedEnemies.Add(Entry);
+    }
+    NextTrackSync=0.f;
+    UpdateTrackedMarks();
+    ForceNetUpdate();
+}
 void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector Point,FVector Normal,bool Critical,int ShotModel)
 {
     if(!HasAuthority() || !Alive() || !Armed() || Source==this || Arriving || Amount<=0)return;
@@ -1276,8 +1372,9 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     if(Guardian==3 && Source && !Critical &&
         FVector::DotProduct(GetActorForwardVector(),Source->GetActorLocation()-GetActorLocation())>0.)Amount*=.45f;
     int Gone=FMath::Max(1,FMath::RoundToInt(Amount));
-    // Only weapon damage can be absorbed by shields.
-    int Buff=Source?FMath::Min(Shield,Gone):0;
+    // Weapon damage and hostile wildlife bites are absorbed by shields first.
+    const bool Shieldable=Source!=nullptr || Reason==NightRules::WildlifeElimination;
+    int Buff=Shieldable?FMath::Min(Shield,Gone):0;
     const int Loss=FMath::Min(Health,Gone-Buff);
     Shield-=Buff;
     Health-=Loss;
@@ -1302,7 +1399,7 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
     Wound.Blocked+=Buff;
     Wound.Lost+=Loss;
     if(Broken)++Wound.Breaks;
-    Wound.Direct=Source!=nullptr;
+    Wound.Direct=Shieldable;
     Wound.Shot=Source && Loss>0 && Reason>=0 && Reason<NightRules::Ammo;
     OnRep_Wound(Previous);
     if(Source)
@@ -1312,11 +1409,14 @@ void ANightFighter::Hurt(float Amount,ANightFighter* Source,int Reason,FVector P
         PlanIn=0;
     }
     const bool Knock=Health<=0 && TryDown(Source,Reason);
+    if(Source && Source->HasWildlifeTracker() && Alive())Source->MarkTrackedEnemy(this);
     if(Knock)KnockModel=ShotModel;
     if(Knock && Source)++Source->Performance.Knockdowns;
     if(Source)Source->WeaponLog.Hurt(Reason,ShotModel,Loss+Buff,Knock);
     if(Source && Source->Pilot)Source->Pilot->ClientHit(this,uint8(Buff),uint8(Loss),Critical,Health<=0,Broken,Knock);
-    if(Pilot)Pilot->ClientHurt(Source?Source->GetActorLocation():GetActorLocation(),Buff+Loss);
+    const FVector HurtFrom=Source?Source->GetActorLocation():
+        (Reason==NightRules::WildlifeElimination && !Point.IsNearlyZero()?Point:GetActorLocation());
+    if(Pilot)Pilot->ClientHurt(HurtFrom,Buff+Loss);
     ForceNetUpdate();
     if(Health<=0)
     {
@@ -2197,6 +2297,7 @@ void ANightFighter::Tick(float Dt)
         if(Alive() && RescueCount)CheckRevive();
     }
     if(HasAuthority() && RescueTicket && (!IsValid(Raising) || !Raising->Downed))StopRevive();
+    if(HasAuthority() && (!TrackedEnemies.IsEmpty() || !TrackedMarks.IsEmpty()))UpdateTrackedMarks();
     if(Zipline())SlideCable(Dt);
     if(Zipline() || CableView>0.f)
         CableView=FMath::FInterpConstantTo(CableView,Zipline()?1.f:0.f,Dt,Zipline()?3.2f:2.6f);

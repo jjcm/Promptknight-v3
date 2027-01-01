@@ -785,7 +785,8 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
 void ANightMode::Eliminate(ANightFighter* V,ANightFighter* Killer,int Cause,int ShotModel)
 {
     FString By=Killer?Killer->Alias:Cause==NightRules::Departure?TEXT("Departure"):
-        Cause==NightRules::DeepWater?TEXT("Deep water"):Cause==NightRules::FallElimination?TEXT("A hard landing"):TEXT("The tide");
+        Cause==NightRules::DeepWater?TEXT("Deep water"):Cause==NightRules::FallElimination?TEXT("A hard landing"):
+        Cause==NightRules::WildlifeElimination?TEXT("Wildlife"):TEXT("The tide");
     if(Killer && Killer!=V)
     {
         ++Killer->Takedowns;

@@ -848,6 +848,28 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
             if(It->Downed)Sign(Heal,Dot.X,Dot.Y,Big?13.:9.,Red);
             else Disk(Dot.X,Dot.Y,Big?5.5:3.5,SignalColor(It->User));
         }
+    if(!Planning && Who->HasWildlifeTracker())
+    {
+        const float TimeNow=Who->Now();
+        for(const FNightTrackedMark& Mark:Who->TrackedMarks)
+        {
+            const float Left=Mark.ExpiresAt-TimeNow;
+            if(Left<=0.f)continue;
+            const Point Dot=Chart(Point(Mark.Location));
+            const float Alpha=FMath::Clamp(Left/3.f,.25f,1.f);
+            if(!Glass.Holds(Dot,8.))
+            {
+                if(!Big)Chevron(Dot,Tint(Red,Alpha));
+                continue;
+            }
+            const double Size=Big?7.5:5.5;
+            const double Pulse=FMath::Frac(T*1.1);
+            Glass.Ring(Dot,Size+2.5+(Big?12.:8.)*Pulse,Big?2.:1.5,Tint(Red,.75f*(1.f-float(Pulse))*Alpha));
+            Disk(Dot.X,Dot.Y,Size+2.,Tint(Night,.92f*Alpha));
+            Disk(Dot.X,Dot.Y,Size,Tint(Red,Alpha));
+            Disk(Dot.X,Dot.Y,Size*.36,Tint(Paper,Alpha));
+        }
+    }
     // Route the label rather than moving the tip. Adjacent or identical
     // squad drops must still let every player find their own choice.
     const bool Group=Known && Known->Team && State.Roster.ContainsByPredicate(

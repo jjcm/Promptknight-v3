@@ -183,7 +183,7 @@ void ANightFighter::ImpactTool()
     auto* Island=Host->Match->Island.Get();
     auto Hit=Probe(*this,*Island,Host);
     if(!Hit.Solid)return;
-    if(Hit.Animal!=INDEX_NONE)Host->Wildlife->Hit(Hit.Animal);
+    if(Hit.Animal!=INDEX_NONE)Host->Wildlife->Hit(Hit.Animal,this);
     else if(Hit.Other)
     {
         const float Loss=31.f*Hit.Other->Body->Rig->Balance.Damage(Hit.Critical);

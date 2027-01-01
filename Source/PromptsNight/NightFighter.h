@@ -57,6 +57,14 @@ struct FNightWound
     UPROPERTY() bool Shot=false;
 };
 
+USTRUCT()
+struct FNightTrackedMark
+{
+    GENERATED_BODY()
+    UPROPERTY() FVector_NetQuantize Location=FVector::ZeroVector;
+    UPROPERTY() float ExpiresAt=0.f;
+};
+
 UCLASS()
 class ANightFighter : public ACharacter
 {
@@ -112,6 +120,14 @@ public:
     UPROPERTY(Replicated) FVector PostHome{};
     UPROPERTY(Replicated) int PostRegion=0;
     UPROPERTY(Replicated) TArray<FVector> OwlContacts;
+    UPROPERTY(Replicated) uint8 WildlifeKills=0;
+    UPROPERTY(Replicated) float WildlifeBuffAt=-20.f;
+    UPROPERTY(Replicated) TArray<FNightTrackedMark> TrackedMarks;
+    bool HasWildlifeTracker() const {return WildlifeKills>=NightRules::WildlifeTrackerGoal;}
+    void RecordWildlifeKill();
+    void MarkTrackedEnemy(ANightFighter* Victim);
+    void UpdateTrackedMarks();
+    void CopyWildlifeTrackerFrom(const ANightFighter& Previous);
     float OwlStill=0;
     FVector OwlAnchor{};
     int NearbyPrize() const;
@@ -470,6 +486,13 @@ private:
     float WardAge=0.f,SurfaceFlash=-20.f,SurfaceHeat=0.f;
     bool Glowing=false;
     FVector WardOrigin=FVector::ZeroVector;
+    struct FTrackedEnemy
+    {
+        TWeakObjectPtr<ANightFighter> Target;
+        float ExpiresAt=0.f;
+    };
+    TArray<FTrackedEnemy> TrackedEnemies;
+    float NextTrackSync=0.f;
     bool Lifting=false,Departed=false;
     bool Drawn=false;
 };
