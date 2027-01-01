@@ -130,6 +130,8 @@ On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require
 
 The bank audit covers ordinary loot. Sunken chests use a separate one-in-four roll per island on a flat shelf under 69–85 cm of water. Their small surface ring disappears when opened. Check the Rare gun and second pickup are both above water with `-NightUtilityCheck -NightLakeChest`. Tree and harvest placement changes require the matching network build.
 
+Run a loopback squad with `python3 Tools/check_salvage.py lake12 --waters --seed 12 --port 23721 --lag --delay 85 --render`. Use a new tag per run. Seeds 12, 13, 14 and 15 select Snowmelt, Goldwind Downs, Moonlit Marsh and Blossom Wood respectively. Omit `--render` for headless checks. The test stages the players and inventory after landing, then uses guest input and checks the five impacts against the server within 3 cm. The guest opens the island's own chest and takes both drops. When several reachable items are within 2 cm of the nearest distance, prefer the lower item kind (weapon before ammo), higher tier, lower variant and then world position. Standing on the chest's centreline exercises this rule.
+
 | Survey | X | Y | Look for |
 |---|---:|---:|---|
 | Snowline | -132000 | 40125 | Ice shelves and whitewater |

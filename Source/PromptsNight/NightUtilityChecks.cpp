@@ -2,6 +2,8 @@
 #if !UE_BUILD_SHIPPING
 #include "NightFighter.h"
 #include "NightWind.h"
+#include "NightFrames.h"
+#include "Wardrobe.h"
 #include "NightBounce.h"
 #include "NightBasins.h"
 #include "EngineUtils.h"
@@ -321,6 +323,208 @@ namespace
             if(!Film)FPlatformMisc::RequestExit(false);
         }
         if(Frame>Cue(390))return Fail(TEXT("no landing"));
+    }
+}
+
+// Two real pilots. Only travel and the initial loadout are staged. The guest
+// uses normal input, the listen server independently observes HP, flight and loot.
+void NightWaterCrew(ANightPilot& Pilot,ANightFighter& Hero,ANightMode* Host,double& FinishAt,TFunctionRef<void(const TCHAR*)> Capture)
+{
+    using namespace NightRules;
+    static double Start=FPlatformTime::Seconds(),Since=Start;
+    const double NowSec=FPlatformTime::Seconds(),Age=NowSec-Since;
+    static int Step=0;
+    auto Advance=[&](){++Step;Since=NowSec;};
+    if(NowSec-Start>30.)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Water crew stalled step=%d health=%d shield=%d pos=%s"),Step,Hero.Health,Hero.Shield,*Hero.GetActorLocation().ToString());
+        return Fail(TEXT("water crew timeout"));
+    }
+    const FVector Origin=ANightIsland::At(7521,264,100);
+    static TWeakObjectPtr<ANightChest> Chest;
+    if(Host)
+    {
+        ANightFighter* Guest=nullptr;
+        for(ANightPilot* P:Host->Pilots)if(P!=&Pilot)Guest=P->Fighter();
+        if(!Guest)return;
+        if(!Step)
+        {
+            for(auto& Box:Host->Chests)if(IsValid(Box.Get()) && Box->Sunken())
+            {
+                if(Chest.IsValid())return Fail(TEXT("multiple caches"));
+                Chest=Box.Get();
+            }
+            if(!Chest.IsValid() || !Chest->Closed())return Fail(TEXT("choose a seed with a sunken chest"));
+            for(auto* Player:{&Hero,Guest})
+            {
+                Player->Gliding=false;
+                Player->GetCharacterMovement()->StopMovementImmediately();
+                Player->GetCharacterMovement()->GravityScale=1.31;
+                Player->SetActorLocation(Player==Guest?Origin:ANightIsland::At(8421,434,100),false,nullptr,ETeleportType::TeleportPhysics);
+                Player->Health=Player->Shield=Player==Guest?100:35;
+            }
+            for(auto& Gun:Guest->Gear)Gun.Equipped=false;
+            Guest->Mallet=true;
+            Guest->Tonics=Guest->Shells=1;
+            Guest->FruitBag={16,33,FNightFruit::BounceFlag+48};
+            Guest->StackRows.Reset();
+            Guest->SyncStacks();
+            UE_LOG(LogTemp,Display,TEXT("Water crew ready lake=%d alive=%d"),ANightChest::LakeFor(Host->Match->Seed),Host->Match->Alive);
+            Advance();
+            return;
+        }
+        if(Step<=4)
+        {
+            const int Hp[]={35,60,75,75,75},ArmorPoints[]={35,35,35,50,75};
+            if(Hero.Health==Hp[Step-1] && Hero.Shield==ArmorPoints[Step-1])return;
+            if(Hero.Health!=Hp[Step] || Hero.Shield!=ArmorPoints[Step])return Fail(TEXT("wrong splash"));
+            UE_LOG(LogTemp,Display,TEXT("Water crew impact %d hp=%d shield=%d"),Step,Hero.Health,Hero.Shield);
+            Advance();
+            return;
+        }
+        if(Step==5)
+        {
+            if(Hero.CableJump && Hero.GetVelocity().Z>100.)Advance();
+            return;
+        }
+        if(Step==6)
+        {
+            if(Hero.CableJump || !Hero.GetCharacterMovement()->IsMovingOnGround())return;
+            if(Hero.Health!=75 || Hero.Shield!=75 || Guest->Health!=100 || Guest->Shield!=100 ||
+               Guest->Tonics || Guest->Shells || Guest->FruitBag.Num() || Guest->Performance.Shots)
+                return Fail(TEXT("landing or stock"));
+            UE_LOG(LogTemp,Display,TEXT("Water crew landed hp=75 shield=75 stock=0 shots=0"));
+            auto* Box=Chest.Get();
+            const FVector Spot=Box->GetActorLocation()+FVector(0,0,94);
+            Guest->SetActorLocation(Spot+Box->GetActorForwardVector()*156.,false,nullptr,ETeleportType::TeleportPhysics);
+            Hero.SetActorLocation(Spot+Box->GetActorRightVector()*172.,false,nullptr,ETeleportType::TeleportPhysics);
+            Advance();
+            return;
+        }
+        if(Step==7)
+        {
+            if(Chest->Closed())return;
+            if(Guest->Performance.Chests!=1 || Chest->Open(&Hero))return Fail(TEXT("duplicate open"));
+            Advance();
+        }
+        if(Step==8)
+        {
+            bool Gun=false;
+            for(const auto& Slot:Guest->Gear)if(Slot.Equipped && Slot.Tier==2)Gun=true;
+            if(!Gun)return;
+            UE_LOG(LogTemp,Display,TEXT("Water crew collected rare gun opens=1"));
+            UE_LOG(LogTemp,Display,TEXT("Water crew passed host"));
+            FinishAt=NowSec+4.;
+        }
+        return;
+    }
+
+    if(!Step)
+    {
+        if(FVector::Dist(Hero.GetActorLocation(),Origin)>90. || Hero.FruitBag.Num()!=3 || !Hero.Shells || !Hero.Tonics)return;
+        const auto* Cmd=FCommandLine::Get();
+        if(FParse::Param(Cmd,TEXT("NightPipe")))
+        {
+            FString Tag;
+            if(!FApp::CanEverRender() || !FParse::Param(Cmd,TEXT("RenderOffscreen")) ||
+               !FParse::Value(Cmd,TEXT("NightOut="),Tag) || !UWardrobe::IsKey(Tag) ||
+               !NightFrames::Start(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Plates")/Tag)))
+                return Fail(TEXT("offscreen water capture"));
+        }
+        UE_LOG(LogTemp,Display,TEXT("Water crew ready guest"));
+        Advance();
+        return;
+    }
+    static int Frame=0;
+    if(FApp::CanEverRender())
+    {
+        UE_LOG(LogTemp,Display,TEXT("Water film %04d %.5f"),Frame,NowSec-Start);
+        Capture(*FString::Printf(TEXT("pair%04d"),Frame++));
+    }
+    if(Step<=15)
+    {
+        const int Stacks[]={Hero.NectarStack,Hero.HealthStack,Hero.ShieldStack,Hero.ShellStack,Hero.BounceStack};
+        const int I=(Step-1)/3,Stack=Stacks[I];
+        // Sweep a small fan around the teammate. Only the last throw
+        // should move them, so it comes after all four healing checks.
+        const FRotator Looks[]={{-4.,0.,0.},{-5.5,4.,0.},{-3.,-5.,0.},{-6.,7.,0.},{-4.,2.,0.}};
+        Pilot.SetControlRotation(Looks[I]);
+        const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five};
+        switch((Step-1)%3)
+        {
+        case 0:
+            if(Age<(I==0?1.3:.35))return;
+            if(Hero.StackSize(Stack)!=1 || !Hero.StackRows.IsValidIndex(Stack) ||
+               Hero.StackRows[Stack]<0 || Hero.StackRows[Stack]>=5)return Fail(TEXT("guest pack"));
+            Tap(Pilot,Keys[Hero.StackRows[Stack]]);
+            Advance();
+            return;
+        case 1:
+            if(Age<.36 || Hero.HeldStack!=Stack)return;
+            Input(Pilot,EKeys::RightMouseButton,IE_Pressed);
+            Advance();
+            return;
+        default:
+            if(Age<.8)return;
+            TArray<FVector> Path;
+            if(!ANightBounce::Preview(Hero,Pilot.GetControlRotation(),Path))return Fail(TEXT("missing preview"));
+            UE_LOG(LogTemp,Display,TEXT("Water crew cast %d %s"),I+1,*Path.Last().ToString());
+            Tap(Pilot,EKeys::LeftMouseButton);
+            Input(Pilot,EKeys::RightMouseButton,IE_Released);
+            Advance();
+            return;
+        }
+    }
+    if(Step==16)
+    {
+        auto* Box=FNightUse(Hero).Chest;
+        if(!Box || !Box->Sunken())return;
+        Chest=Box;
+        Pilot.SetControlRotation(FRotator(-24.,Box->GetActorRotation().Yaw+180.,0.));
+        Advance();
+        return;
+    }
+    if(Step==17 && Age>1.55)
+    {
+        if(FNightUse(Hero).Chest!=Chest.Get())return Fail(TEXT("chest prompt"));
+        Tap(Pilot,EKeys::E);
+        Advance();
+        return;
+    }
+    if(Step==18 && Age>1.2 && Chest.IsValid() && !Chest->Closed())
+    {
+        int Guns=0,Extra=0;
+        for(TActorIterator<ANightSupply> It(Hero.GetWorld());It;++It)
+        {
+            if(FVector::Dist(It->GetActorLocation(),Hero.GetActorLocation())>CollectRadius)continue;
+            if(It->Kind<Ammo && It->Cargo.Tier==2)++Guns;
+            if(It->Kind>=Ammo)++Extra;
+        }
+        if(!Guns || !Extra)return;
+        if(Guns!=1 || Extra!=1)return Fail(TEXT("unexpected loot"));
+        const auto* Choice=FNightUse(Hero).Item;
+        if(!Choice || Choice->Kind>=Ammo)return Fail(TEXT("ambiguous cache prompt"));
+        UE_LOG(LogTemp,Display,TEXT("Water crew opened rare=1 extra=1 prompt=%d"),Choice->Kind);
+        Tap(Pilot,EKeys::E);
+        Advance();
+        return;
+    }
+    if(Step==19 && Age>.75)
+    {
+        if(const auto* Extra=FNightUse(Hero).Item;Extra && Extra->Kind>=Ammo)Tap(Pilot,EKeys::E);
+        Advance();
+        return;
+    }
+    if(Step==20 && Age>1.)
+    {
+        for(const auto& Slot:Hero.Gear)if(Slot.Equipped && Slot.Tier==2)
+        {
+            NightFrames::Finish();
+            UE_LOG(LogTemp,Display,TEXT("Water crew passed guest"));
+            FPlatformMisc::RequestExit(false);
+            Advance();
+            return;
+        }
     }
 }
 

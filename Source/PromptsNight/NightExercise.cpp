@@ -221,6 +221,7 @@ bool ANightIsland::CheckGuestReturn()
 }
 
 void NightGuestChain(ANightPilot& Pilot,ANightFighter& Hero,float Age,TFunctionRef<void(const TCHAR*)> Capture);
+void NightWaterCrew(ANightPilot&,ANightFighter&,ANightMode*,double&,TFunctionRef<void(const TCHAR*)>);
 void NightRampCrew(ANightPilot&,ANightFighter&,ANightIsland&,bool,TFunctionRef<void(const TCHAR*)>);
 void NightRampChecks(ANightPilot&,ANightFighter&,ANightMode&,int,TFunctionRef<void(const TCHAR*)>);
 void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,int Frame,TFunctionRef<void(const TCHAR*)> Capture);
@@ -1963,6 +1964,11 @@ void ANightPilot::Exercise(float Dt)
         if(!F || Match->Phase!=ENightPhase::Battle || Match->Roster.Num()!=2)return;
         const bool Server=IsHost();
         auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewWaters")) && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+        {
+            if(Match->Squad(Match->Roster[0].User,Match->Roster[1].User))NightWaterCrew(*this,*F,GM,FinishAt,Capture);
+            return;
+        }
         static const bool Chain=FParse::Param(FCommandLine::Get(),TEXT("NightCrewChain"));
         static float Begin=-1,Launch=-1,Clear=-1,Win=-1;
         static bool Tossed=false,Protected=false,Attacking=false,AskedForPrize=false,Air=false;

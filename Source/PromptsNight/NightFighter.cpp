@@ -791,20 +791,38 @@ bool ANightFighter::CanTake(const ANightSupply& Item) const
 
 ANightSupply* ANightFighter::ClosestSupply(float Range,bool IncludeUse) const
 {
-    ANightSupply* Best=nullptr;
-    double Sq=FMath::Square(Range);
+    // Symmetric chest drops can differ by millimetres after replication.
+    // Form one band around the actual nearest reachable parcel, then use
+    // replicated fields to break ties independently of actor iteration order.
+    constexpr double Tie=2.;
+    struct FChoice {ANightSupply* Item;double Distance;};
+    TArray<FChoice,TInlineAllocator<4>> Choices;
+    double Nearest=Range;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(NearbyLoot),false,this);
     for(TActorIterator<ANightSupply> It(GetWorld());It;++It)
     {
         if(!IsValid(*It) || (!CanTake(**It) && !(IncludeUse && !It->InFlight() && CanUseNow(It->Kind))))continue;
-        FVector To=It->GetActorLocation()+FVector(0,0,50);
-        double D=FVector::DistSquared(GetActorLocation(),To);
-        if(D<Sq && !GetWorld()->LineTraceTestByChannel(GetActorLocation(),To,ECC_Visibility,Params))
-        {
-            Best=*It;
-            Sq=D;
-        }
+        const FVector To=It->GetActorLocation()+FVector(0,0,50);
+        const double Sq=FVector::DistSquared(GetActorLocation(),To);
+        if(Sq>=FMath::Square(double(Range)) || Sq>FMath::Square(Nearest+Tie) ||
+           GetWorld()->LineTraceTestByChannel(GetActorLocation(),To,ECC_Visibility,Params))continue;
+        const double Distance=FMath::Sqrt(Sq);
+        Nearest=FMath::Min(Nearest,Distance);
+        Choices.Add(FChoice{*It,Distance});
     }
+    auto First=[](const ANightSupply& A,const ANightSupply& B)
+    {
+        if(A.Kind!=B.Kind)return A.Kind<B.Kind;
+        if(A.Cargo.Tier!=B.Cargo.Tier)return A.Cargo.Tier>B.Cargo.Tier;
+        if(A.Cargo.Variant!=B.Cargo.Variant)return A.Cargo.Variant<B.Cargo.Variant;
+        const FVector P=A.GetActorLocation(),Q=B.GetActorLocation();
+        if(P.X!=Q.X)return P.X<Q.X;
+        if(P.Y!=Q.Y)return P.Y<Q.Y;
+        return P.Z<Q.Z;
+    };
+    ANightSupply* Best=nullptr;
+    for(const auto& Choice:Choices)
+        if(Choice.Distance<=Nearest+Tie && (!Best || First(*Choice.Item,*Best)))Best=Choice.Item;
     return Best;
 }
 bool ANightFighter::CanReachSupply(const ANightSupply& Item,float Range) const
