@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cliff ziplines · PromptKnight</title>
+<link rel="icon" href="../../../../Content/Ink/Brand.png">
+<style>
+@font-face{font-family:Reef;src:url(../../../../Content/Type/Reef-Medium.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Reef;src:url(../../../../Content/Type/Reef-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Jet;src:url(../../../../Content/Type/BarlowCondensed-ExtraBold.ttf);font-weight:800;font-display:swap}
+:root{color-scheme:dark;--ink:#f6f8ff;--night:#09122c;--aqua:#79e9ff;--lime:#d6ff48;--muted:#b0c6df;--gold:#ffca5d;--edge:#375477}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.42 Reef,system-ui,sans-serif;background:radial-gradient(ellipse at 65% -8%,#203663 0,transparent 63%),var(--night)}
+body,button,select{font-family:Reef,system-ui,sans-serif}
+button,a,select{touch-action:manipulation;cursor:pointer}
+a{color:var(--aqua);text-underline-offset:4px}
+button,select{border:1px solid var(--edge);background:#1b3152;color:var(--ink);border-radius:9px;font-size:15px;font-weight:700;min-height:42px;padding:6px 15px}
+button:hover,select:hover{border-color:var(--aqua);color:var(--aqua)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+h1,h2,p,figure,dl,dd{margin:0}
+h1,h2,.watch,dd,summary,.pin{font-family:Jet,Impact,sans-serif;font-weight:800;line-height:1;text-transform:uppercase}
+main{max-width:1230px;margin:auto;padding:18px 4vw 38px}
+@media(min-width:1230px){main{padding-inline:35px}}
+header,.controls,.switch,.title,.upper,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-size:14px;color:var(--muted);padding-bottom:19px;border-bottom:1px solid #354965}
+header a{text-decoration:none;display:flex;gap:10px;align-items:center}
+header img{width:30px;height:34px;object-fit:contain}
+.upper{margin:25px 0 22px}
+h1{font-size:clamp(40px,5vw,64px);font-style:italic}
+h1 span{color:var(--aqua)}
+.watch{background:var(--lime);border:none;box-shadow:0 4px #739231;color:#101836;font-size:22px;padding:13px 21px;display:flex;align-items:center;gap:12px}
+.watch:hover{background:#eafe94;color:var(--night)}
+.watch svg{height:17px;width:17px}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.map{background:#0d2a45;border:1px solid #476383;overflow:hidden;position:relative;aspect-ratio:1;border-radius:17px;isolation:isolate}
+.map>img{width:100%;position:absolute;inset:0}
+.map>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pin:after{content:"";width:calc(100% + 8px);height:calc(100% + 8px);position:absolute;left:-4px;top:-4px;border-radius:50%}
+.pin{position:absolute;transform:translate(-50%,-50%);min-height:0;width:29px;height:29px;padding:0;border-radius:50%;background:#102347;color:white;font-size:16px;border:2px solid var(--ink);box-shadow:0 2px 5px #0009;transition:scale .12s}
+.pin:hover,.pin[aria-pressed=true]{background:var(--lime);color:var(--night);border-color:var(--night);z-index:2}
+.pin[aria-pressed=true]{outline:2px solid var(--lime);outline-offset:2px}
+.pin.group{width:38px;height:38px;background:var(--gold);border-color:var(--night);color:var(--night);font-size:16px}
+.pin.group[aria-pressed=true],.pin.group:hover{background:var(--lime)}
+.north{position:absolute;left:4.2%;top:3%;color:white;font:800 19px Jet;text-align:center}
+.north:before{display:block;content:"";width:17px;height:20px;background:var(--aqua);clip-path:polygon(50% 0%,100% 100%,50% 76%,0 100%);margin-bottom:1px}
+.scale{position:absolute;bottom:4%;left:4%;height:26px;text-align:center;width:13.02%;font:800 15px Jet;border:2px solid var(--ink);border-top:none}
+.mapKey{font-size:14px;color:var(--muted);padding-top:12px;display:flex;gap:17px;align-items:center}
+.mapKey span{display:inline-flex;gap:6px;align-items:center}
+.mapKey i{width:12px;height:12px;border-radius:50%;border:2px solid white}
+.mapKey .multi{border-color:var(--gold);background:var(--gold)}
+.mapKey .chosen{border-color:var(--lime);background:var(--lime)}
+.controls{gap:8px}
+.controls button{height:44px;min-width:44px;padding:0;display:grid;place-items:center}
+.controls svg{width:21px;height:21px;stroke:currentColor;stroke-width:2.4;fill:none}
+select{flex:1;min-width:0;max-width:100%;height:44px;background:#102445}
+h2{font-size:clamp(35px,4vw,49px)}
+.title{margin:22px 0 14px}
+.eyebrow{font-size:14px;font-weight:700;color:var(--aqua);margin-bottom:4px}
+#number{font-weight:700;font-size:15px;color:var(--muted);white-space:nowrap}
+#photo{height:auto;width:100%;aspect-ratio:16/9;display:block;border-radius:13px;object-fit:cover}
+figure{position:relative;overflow:hidden;background:#112e48;border-radius:13px}
+.switch{gap:3px;background:#08172eeb;position:absolute;bottom:11px;left:11px;border-radius:10px;padding:4px}
+.switch button{border:0;min-height:35px;background:transparent;border-radius:7px;font-size:14px}
+.switch [aria-pressed=true]{background:var(--ink);color:var(--night)}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;margin:20px 0}
+dl>div{padding-left:1.5vw;border-left:1px solid #384f75}
+dl>div:first-child{padding:0;border:0}
+dt{color:var(--muted);font-size:14px}
+dd{font-size:30px;text-transform:none;margin-top:5px;color:var(--ink);white-space:nowrap}
+#tip{min-height:3em;font-size:16px;color:#d3dfef}
+footer{margin-top:24px;padding-top:19px;border-top:1px solid #37516e;align-items:flex-start;color:var(--muted);gap:25px}
+footer p{max-width:55ch}
+kbd{font:700 13px Reef;background:#e4eafa;color:var(--night);padding:1px 6px;border-radius:4px}
+strong{color:var(--aqua)}
+details{max-width:42ch}
+summary{font-size:20px;cursor:pointer;color:var(--aqua);text-align:right}
+details p{margin-top:10px;font-size:14px}
+dialog{background:var(--night);width:min(95vw,1150px);max-width:95vw;max-height:95svh;color:white;padding:17px;border:1px solid var(--edge);border-radius:14px}
+dialog::backdrop{background:#01081cce}
+dialog video{width:100%;aspect-ratio:16/9;max-height:calc(95svh - 150px);display:block;margin-top:12px;border-radius:7px;background:#020b1d}
+.reel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
+.reel button{display:flex;align-items:center;justify-content:center;padding:5px;gap:9px}
+.reel button span{color:var(--aqua);font-variant-numeric:tabular-nums}
+.reel button[aria-current=true]{color:var(--night);border-color:var(--lime);background:var(--lime)}
+.reel button[aria-current=true] span{color:#475a14}
+#scene{font-size:17px;line-height:1.35}
+@media(max-width:700px){dialog{padding:12px}#scene{font-size:14px}.reel{grid-template-columns:1fr 1fr}.reel button{font-size:14px;gap:6px}dialog video{max-height:calc(95svh - 210px)}}
+@media(max-height:435px){dialog{padding:8px}.reel{display:flex;gap:4px;margin-top:6px}.reel button{flex:1;min-height:32px;font-size:13px}.reel button span{display:none}dialog video{margin-top:6px;max-height:calc(95svh - 108px)}}
+dialog form{display:flex;align-items:center;justify-content:space-between;gap:14px}
+@media(max-width:980px){.layout{gap:20px}.pin{height:26px;width:26px;font-size:14px}.pin.group{width:32px;height:32px}dd{font-size:25px}.title{margin:16px 0 13px}.mapKey{gap:12px;font-size:13px}#tip{font-size:15px}}
+@media(max-width:780px){main{max-width:645px;padding-top:10px}.layout{grid-template-columns:minmax(0,1fr);gap:22px}header{padding-bottom:10px;font-size:12px}.upper{margin:17px 0;flex-wrap:wrap}.watch{font-size:17px;padding:8px 12px;min-height:38px;gap:6px}h1{font-size:36px}footer{display:block;font-size:15px;margin-top:17px}summary{text-align:left}details{margin-top:18px}#tip{min-height:0}dl{margin:16px 0}dl>div{padding-left:3vw}.mapKey{font-size:14px;gap:18px}select{font-size:16px}h2{font-size:40px}}
+@media(max-width:480px){h1{font-size:clamp(26px,8vw,34px)}.upper{gap:6px}.watch{font-size:16px;padding:6px 8px}.watch svg{width:13px}.pin{width:23px;height:23px;font-size:13px}.pin.group{width:27px;height:27px;font-size:13px}.mapKey{gap:12px;font-size:12px}dt{font-size:12px}dd{font-size:23px}.scale{font-size:13px;height:21px}.switch{bottom:7px;left:7px}.switch button{font-size:13px;padding-inline:11px}.controls button{min-width:38px}.controls{gap:6px}header img{width:24px;height:27px}header .optional{display:none}}
+@media(prefers-reduced-motion:reduce){.pin{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header><a href="../089/Cliffs.webp"><img alt="" src="../../../../Content/Ink/Brand.png"><span><span class="optional">PromptKnight · </span>0.8.9 cliffs ↗</span></a><span>Lantern Shoals · 0.9.0</span></header>
+<div class="upper"><h1>Cliff <span>ziplines</span></h1><button class="watch" aria-haspopup="dialog"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 1L17 9L2 17Z" fill="currentColor"/></svg>Watch rides</button></div>
+<div class="layout">
+<section aria-label="Island map">
+<div class="map"><img alt="Lantern Shoals with north at the top" src="Island.webp"><svg id="trace" viewBox="0 0 3840 3840" aria-hidden="true"></svg><span class="north">N</span><span class="scale">500 m</span></div>
+<div class="mapKey"><span><i></i>Single line</span><span><i class="multi"></i>Group</span><span><i class="chosen"></i>Selected</span></div>
+</section>
+<section aria-label="Zipline details">
+<div class="controls"><button id="back" aria-label="Previous line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12L15 20"/></svg></button><select aria-label="Choose a zipline"></select><button id="next" aria-label="Next line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L17 12L9 20"/></svg></button></div>
+<div aria-live="polite" aria-atomic="true" class="title"><div><div class="eyebrow"></div><h2></h2></div><span id="number"></span></div>
+<figure>
+<img id="photo" alt="" width="864" height="486">
+<div class="switch"><button id="Base" aria-pressed="true">Approach</button><button id="Deck" aria-pressed="false">Ledge</button></div>
+</figure>
+<dl><div><dt>Vertical rise</dt><dd id="height"></dd></div><div><dt>Ride time ↑</dt><dd id="seconds"></dd></div><div><dt>Exit hop</dt><dd id="carry"></dd></div></dl>
+<p id="tip"></p>
+</section>
+</div>
+<footer>
+<p>Press <kbd>E</kbd> to ride or hold it to catch a cable in midair. Your momentum sets the direction. Tap <kbd>Space</kbd> or <kbd>E</kbd> to jump. <strong>Cyan and gold sparkles</strong> show when the first landing is safe. Stay on to hop forward at the end.</p>
+<details><summary>How we measured</summary><p>Each camera shows the actual ledge in Unreal. Rise and uphill time use the baked terrain and the ride speed of 16.7 m/s. Exit hop is the range of distances from release to touchdown, tested from both sides of the post in both directions at 20, 30, 60 and 120 fps.</p><p><a href="Rides.json">864 ride checks</a> · <a href="Catches.json">Air catches and boarding</a> · <a href="Routes.json">54 walking routes</a></p><p><a href="Traverse.mp4#t=31">Watch the midair catch</a> · <a href="../089/Details.html">0.8.9 cliff comparisons</a></p></details>
+</footer>
+</main>
+<dialog aria-label="Four cliff zipline rides">
+<form method="dialog"><strong id="scene">Cliff rides · 0.9.0</strong><button>Close</button></form>
+<video controls playsinline preload="none" src="Traverse.mp4" aria-label="Ride down to the coast, climb two peaks and catch a cable after jumping"></video>
+<div class="reel" role="group" aria-label="Jump to a ride"></div>
+</dialog>
+<script>
+const lines=[{"name":"Trailhead","region":"Snowcap Ridge","group":"Summit","low":[-126,504],"high":[-156,509],"rise":42,"length":49,"carry":[190,198]},{"name":"Lantern","region":"Snowcap Ridge","group":"Summit","low":[-174,495],"high":[-197,512],"rise":18,"length":28,"carry":[190,211]},{"name":"Belvedere","region":"Snowcap Ridge","group":"Summit","low":[-205,505],"high":[-226,488],"rise":42,"length":47,"carry":[190,206]},{"name":"Cloud","region":"Snowcap Ridge","group":"Summit","low":[-241,506],"high":[-274,513],"rise":34,"length":44,"carry":[190,217]},{"name":"Saddle","region":"Snowcap Ridge","group":"Summit","low":[-261,476],"high":[-304,473],"rise":43,"length":56,"carry":[190,206]},{"name":"Pinnacle","region":"Snowcap Ridge","group":"Summit","low":[-294,438],"high":[-320,449],"rise":33,"length":40,"carry":[190,219]},{"name":"Orchard","region":"Snowcap Ridge","group":"Summit","low":[-142,419],"high":[-181,426],"rise":45,"length":55,"carry":[190,200]},{"name":"Spur","region":"Snowcap Ridge","group":"Summit","low":[-198,434],"high":[-245,442],"rise":62,"length":75,"carry":[190,211]},{"name":"Ravine","region":"Snowcap Ridge","group":"Ravine","low":[-848,880],"high":[-779,846],"rise":47,"length":87,"carry":[190,207]},{"name":"Swap","region":"Snowcap Ridge","group":"Ravine","low":[-847,889],"high":[-765,889],"rise":13,"length":79,"carry":[190,205]},{"name":"Lookout","region":"Moonlit Marsh","group":"Ravine","low":[-843,958],"high":[-762,913],"rise":37,"length":95,"carry":[162,193]},{"name":"Edge","region":"Moonlit Marsh","group":"Ravine","low":[-809,995],"high":[-835,977],"rise":54,"length":60,"carry":[190,245]},{"name":"Jade","region":"Tea Terraces","group":"Jade","low":[-182,-279],"high":[-208,-302],"rise":36,"length":46,"carry":[190,206]},{"name":"Potter","region":"Tea Terraces","group":"Potter","low":[441,-167],"high":[396,-186],"rise":52,"length":67,"carry":[190,218]},{"name":"Needle","region":"Snowcap Ridge","group":"Needle","low":[-1161,928],"high":[-1221,977],"rise":113,"length":134,"carry":[190,206]},{"name":"Sleet","region":"Snowcap Ridge","group":"Sleet","low":[-879,456],"high":[-887,411],"rise":42,"length":57,"carry":[190,206]},{"name":"Wayfarer","region":"Blossom Wood","group":"Wayfarer","low":[-1374,-156],"high":[-1442,-126],"rise":52,"length":88,"carry":[190,204]},{"name":"Badger","region":"Maple Vale","group":"Badger","low":[-396,-977],"high":[-396,-947],"rise":46,"length":53,"carry":[190,216]},{"name":"Sundial","region":"Saffron Dunes","group":"Sundial","low":[576,-1446],"high":[572,-1494],"rise":36,"length":55,"carry":[190,207]},{"name":"Ruby","region":"Saffron Dunes","group":"Ruby","low":[1082,-793],"high":[1116,-879],"rise":86,"length":122,"carry":[190,210]},{"name":"Bowl","region":"Saffron Dunes","group":"Bowl","low":[943,-448],"high":[898,-444],"rise":56,"length":68,"carry":[190,206]},{"name":"Kite","region":"Goldwind Downs","group":"Kite","low":[1344,403],"high":[1389,388],"rise":52,"length":67,"carry":[190,207]},{"name":"Northlight","region":"Mirror Flats","group":"Northlight","low":[977,1029],"high":[958,1086],"rise":32,"length":62,"carry":[190,205]},{"name":"Abbey","region":"Mirror Flats","group":"Abbey","low":[1014,819],"high":[1059,819],"rise":34,"length":51,"carry":[190,213]},{"name":"Lanternwood","region":"Moonlit Marsh","group":"Lanternwood","low":[-752,1123],"high":[-782,1153],"rise":23,"length":42,"carry":[190,206]},{"name":"Ferry","region":"Moonlit Marsh","group":"Ferry","low":[-62,1408],"high":[-54,1359],"rise":45,"length":62,"carry":[190,206]},{"name":"Gatehouse","region":"Tea Terraces","group":"Gatehouse","low":[-113,-160],"high":[-161,-176],"rise":67,"length":80,"carry":[190,245]},{"name":"Fan","region":"Tea Terraces","group":"Fan","low":[241,240],"high":[255,180],"rise":37,"length":66,"carry":[190,240]},{"name":"Oolong","region":"Tea Terraces","group":"Oolong","low":[-186,337],"high":[-225,311],"rise":60,"length":74,"carry":[190,216]},{"name":"Divide","region":"Snowcap Ridge","group":"Divide","low":[-1305,599],"high":[-1286,694],"rise":81,"length":121,"carry":[190,200]},{"name":"Cornice","region":"Snowcap Ridge","group":"Cornice","low":[-1409,539],"high":[-1414,465],"rise":111,"length":130,"carry":[190,216]},{"name":"Avalanche","region":"Snowcap Ridge","group":"Avalanche","low":[-1023,288],"high":[-926,326],"rise":144,"length":173,"carry":[190,206]},{"name":"Foxglove","region":"Blossom Wood","group":"Foxglove","low":[-1048,-843],"high":[-1091,-874],"rise":57,"length":73,"carry":[190,212]},{"name":"Indigo","region":"Blossom Wood","group":"Indigo","low":[-743,-596],"high":[-784,-525],"rise":90,"length":117,"carry":[190,231]},{"name":"Moons","region":"Blossom Wood","group":"Moons","low":[-813,-30],"high":[-788,-86],"rise":69,"length":88,"carry":[190,210]},{"name":"Ember","region":"Maple Vale","group":"Ember","low":[-310,-1278],"high":[-281,-1358],"rise":114,"length":138,"carry":[190,210]},{"name":"Firewatch","region":"Maple Vale","group":"Firewatch","low":[-12,-1735],"high":[-49,-1654],"rise":134,"length":157,"carry":[190,240]},{"name":"Axle","region":"Maple Vale","group":"Axle","low":[47,-599],"high":[41,-641],"rise":41,"length":54,"carry":[190,211]},{"name":"Shale","region":"Saffron Dunes","group":"Shale","low":[561,-1098],"high":[548,-998],"rise":114,"length":148,"carry":[190,246]},{"name":"Hook","region":"Saffron Dunes","group":"Hook","low":[1491,-563],"high":[1410,-499],"rise":142,"length":171,"carry":[190,228]},{"name":"Palisade","region":"Goldwind Downs","group":"Palisade","low":[1171,-162],"high":[1091,-202],"rise":83,"length":119,"carry":[190,216]},{"name":"Ochre","region":"Goldwind Downs","group":"Ochre","low":[1019,327],"high":[922,285],"rise":91,"length":135,"carry":[190,249]},{"name":"Twins","region":"Mirror Flats","group":"Twins","low":[463,712],"high":[428,690],"rise":55,"length":66,"carry":[190,206]},{"name":"SeaGlass","region":"Goldwind Downs","group":"SeaGlass","low":[972,639],"high":[915,566],"rise":84,"length":119,"carry":[190,229]},{"name":"Crescent","region":"Moonlit Marsh","group":"Crescent","low":[-463,1057],"high":[-420,1035],"rise":63,"length":75,"carry":[190,224]},{"name":"Owlet","region":"Moonlit Marsh","group":"Owlet","low":[-282,846],"high":[-319,818],"rise":41,"length":58,"carry":[190,247]}]
+const $=s=>document.querySelector(s)
+const tips=[
+ 'Start where the grass turns to snow. Ride up, then follow the shelf southwest to Lantern.',
+ 'Cross the short shelf west of the landing to find Belvedere. Watch for players above the pines.',
+ 'The next launch is across the snow to the southeast. Cloud takes you up a second sheer face.',
+ 'Follow the ledge west toward Saddle. The same terrace also takes riders coming in from Spur.',
+ 'Head west along the shelf to Pinnacle. Look for the last yellow mast near the snow-covered trees.',
+ 'Finish on foot. The summit rises another 25 m above this landing. Follow the snowy shoulder around the steep side.',
+ 'This is the western approach to the summit. Cross the shelf to Spur after the first landing.',
+ 'This shortcut rejoins the main climb. Walk east along the shelf to reach Cloud.',
+ 'Take the long crossing toward the northwest rim. From above, look down for the two nearby parallel crossings.',
+ 'Cross straight north to the ledge opposite the pine. Watch for riders on either side of the gorge.',
+ 'Use the angled crossing toward the higher shelf. Jump halfway across to drop into the gully with a safe landing.',
+ 'Start low at the east bend of the ravine. The next crossing, Lookout, starts farther west and slightly uphill.',
+ 'Look for the mast below the tree line. This lift takes you from the grassy notch to a wooded terrace.',
+ 'Ride southwest out of the green basin. The top deck opens onto the grass above the cut.',
+ 'Ride the steep face for a 113 m shortcut. Find the mast in the snowy trough.',
+ 'Look above the low snow shelf for the higher ledge. This is a quick way up from the valley.',
+ 'Find the yellow tower among the pink trees. The ride ends on a narrow green shelf.',
+ 'Climb the orange wall from the west. The landing puts you just above the autumn trees.',
+ 'Start on the sandy side of the ridge. Ride west to the ledge below the lone tree.',
+ 'The diagonal line crosses a long stretch of exposed rock. Check the high end before you board.',
+ 'Ride south up the wall of the bowl. The ledge looks back over the valley floor.',
+ 'This launch sits on open yellow grass. The crest is tucked between the trees above the pale stone.',
+ 'Start at the foot of the purple cliffs and ride east across the ice. Look for a low lip at the top.',
+ 'Ride north up the tall stone shoulder where the gold grass meets the ice.',
+ 'Look for the lower mast beside the purple trees and follow the cable southeast.',
+ 'This lift heads west from the coast. From the upper platform you can see back toward the water.',
+ "Look for the mast on the grassy slope. The lift climbs south to a broad plateau with a view over the cherry groves.",
+ "Ride west above the treetops. Check the bend in the road below before you leave the deck.",
+ "Start on the snowy side of the pass. The ledge above gives you a view back over the green terraces.",
+ "Head east through the pines and across the cut. The upper mast is tucked just inside the snowy rim.",
+ "Look for the western line near the trees. It climbs over 110 m to a shelf above the coast.",
+ "Follow the line up the narrow peak for the biggest climb on the island. A pine stands just above the deck.",
+ "From the gap between the two ridges, ride southwest toward the pink tree on the grassy rim.",
+ "Start near the curved roof by the rock wall. Ride southeast to the blossoms above the cliff.",
+ "Look up between the flowering trees. The line runs northwest to a grassy shelf with a view over the valley.",
+ "Head west up the red slope to the bare crest. Check for movement on the skyline before you board.",
+ "Take the coastal line inland. The maple beside the landing is the first cover at the top.",
+ "Follow the line west between the maples. The upper deck looks back across the valley toward the viaduct.",
+ "The mast sits in a sandy hollow. Aim for the high saddle to the east if you need to cross the ridge.",
+ "Start by the flat-topped trees and ride southeast. You can see the water and the dunes from the same perch.",
+ "Climb past the narrow stone spire. A low cluster of pale rocks offers cover just beyond the platform.",
+ "Ride southwest from the gold grass. Look for the lone tree above the steep side of the ledge.",
+ "Cross the ice to the foot of the purple ridge. The upper platform overlooks the frozen basin.",
+ "Ride out of the valley toward the gold shelf. You can scout the icy flats from the edge.",
+ "Head northwest from the purple slope. Pause on the deck to see the snowy valley on the far side.",
+ "Start between the palms and climb southwest to the snow. The road curves just below the landing."
+]
+const groups=new Map()
+const pins=[]
+let current=0,view='Base'
+const point=([x,y])=>[y+1920,1920-x]
+const two=n=>String(n).padStart(2,'0')
+const select=$('select')
+lines.forEach((line,i)=>{
+ const list=groups.get(line.group)||[]
+ list.push(i)
+ groups.set(line.group,list)
+ select.add(new Option(two(i+1)+'   '+line.name,i))
+})
+for(const [area,ids] of groups){
+ const pin=document.createElement('button')
+ const at=ids.map(i=>point(lines[i].low))
+ const centre=k=>at.reduce((v,p)=>v+p[k],0)/at.length
+ pin.className='pin'+(ids.length>1?' group':'')
+ pin.textContent=ids.length>1?ids.length+'×':two(ids[0]+1)
+ pin.style.left=centre(0)/38.4+'%'
+ pin.style.top=centre(1)/38.4+'%'
+ pin.title=area+(ids.length>1?' · '+ids.length+' lines':'')
+ pin.setAttribute('aria-label',ids.length>1?area+' · cycle through '+ids.length+' lines':area)
+ pin.onclick=()=>choose(ids[(ids.indexOf(current)+1)%ids.length])
+ $('.map').append(pin)
+ pins.push([pin,area,centre(0)/3840,centre(1)/3840])
+}
+// Small screens need separation between the two northern markers and the
+// ravine cluster. Lead a pin back to its position if it has to move.
+function positionPins(){
+ const w=$('.map').clientWidth
+ const route=lines[current]
+ const coords=pins.map(([pin,group,x,y])=>{
+   if(group===route.group&&group!==route.name){
+     const start=point(route.low)
+     x=start[0]/3840
+     y=start[1]/3840
+   }
+   return {pin,group,x:x*w,y:y*w,ox:x*w,oy:y*w,r:pin.offsetWidth/2}
+ })
+ for(let pass=0;pass<14;pass++){
+   for(const [i,a] of coords.entries()){
+     for(const b of coords.slice(i+1)){
+       const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)
+       const overlap=a.r+b.r+8-d
+       if(overlap<=0||!d)continue
+       const f=overlap/(2*d)
+       a.x+=dx*f;a.y+=dy*f;b.x-=dx*f;b.y-=dy*f
+     }
+     a.x=Math.min(w-a.r-5,Math.max(a.r+5,a.x))
+     a.y=Math.min(w-a.r-5,Math.max(a.r+5,a.y))
+   }
+ }
+ const trace=$('#trace')
+ trace.setAttribute('viewBox','0 0 '+w+' '+w)
+ let ink=''
+ for(const p of coords){
+   p.pin.style.left=p.x+'px'
+   p.pin.style.top=p.y+'px'
+   if(Math.hypot(p.x-p.ox,p.y-p.oy)<p.r-2)continue
+   ink+='<path stroke="#09122c" stroke-width="3" d="M'+p.x+' '+p.y+' L'+p.ox+' '+p.oy+'"/><circle cx="'+p.ox+'" cy="'+p.oy+'" r="2" fill="white" stroke="#09122c"/>'
+ }
+ trace.innerHTML=ink
+}
+new ResizeObserver(positionPins).observe($('.map'))
+function photo(sight){
+ view=sight
+ const line=lines[current]
+ $('#photo').alt=line.name+(view==='Deck'?' upper landing':' lower approach')
+ $('#photo').src=line.name+view+'.webp'
+ for(const id of ['Base','Deck'])$('#'+id).setAttribute('aria-pressed',id===view)
+}
+function choose(i,route=true){
+ current=(i+lines.length)%lines.length
+ const line=lines[current],indices=groups.get(line.group)
+ if(route)history.replaceState(null,'','#'+line.name)
+ for(const [pin,area] of pins)pin.setAttribute('aria-pressed',area===line.group)
+ select.value=current
+ $('#number').textContent=two(current+1)+' / '+lines.length
+ $('.eyebrow').textContent=line.region+(indices.length>1?'  ·  '+line.group+' '+(indices.indexOf(current)+1)+' of '+indices.length:'')
+ $('h2').textContent=line.name
+ $('#height').textContent=line.rise+' m'
+ $('#seconds').textContent=Math.max(1.25,line.length/16.7).toFixed(1)+' s'
+ const [a,b]=line.carry.map(v=>(v/100).toFixed(2))
+ $('#carry').textContent=(a===b?a:a+'–'+b)+' m'
+ $('#tip').textContent=tips[current]
+ photo(view)
+ positionPins()
+}
+function address(){
+ const id=lines.findIndex(line=>line.name===location.hash.slice(1))
+ choose(id<0?0:id,false)
+}
+select.onchange=()=>choose(+select.value)
+$('#next').onclick=()=>choose(current+1)
+$('#back').onclick=()=>choose(current-1)
+for(const id of ['Base','Deck'])$('#'+id).onclick=()=>photo(id)
+const modal=$('dialog'),film=$('video')
+const clips=[
+ [0,'Firewatch','Maple Vale · Down to the coast'],
+ [9.5,'Avalanche','Snowcap Ridge · Up 144 m'],
+ [22,'Indigo','Blossom Wood · Into the high meadow'],
+ [31,'Ravine','Hold E to catch the line in midair']
+]
+const jumpTo=at=>{
+ film.currentTime=at
+ film.play().catch(()=>{})
+}
+const chapters=clips.map(([at,label])=>{
+ const btn=document.createElement('button')
+ const num=document.createElement('span')
+ num.textContent='0:'+two(Math.floor(at))
+ btn.append(num,label)
+ btn.onclick=()=>jumpTo(at)
+ $('.reel').append(btn)
+ return btn
+})
+let showing=-1
+function labelClip(){
+ const active=clips.findLastIndex(([at])=>film.currentTime>=at)
+ if(active<0||showing===active)return
+ showing=active
+ $('#scene').textContent=clips[active][2]
+ chapters.forEach((button,i)=>button.setAttribute('aria-current',i===active))
+}
+film.ontimeupdate=film.onseeked=labelClip
+$('.watch').onclick=()=>{
+ const clip=clips.find(([,label])=>label===lines[current].name)
+ modal.showModal()
+ jumpTo(clip?clip[0]:0)
+ labelClip()
+}
+modal.onclose=()=>film.pause()
+window.onhashchange=address
+document.addEventListener('keydown',e=>{
+ if(e.target===select||e.ctrlKey||e.altKey||e.metaKey||modal.open)return
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+   e.preventDefault()
+   choose(current+(e.key==='ArrowRight'?1:-1))
+ }
+})
+address()
+</script>
+</body>
+</html>

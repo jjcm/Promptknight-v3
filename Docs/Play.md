@@ -24,7 +24,7 @@ Bots in Solo and Multiplayer split up over the island’s 18 towns and forts. St
 
 [Browse the island field guide](../Proof/Excursion.html) with the arrow keys or swipe on a phone.
 
-* **Climb the ridges.** [Find a cliff zipline](../Proof/Validation/Island/089/Lifts.html) or look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
+* **Climb the ridges.** [Find a cliff zipline](../Proof/Validation/Island/090/Lifts.html) or look for gold cables and lanterns on cliff ledges. Ride up, explore the shelf on foot and look for the next landing. Some shelves have a chest. You can use the same line in either direction.
 * **Ride the express.** Watch for the cyan train on the map. Glide onto a roof or ride a zipline to a platform. The train pauses for 12 seconds at each of eight stations. The three cars behind the locomotive carry chests. You can walk, fight and loot while the train moves.
 * **Chase the caravan.** Follow the red marker and look for guards wearing a crest. Fight them or pull them away. After the opening grace period, the chest unlocks when there are no standing guards within 40 m. In practice you can board the wagon without fighting the escort.
 * **Race a supply drop.** Gold on the map marks a parachute descending for 23 seconds. The smoke also tells nearby squads where to look. Find cover before it touches down.
@@ -39,7 +39,9 @@ Read how [rivals choose their routes](Bots.md), [what each sound means](Sound.md
 
 When the island is ready, the map opens for eight seconds. In solo, click to choose your landing or right-click to return to the assigned location. In a party, only the leader chooses. Everyone sees the same destination. Your squad lands nearby with room to move, and you can steer during the glide. The landing point clears automatically, leaving your personal marker free.
 
-Middle-click in the world to mark what you are looking at. Middle-click the open map to set a distant point. Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
+Middle-click in the world to mark what you’re looking at. To ping a distant point, open the map with **M** or hold **T** to use the minimap. Point at a spot, scroll to zoom, then middle-click to ping it. Release **T** to return to aiming. The terrain hides the bottom of a distant beam, so look above the skyline if your teammate marked a spot behind a hill.
+
+Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
 
 Sound continues when you switch apps. Turn on **Mute when unfocused** in sound settings if you want the game to go quiet in the background.
 
@@ -80,9 +82,9 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Right mouse button | Aim. The sniper has a tighter zoom. |
 | Hold either Shift while scoped on foot | Steady a sniper after a quarter second standing still or crouched. Moving brings the sway back. |
 | Left Shift / Left Option | Sprint or boost while driving / walk |
-| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
+| Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline or jump on a launch pad to take off. |
 | C or Left Control | Crouch. You can still aim and fire, including with Control and left click on Mac. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
-| E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
+| E | Open a chest or shutter, take a zipline, pick up an item, or enter or leave a vehicle |
 | B near ripe fruit | Pack a fruit. Carry up to three healing or shield fruits combined and three Bounceberries. |
 | Hold E | Revive a downed teammate, bring back a teammate at an ambulance or upgrade an exact match or replace the selected gun when all five slots are full. |
 | F | Equip or put away Tidebreaker |
@@ -91,9 +93,10 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | V | Take one quick swing, even with a gun equipped |
 | 1–5 | Draw the gun or use the supply in that slot |
 | Q or mouse wheel | Cycle weapons |
-| R | Reload |
+| R | Toggle Slop Radio while driving. Reload on foot or as a passenger. |
 | G or H | Use the first health item in slot order, or the first shield fruit at full health |
-| Middle mouse button | Place a party marker in the world or on the map |
+| Middle mouse button | Place a party marker in the world or on either map |
+| Hold T | Move the pointer over the minimap. Scroll to zoom. |
 | Hold Tab | Hover to compare guns. Click to drop a gun or spare rounds, eat or drop fruit, or drink or drop Nectar. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
@@ -143,6 +146,10 @@ At the end of a squad match, the whole squad lines up with the MVP up front. Dam
 Press **Tab** for the full breakdown. The first row is yours. The squad total combines damage dealt and taken, eliminations, knockdowns, accuracy, revives, ambulance returns and chests opened. Accuracy uses the total shots and hits across the squad.
 
 ## Getting around
+
+**Slop Radio** plays six tracks with breaks from DJ Dipstick. The mix includes *Siren Stabs* and *Bless the Foil x Quantum Hologram 6000 (Mashup)*, which contains explicit lyrics. The driver controls the radio with **R**. Everyone in the car hears the same part of the show. People nearby can hear it too, but the sound fades out within ten metres of the car. It stops when the driver gets out.
+
+**Launch pads** have a bright ring and floating arrows. Stand on the pad and jump with **Space** to launch.
 
 Look around freely on a zipline. Press **Space** or **E** to jump off with momentum, or ride to the end for a short forward hop. Cyan and gold sparkles mean your next landing is safe from any height. They disappear when you touch down. On foot, landings from up to **8 m** are safe. A flat landing from 12 m costs 25 HP and one from 18 m costs 50 HP, even with full shields. Landing on a slope reduces the impact, especially when you move downhill. Glider landings and the launch pad’s own lift are safe.
 
