@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 
+class ANightBuggy;
 class ANightFighter;
 class ANightIsland;
 class ANightState;
@@ -56,6 +57,7 @@ struct FNightOrchard
     void Sow(FNightLandscape& Site);
     void Tend(ANightIsland& Island,const ANightState& State,FVector Camera,float Dt);
     void Splash(ANightIsland& Island,int Panel) const;
+    void DriveThrough(ANightState& State,ANightBuggy& Car,const FTransform& From,const FTransform& To,FVector Extent) const;
     static void Shine(UWorld& World,FVector Point,bool Blue,bool Pot,bool Bounce=false);
     static int Index(int X,int Y){return X<0 || Y<0 || X>=Side || Y>=Side?INDEX_NONE:X+Side*Y;}
     static int Bin(double X){return FMath::FloorToInt(X/Spacing)+Side/2;}

@@ -95,6 +95,19 @@ bool ANightBounce::Toss(ANightFighter& From,const FRotator* Aim,int Kind,bool Ai
     return true;
 }
 
+bool ANightBounce::Crush(ANightBuggy& Car,FVector Point,int Kind)
+{
+    if(!Car.HasAuthority() || !Car.HasDriver() || !FNightFruit::IsFruit(Kind) || Kind==FNightFruit::BounceKind)return false;
+    const FTransform At(FRotator::ZeroRotator,Point);
+    auto* Ball=Car.GetWorld()->SpawnActorDeferred<ANightBounce>(StaticClass(),At,&Car);
+    if(!Ball)return false;
+    Ball->Payload=Kind;
+    Ball->Spent=true; // No held model, cast delay or flying projectile.
+    Ball->FinishSpawning(At);
+    Ball->Burst(Point);
+    return true;
+}
+
 void ANightBounce::BeginPlay()
 {
     Super::BeginPlay();
@@ -230,15 +243,20 @@ void ANightBounce::Restore(FVector Where)
 {
     auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
     if(!Mode)return;
+    const auto* Car=Cast<ANightBuggy>(GetOwner());
     const bool Blue=ShieldItem(Payload);
     const int Amount=FNightFruit::IsFruit(Payload)?15:25;
     for(ANightFighter* Target:Mode->Fighters)
     {
         if(!IsValid(Target) || !Target->Standing() || Target->Staged || Target->Gliding || Target->Guardian>0)continue;
         int32& Meter=Blue?Target->Shield:Target->Health;
-        const FVector To=Target->GetActorLocation();
-        if(Meter>=100 || FVector::DistSquared(To,Where)>FMath::Square(SplashRadius) ||
-            GetWorld()->LineTraceTestByChannel(Where,To,ECC_Visibility,FCollisionQueryParams(NAME_None,false,Target)))continue;
+        if(Meter>=100)continue;
+        const int Seat=Car?Car->Place(Target):INDEX_NONE;
+        const FVector To=Seat==INDEX_NONE?Target->GetActorLocation():Car->RiderPosition(Seat);
+        if(FVector::DistSquared(To,Where)>FMath::Square(SplashRadius))continue;
+        FCollisionQueryParams Sight(SCENE_QUERY_STAT(SupplySplash),false,Target);
+        if(Car)Sight.AddIgnoredActor(Car); // The crushed fruit is inside this hull.
+        if(GetWorld()->LineTraceTestByChannel(Where,To,ECC_Visibility,Sight))continue;
         const int Gain=FMath::Min(100-Meter,Amount);
         Meter+=Gain;
         Target->ForceNetUpdate();
@@ -254,7 +272,8 @@ void ANightBounce::Burst(FVector Where)
     if(Payload==FNightFruit::BounceKind)Push(*GetWorld(),Where,this,false);
     else Restore(Where);
 #if !UE_BUILD_SHIPPING
-    UE_LOG(LogTemp,Display,TEXT("Supply contact kind=%d age=%.3f %s"),Payload,Age,*Where.ToString());
+    if(!Cast<ANightBuggy>(GetOwner()))
+        UE_LOG(LogTemp,Display,TEXT("Supply contact kind=%d age=%.3f %s"),Payload,Age,*Where.ToString());
 #endif
     ShowBurst();
     ForceNetUpdate();

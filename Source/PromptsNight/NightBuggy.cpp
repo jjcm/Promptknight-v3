@@ -470,8 +470,12 @@ FTransform ANightBuggy::Seat(const ANightFighter* Who) const
 }
 FTransform ANightBuggy::SeatAt(int Index) const
 {
+    return SeatAt(Index,GetActorTransform());
+}
+FTransform ANightBuggy::SeatAt(int Index,const FTransform& Body) const
+{
     const FQuat Lean=NightCabin::Roll(Steering,FMath::Abs(Pace)/Limit).Quaternion();
-    return FTransform(GetActorQuat()*Lean,GetActorTransform().TransformPosition(Lean.RotateVector(NightCabin::Hip+NightCabin::Station(Capacity,Index))+V(0,0,Spring)));
+    return FTransform(Body.GetRotation()*Lean,Body.TransformPosition(Lean.RotateVector(NightCabin::Hip+NightCabin::Station(Capacity,Index))+V(0,0,Spring)));
 }
 void ANightBuggy::DriveView(FRotator Look,FMinimalViewInfo& View)
 {
@@ -1659,10 +1663,29 @@ void ANightBuggy::Tick(float Dt)
             History.LocalTime+=Time;
             Time=FMath::Max(0.f,Time-float(Parked));
         }
+        auto* State=HasAuthority() && HasDriver()?GetWorld()->GetGameState<ANightState>():nullptr;
+        const bool Harvest=State && State->OnIsland() && State->Phase!=ENightPhase::Results &&
+            State->Island && State->Island->Ready();
+        auto HullPose=[&]()
+        {
+            auto Pose=Chassis();
+            Pose.AddToTranslation(Pose.TransformVector(Nose));
+            return Pose;
+        };
+        auto Previous=Harvest?HullPose():FTransform::Identity;
         while(Time>.0001f && HP>0)
         {
             const float Step=Inputs.Step(FMath::Min(Time,FNightRunUp::Step),Pedals);
             Advance(Step);
+            // Use the resolved path, including slides and stops. Client
+            // prediction and replays never spend a replicated harvest.
+            if(Harvest && HP>0 && HasDriver())
+            {
+                const auto Current=HullPose();
+                if(V::DistSquared2D(Previous.GetLocation(),Current.GetLocation())>KINDA_SMALL_NUMBER)
+                    State->Island->Orchard.DriveThrough(*State,*this,Previous,Current,NightCabin::Bounds(Capacity));
+                Previous=Current;
+            }
             Time-=Step;
         }
         const auto Body=Chassis();

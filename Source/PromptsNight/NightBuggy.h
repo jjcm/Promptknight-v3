@@ -140,6 +140,9 @@ public:
     float Turn() const {return Steering;}
     float Bounce() const {return Spring;}
     bool HasDriver() const;
+    // Rider actors follow after the vehicle tick. Use the physics pose
+    // for contact during a motor substep, even through a long frame.
+    FVector RiderPosition(int Index) const {return SeatAt(Index,Chassis()).GetLocation();}
     bool ToggleRadio(const ANightFighter& F,int Ticket);
     bool RadioOn() const {return RadioAt>=0.f && HP>0 && HasDriver();}
     float RadioTime() const {return RadioAt;}
@@ -225,6 +228,7 @@ private:
     void Advance(float Dt);
     bool FindExit(FVector& To,bool Forced,const ANightFighter* Who=nullptr) const;
     FTransform SeatAt(int Index) const;
+    FTransform SeatAt(int Index,const FTransform& Body) const;
     int16 Ramp=0,PreviewRamp=0;
     bool Launched=false;
     FVector PreviewAt=FVector::ZeroVector;
