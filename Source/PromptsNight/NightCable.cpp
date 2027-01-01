@@ -86,6 +86,14 @@ void ANightFighter::OnRep_CableJump()
     if(CableJump && GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
         GetWorld()->GetSubsystem<UNightFX>()->SafeFall(*this);
 }
+// Share the replicated sparkle and single-landing credit with shockwaves.
+void ANightFighter::ProtectLanding()
+{
+    if(!HasAuthority() || CableJump)return;
+    CableJump=true;
+    OnRep_CableJump();
+    ForceNetUpdate();
+}
 void ANightFighter::EndCable(ECableExit Exit)
 {
     // Predict both kinds of launch for the rider. A blocked cable, knock
@@ -105,8 +113,7 @@ void ANightFighter::EndCable(ECableExit Exit)
     OnRep_Cable();
     if(Launch)
     {
-        CableJump=true;
-        OnRep_CableJump();
+        ProtectLanding();
         LaunchCharacter(Motion,true,true);
     }
     ForceNetUpdate();

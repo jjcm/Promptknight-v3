@@ -849,7 +849,10 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
             if(!Use.Item || Use.Item->Kind!=Shotgun)return FTrial::Fail(TEXT("pick up nearest"));
             Pilot.Interact();
             const auto& Bag=Hero.Gear[Shotgun];
-            if(!Bag.Equipped || Bag.Tier!=MaxTier || Bag.Loaded!=3 || Bag.Spare!=0)
+            // Loose shells may reach the low soft cap before the gun.
+            int Left=0;
+            for(auto Item:Check.Loot)if(Item.IsValid() && Item->Cargo.AmmoFor==Shotgun)Left+=Item->Cargo.Reserve;
+            if(!Bag.Equipped || Bag.Tier!=MaxTier || Bag.Loaded!=3 || Bag.Spare+Left!=9)
                 return FTrial::Fail(TEXT("legendary pickup"));
             break;
         }
@@ -862,21 +865,26 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
             if(Hero.Gear[Shotgun].Spare!=9 || Hero.Gear[Shotgun].Loaded!=3)
                 return FTrial::Fail(TEXT("independent shell pile"));
             break;
-        case 301:
+        case 304:
         {
             for(auto Item:Check.Loot)if(Item.IsValid() && Item->Kind==Rifle)
             {
                 Hero.SetActorLocation(Item->GetActorLocation()+FVector(0,0,94));
-                Hero.Pickup(Item.Get());
+                Hero.RequestTrade(Item.Get(),false);
+                Hero.RequestTrade(Item.Get(),true);
             }
-            const auto& Bag=Hero.Gear[Rifle];
-            // Only the three rounds in the recovered magazine can
-            // transfer on upgrade. The separate stack stays on the ground.
-            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1+3 || Bag.Spare!=20)
-                return FTrial::Fail(TEXT("stacking a recovered weapon"));
             break;
         }
-        case 310:
+        case 326:
+        {
+            const auto& Bag=Hero.Gear[Rifle];
+            int Left=0;
+            for(auto Item:Check.Loot)if(Item.IsValid() && Item->Cargo.AmmoFor==Rifle)Left+=Item->Cargo.Reserve;
+            if(Bag.Tier!=3 || Bag.Loaded!=Check.StartRounds-1+3 || Bag.Spare+Left!=29)
+                return FTrial::Fail(TEXT("combining a recovered weapon"));
+            break;
+        }
+        case 327:
         {
             for(auto Item:Check.Loot)if(Item.IsValid() && Item->Kind==Ammo && Item->Cargo.AmmoFor==Rifle)
             {

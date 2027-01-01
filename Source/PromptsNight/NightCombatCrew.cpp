@@ -74,6 +74,7 @@ void NightCombatCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRef<v
             Actor->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
             // Different fruit on each player. Only the owner should receive the bag.
             Actor->FruitBag={Collect?163:180};
+            Actor->SyncStacks();
             Actor->Shield=50;
             Actor->Health=100;
             Actor->ForceNetUpdate();

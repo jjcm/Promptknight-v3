@@ -1,4 +1,5 @@
 #include "NightCanvas.h"
+#include "NightHunt.h"
 #include "NightReticle.h"
 #include "NightSquadLayout.h"
 #include "NightCrests.h"
@@ -80,12 +81,16 @@ void FUI::Vitals(ANightFighter* Who)
         if(Who->Stamina()>0)Cut(LeftEdge+10,Y-69,1.42*Who->Stamina(),7,Energy,2,2);
         if(Who->Winded())Rect(LeftEdge+80,Y-70,2,9,Paper);
     }
-    Sign(Heal,X+25,Y-74,28,Lime);
-    Text(FString::FromInt(Who->Tonics),X+60,Y-74,26,Paper,Tall,Center);
+    const int Quick=Who->QuickToken();
+    const bool BlueFruit=Quick>0 && FNightFruit::FromToken(Quick).Blue;
+    Sign(Quick<=0?Heal:BlueFruit?Shield:Heart,X+25,Y-74,28,Quick<0?Soft:BlueFruit?Sea:Lime);
+    int Available=Who->Health<100?Who->Tonics:0;
+    Available+=Who->FruitCount(Who->Health>=100);
+    Text(FString::FromInt(Quick<0?0:Available),X+60,Y-74,26,Paper,Tall,Center);
     if(Book.ShowHints && !P.Watching)
     {
         Key(TEXT("G"),X+113,Y-74,28,25);
-        Text(TEXT("Nectar"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
+        Text(Quick<0?TEXT("Quick use"):Quick==0?TEXT("Nectar"):BlueFruit?TEXT("Shield fruit"):TEXT("Fruit"),X+137,Y-74,18,Paper,Bold,Left,0,1.5);
     }
 }
 void FUI::HammerGlyph(FUI& UI,double X,double Y,double Size)
@@ -162,7 +167,7 @@ void FUI::GunRack(ANightFighter* Who)
     const int Current=Who->Gun;
     if(!Who->Gear.IsValidIndex(Current))return;
     const auto& Held=Who->Gear[Current];
-    const auto& Class=NightRules::Gun(Current,Held.Variant);
+    const auto& Class=Who->Profile(Held);
     const auto Color=Hue(NightRules::TierColor(Held.Tier));
     const double X=HudRight()-493,Y=Y1-119;
     const bool Tool=Who->UsingTool();
@@ -177,10 +182,11 @@ void FUI::GunRack(ANightFighter* Who)
     }
     for(int J=0;J<5;++J)
     {
-        bool On=!Tool && Current==J;
-        bool Got=Who->Gear.IsValidIndex(J)&&Who->Gear[J].Equipped;
+        const auto* W=Who->AtKey(J);
+        const bool On=!Tool && W==&Held;
+        const bool Got=W!=nullptr;
         double U=X+J*92,V=On?Y-10:Y;
-        const int Tier=Got?Who->Gear[J].Tier:0;
+        const int Tier=Got?W->Tier:0;
         C Label=Hue(NightRules::TierColor(Tier));
         if(On)Cut(U-3,V-3,90,87,Paper,7,9);
         Cut(U,V,84,81,Got?Hue(0x152343,.94):Tint(Night,.49),7,7);
@@ -191,8 +197,7 @@ void FUI::GunRack(ANightFighter* Who)
             for(int Pips=0;Pips<=NightRules::MaxTier;++Pips)
                 Cut(U+1+Pips*16,V+71,14,6,Pips<=Tier?Label:Tint(Label,.22),1,1);
         }
-        const FString Icon=NightRules::WeaponIcon(J,Tier,Got?Who->Gear[J].Variant:0);
-        Pic(Icon,U+2,V+26,79,35,Got?C::White:Tint(Paper,.24));
+        if(W)Pic(NightRules::WeaponIcon(W->Type,Tier,W->Variant),U+2,V+26,79,35,C::White);
         if(Got && Tier==NightRules::MaxTier)
         {
             const double Shimmer=FMath::Frac(P.Time()*.64+J*.27);
@@ -211,7 +216,13 @@ void FUI::GunRack(ANightFighter* Who)
             }
         }
         Text(FString::FromInt(J+1),U+13,V+14,15,Got?Paper:Soft,Bold,Center);
-        if(Got)Text(FString::FromInt(Who->Gear[J].Loaded),U+75,V+14,16,Label,Bold,Right);
+        if(const int Stack=Who->SupplyAt(J))
+        {
+            const bool Bounce=Who->StackAt(J)==Who->BounceStack;
+            Text(Bounce?TEXT("Bounce"):Stack>0?TEXT("Nectar"):Who->StackAt(J)>=Who->ShieldStack?TEXT("Shield"):TEXT("Health"),U+42,V+41,19,Bounce?Lilac:Stack>0?Lime:Sea,Bold,Center);
+            Text(FString::Printf(TEXT("%d/%d"),FMath::Abs(Stack),Bounce?3:Who->PerStack),U+42,V+63,16,Paper,Bold,Center);
+        }
+        if(Got)Text(FString::FromInt(W->Loaded),U+75,V+14,16,Label,Bold,Right);
     }
     if(Tool)
     {
@@ -229,7 +240,8 @@ void FUI::GunRack(ANightFighter* Who)
     Text(FString(Class.Name).ToUpper(),X+249,Y-47,28,Paper,Tall,Right,192,2);
     Text(FString::FromInt(Held.Loaded),X+328,Y-55,58,Held.Loaded?Paper:Red,Tall,Right,68,3);
     Line({X+340,Y-32},{X+351,Y-72},2.7,Paper);
-    Text(FString::FromInt(Held.Spare),X+365,Y-45,27,Paper,Bold,Left,76,2);
+    AmmoGlyph(Current,X+379,Y-50,34);
+    Text(FString::FromInt(Held.Spare),X+403,Y-47,27,Paper,Bold,Left,62,2);
 }
 void FUI::Reticle(ANightFighter* Who)
 {
@@ -497,6 +509,43 @@ void FUI::Compass(ANightFighter* Who)
         Pixel=(Pixel-Base)/S;
         return true;
     };
+    if(Who->Hunt && Who->Hunt->Focus)
+    {
+        const auto& Hunt=*Who->Hunt->Focus;
+        const auto* B=Hunt.Boss.Get();
+        const bool Nearby=B && FVector::Dist2D(Who->GetActorLocation(),B->GetActorLocation())<6500;
+        if(Nearby && B->Alive())
+        {
+            Cut(537,77,526,79,Tint(Night,.9),9,9);
+            Text(Hunt.Name.ToUpper(),553,103,30,Sun,Tall);
+            Text(Hunt.Region,1047,103,19,Paper,Bold,Right);
+            Rect(554,130,492,10,Tint(Soft,.4));
+            Rect(554,130,492.*B->Health/Hunt.Power,10,Sun);
+            if(B->Arriving)Text(TEXT("IMMUNE   /   CLEAR 10 m"),800,177,20,Paper,Bold,Center,0,2);
+            else if(!Hunt.Action.IsEmpty())Text(Hunt.Action,800,177,20,Paper,Bold,Center,0,2);
+        }
+        else if(Nearby && Hunt.Claim<0)
+        {
+            Point Q;
+            if(!Project(Hunt.Drop,Q))Q=Point(800,400);
+            Q.X=FMath::Clamp(Q.X,220.,1380.);
+            Q.Y=FMath::Clamp(Q.Y,230.,700.);
+            Cut(Q.X-203,Q.Y-122,406,86,Tint(Night,.94),8,9);
+            Text(Hunt.Prize+TEXT("   +   ")+Hunt.Charm,Q.X,Q.Y-95,28,Sun,Tall,Center);
+            Text(FString::Printf(TEXT("E   Collect both    /    %.0f m"),FVector::Dist(Hunt.Drop,Who->GetActorLocation())*.01),Q.X,Q.Y-59,18,Paper,Bold,Center);
+            Sign(Star,Q.X,Q.Y,32,Sun);
+        }
+        else if(Who->Hunt->Carrier)
+        {
+            const auto& HeldPost=*Who->Hunt->Carrier;
+            Cut(540,78,520,82,Tint(Night,.93),9,9);
+            Text(HeldPost.Charm.ToUpper()+TEXT("    /    ")+HeldPost.Prize,800,104,27,Sun,Tall,Center);
+            Text(HeldPost.Stealth()?FString(TEXT("Silent   /   Map shows one extra circle")):
+                FString::Printf(TEXT("Position broadcast in %.0f s"),HeldPost.Reveal-Who->Hunt->Age),800,138,19,Paper,Bold,Center);
+            if(HeldPost.Id==1)Text(FString::Printf(TEXT("Still   %.0f / 15 s"),HeldPost.Still),800,183,20,Sea,Bold,Center,0,2);
+            if(Who->Hunt->Age<HeldPost.Pulse)for(auto V:HeldPost.Echoes){Point Q;if(Project(V,Q))Sign(Star,Q.X,Q.Y,32,Red);}
+        }
+    }
     auto Bearing=[&](Point Location,const FString& Id)
     {
         const Point V=Location-Foot;
@@ -1124,22 +1173,23 @@ void FUI::InGame()
     else if(Interact.Fruit.Id!=INDEX_NONE)
     {
         const auto& Fruit=Interact.Fruit;
-        const C TintFruit=Fruit.Blue?Sea:Lime;
+        const C TintFruit=Fruit.Bounce?Lilac:Fruit.Blue?Sea:Lime;
         Cut(876,473,330,120,Tint(Night,.92),9,11);
         if(Fruit.Full)Sign(Fruit.Blue?Shield:Heart,914,512,30,TintFruit);
         else Key(TEXT("E"),914,512,40,40);
         Text(Fruit.Name(),950,497,24,TintFruit,Tall,Left,202);
         const TCHAR* Stat=Fruit.Blue?TEXT("shield"):TEXT("health");
         const int Amount=FMath::Min(FNightFruit::Gain,100-(Fruit.Blue?Who->Shield:Who->Health));
-        Text(Fruit.Full?FString::Printf(TEXT("Full %s"),Stat):FString::Printf(TEXT("Eat for +%d %s"),Amount,Stat),
+        Text(Fruit.Bounce?FString(TEXT("Pack for knockback")):Fruit.Full?FString::Printf(TEXT("Full %s"),Stat):FString::Printf(TEXT("Eat for +%d %s"),Amount,Stat),
             950,527,17,Paper,Normal,Left,236);
-        const int Packed=Who->FruitBag.Num();
-        if(Packed<FNightFruit::Capacity)
+        const int Purple=Who->StackSize(Who->BounceStack);
+        const int Packed=Fruit.Bounce?Purple:Who->FruitBag.Num()-Purple;
+        if(Who->CanPack(Fruit.Blue,Fruit.Bounce))
         {
             Key(TEXT("B"),914,566,33,29);
             Text(FString::Printf(TEXT("Pack for later    %d / %d"),Packed,FNightFruit::Capacity),950,566,18,TintFruit);
         }
-        else Text(TEXT("Fruit full    ·    Hold Tab to manage"),899,566,17,Sun,Bold,Left,279);
+        else Text(TEXT("No room    ·    Hold Tab to manage"),899,566,17,Sun,Bold,Left,279);
     }
     else if(const auto* Activity=Interact.Action)
     {
@@ -1159,12 +1209,15 @@ void FUI::InGame()
     {
         const int Kind=Item->Kind,Model=Item->Cargo.Variant;
         const bool Weapon=Who->Gear.IsValidIndex(Kind);
-        const bool Trade=Who->DifferentModel(*Item);
-        const bool Match=Weapon && Who->Gear[Kind].Matches(Model);
-        const int Tier=Weapon?Who->Gear[Kind].AfterPickup(Item->Cargo.Tier,Model):0;
-        const bool Upgrade=Match && Tier>Who->Gear[Kind].Tier;
+        const bool Trade=Who->NeedsHold(*Item);
+        const auto* Match=Who->FindWeapon(Kind,Model);
+        const int Tier=Match?Match->AfterPickup(Item->Cargo.Tier,Model):int(Item->Cargo.Tier);
+        const bool Upgrade=Match && Tier>Match->Tier;
         const C Color=Hue(Weapon?NightRules::TierColor(Tier):NightRules::Color(Kind));
-        const FString Title=Weapon?FString(NightRules::Gun(Kind,Model).Name).ToUpper():
+        FNightSlot DisplaySlot;
+        DisplaySlot.Type=Kind;DisplaySlot.Variant=Model;DisplaySlot.Tier=Tier;
+        DisplaySlot.Signature=Item->Cargo.Signature;
+        const FString Title=Weapon?FString(Who->Profile(DisplaySlot).Name).ToUpper():
             NightRules::ItemName(Kind,Model).ToUpper();
         const float Hold=P.TradeProgress(Item);
         const double Width=Weapon?389.:313.;
@@ -1173,9 +1226,9 @@ void FUI::InGame()
         Key(TEXT("E"),914,514,40,40);
         Text(Title,950,498,25,Color,Tall,Left,Weapon?200.:Width-92.);
         FString Effect=Kind==NightRules::Armor?TEXT("+50 shield"):Kind==NightRules::Tonic?
-            TEXT("+1 dose"):TEXT("Refill ammo");
+            (Who->Tonics%Who->PerStack?TEXT("+1 bottle"):TEXT("Start stack · 1 slot")):TEXT("Take available ammo");
         if(FNightFruit::IsFruit(Kind))
-            Effect=FNightFruit::FromKind(Kind).Blue?TEXT("Pack for +25 shield"):TEXT("Pack for +25 health");
+            Effect=Kind==FNightFruit::BounceKind?TEXT("Pack for knockback"):FNightFruit::FromKind(Kind).Blue?TEXT("Pack for +25 shield"):TEXT("Pack for +25 health");
         if(Kind==NightRules::Ammo && Who->Gear.IsValidIndex(Item->Cargo.AmmoFor))
         {
             const auto& Bag=Who->Gear[Item->Cargo.AmmoFor];
@@ -1183,24 +1236,24 @@ void FUI::InGame()
         }
         if(Weapon)
         {
-            const auto Stats=NightRules::RankedGun(Kind,Tier,Model);
+            const auto Stats=Who->Profile(DisplaySlot);
             Pic(NightRules::WeaponIcon(Kind,Item->Cargo.Tier,Model),1161,477,88,38,Paper);
             Text(Stats.Role,950,524,20,Paper,Bold,Left,Width-88.);
             Effect=NightRules::Rarity(Tier);
             if(Upgrade)Effect=FString::Printf(TEXT("Upgrade to %s"),NightRules::Rarity(Tier));
             else if(Match)Effect=FString::Printf(TEXT("+%d ammo"),FMath::Min(
-                Item->Cargo.Recovered()?Item->Cargo.Rounds():Stats.Supply,Stats.Supply*4-Who->Gear[Kind].Spare));
+                Item->Cargo.Recovered()?Item->Cargo.Rounds():Stats.Supply,Who->AmmoRoom(Kind,false)));
             const auto Next=NightRules::Part(Kind,Tier,Model);
             const FString Detail=Upgrade?FString(Next.Name)+TEXT("   ")+Next.Benefit():
-                Match?FString(TEXT("Run over to collect")):
+                Match?FString(TEXT("Press E to collect")):
                 FString::Printf(TEXT("%s   %d / %d"),Stats.Trait,Item->Cargo.Recovered()?int(Item->Cargo.Loaded):Stats.Magazine,
                     Item->Cargo.Recovered()?int(Item->Cargo.Reserve):Stats.Supply);
             Text(Detail,950,577,17,Soft,Normal,Left,Width-88.);
             if(Trade)
             {
-                const auto& Old=NightRules::Gun(Kind,Who->Gear[Kind].Variant);
+                const auto& Old=NightRules::Gun(Who->Gun,Who->Gear[Who->Gun].Variant);
                 Text(TEXT("HOLD"),914,548,15,Sun,Bold,Center,64);
-                Text(FString::Printf(TEXT("Swap out %s · %s"),Old.Name,Old.Role),950,599,17,Sun,Bold,Left,Width-89.);
+                Text(Upgrade?FString(TEXT("Hold E to combine")):FString::Printf(TEXT("Swap out %s · %s"),Old.Name,Old.Role),950,599,17,Sun,Bold,Left,Width-89.);
                 Rect(886,613,Width-22.,5,Tint(Paper,.25));
                 if(Hold>0.f)Rect(886,613,(Width-22.)*Hold,5,Sun);
             }
@@ -1210,7 +1263,7 @@ void FUI::InGame()
     else if(Book.ShowHints && State.BattleSeconds()<31. && !Who->IsAiming)
     {
         const double Mid=(HudLeft()+428.+HudRight()-604.)*.5;
-        Text(TEXT("E  Loot     Hold E  Swap"),Mid,Y1-81,18,Paper,Bold,Center,266,1.8);
+        Text(TEXT("E  Loot    Hold E  Upgrade / swap"),Mid,Y1-81,18,Paper,Bold,Center,266,1.8);
         Text(TEXT("R  Reload   M  Map   Tab  Inventory"),Mid,Y1-54,18,Paper,Bold,Center,310,1.8);
     }
 }

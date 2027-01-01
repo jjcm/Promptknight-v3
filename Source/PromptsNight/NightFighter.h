@@ -92,9 +92,25 @@ public:
     bool CheckedSlide=false;
     float LastBump=-2.f;
     FNightBloom Bloom;
+    UPROPERTY(Replicated) int Guardian=0;
+    UPROPERTY(Replicated) int Relic=0;
+    UPROPERTY(Replicated) bool Arriving=false;
+    UPROPERTY(Replicated) bool PrizeTaken=false;
+    UPROPERTY(Replicated) FVector PostHome{};
+    UPROPERTY(Replicated) int PostRegion=0;
+    UPROPERTY(Replicated) TArray<FVector> OwlContacts;
+    float OwlStill=0;
+    FVector OwlAnchor{};
+    int NearbyPrize() const;
+    bool ReceivePrize(ANightFighter& Boss);
+#if !UE_BUILD_SHIPPING
+    TWeakPtr<struct FNightHunt> RelayOrder;
+#endif
+    TSharedPtr<struct FNightHunt> Hunt;
+    FNightGun Profile(const FNightSlot& Slot) const;
     FNightGun WeaponStats() const
     {
-        return Gear.IsValidIndex(Gun)?NightRules::RankedGun(Gun,Gear[Gun].Tier,Gear[Gun].Variant):NightRules::Gun(Gun);
+        return Gear.IsValidIndex(Gun)?Profile(Gear[Gun]):NightRules::Gun(Gun);
     }
     float ScopeProgress() const {return Gun==NightRules::Sniper && SwapAt<0 && !UsingTool()?LocalZoom:0.f;}
     bool Scoped() const {return ScopeProgress()>NightHandling::ScopeThreshold;}
@@ -126,6 +142,7 @@ public:
     // The server scores the first landing. Other players can see the safe fall.
     UPROPERTY(ReplicatedUsing=OnRep_CableJump) bool CableJump=false;
     UFUNCTION() void OnRep_CableJump();
+    void ProtectLanding();
     bool CanUseGun() const {return !HandsBusy() || Passenger();}
     void WeaponClock();
     bool HandsBusy() const {return Downed || Helping || PullProgress()>=0 || Ride!=nullptr || Zipline();}
@@ -160,7 +177,31 @@ public:
     void ToolContact(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable);
     void Reload();
     void Heal();
+    static constexpr int NectarLimit=3, NectarGain=55, PerStack=2;
+    // Each family can have one full stack and one overflow stack.
+    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, BounceStack=6, StackCount=7;
+    int FruitToken(int Stack,int Offset) const;
+    int FruitCount(bool Blue) const;
+    int StackSize(int Stack) const;
     void Cycle(int Slot);
+    void CycleKey(int Key);
+    void MoveWeapon(int Request);
+    void SwapRows(int From,int To,int ExpectedFrom,int ExpectedTo);
+    int ModelAt(int Row) const;
+    const FNightSlot* AtKey(int Key) const;
+    const FNightSlot* FindWeapon(int Kind,int Model) const;
+    int FreeKey() const;
+    // Nonzero for a supply row. Positive counts are Nectar, negative are fruit of a single effect.
+    int SupplyAt(int Row) const;
+    int StackAt(int Row) const;
+    void SyncStacks();
+    int QuickToken(int Row=INDEX_NONE) const;
+    void UseSupply(int Row=INDEX_NONE);
+    UPROPERTY(Replicated) TArray<int32> StackRows;
+    bool CanPack(bool Blue,bool Bounce=false) const;
+    bool NeedsHold(const ANightSupply& Item) const;
+    int AmmoRoom(int Kind,bool Automatic) const;
+    int BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) const;
     void Pickup(ANightSupply* Item);
     void DropHeld(int Selection,bool AmmoOnly,bool Inventory=false);
     void EatFruit(int32 Token);
@@ -253,7 +294,10 @@ public:
     int WardEcho=0,HealthEcho=0;
     UPROPERTY(Replicated) float EndAt=-20;
     UPROPERTY(Replicated) float FinalHold=0.f;
+    // Gear holds the selected model and the single reserve of each class.
+    // Other models keep their magazine, hotkey and tier but no second pool.
     UPROPERTY(Replicated) TArray<FNightSlot> Gear;
+    UPROPERTY(Replicated) TArray<FNightSlot> OtherModels;
     UPROPERTY(Transient) TObjectPtr<ANightPilot> Pilot;
     TWeakObjectPtr<ANightFighter> Quarry,Threat;
     float LastShot=-20;
@@ -301,7 +345,9 @@ private:
     bool CanReachSupply(const ANightSupply& Item,float Range) const;
     FNightRecharge Recharge;
     float NextForage=0;
-    void Collect(ANightSupply* Item,bool Trade);
+    void Collect(ANightSupply* Item,bool Trade,bool Automatic=false);
+    void RemoveWeapon(int Kind,int Model);
+    int TradeTarget=INDEX_NONE;
     TWeakObjectPtr<ANightSupply> TradeItem;
     float TradeStart=-10,NextSweep=0;
     bool TradeConfirmed=false;

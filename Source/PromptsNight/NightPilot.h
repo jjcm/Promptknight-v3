@@ -319,6 +319,15 @@ public:
     float ToastEnd=-10,Flash=-10,HurtTime=-10,HitTime=-10,DamageAngle=0,ShotTime=-10;
     int ShotModel=INDEX_NONE;
     float LastSpawn=-10,JoinAge=0,GripTime=0,LastBookmark=0;
+    // Track the model across replicated position changes, including a
+    // swap that is still in flight. Mouse hover resumes on pointer motion.
+    static constexpr int HammerFocus=NightRules::Ammo*NightRules::Variants;
+    int DragRow=INDEX_NONE, DragWeapon=INDEX_NONE;
+    UFUNCTION(Server,Reliable) void ServerSwapRows(int32 From,int32 To,int32 ExpectedFrom,int32 ExpectedTo);
+    bool BagDetails=false;
+    int BagFocus=INDEX_NONE, BagHover=INDEX_NONE;
+    int BagPreview(const ANightFighter& Who) const;
+    bool BagKey(FKey Key);
     FVector2D LastMouse=FVector2D::ZeroVector;
     FString Drag,Hovered;
     EMouseCursor::Type RequestedCursor=EMouseCursor::None;
@@ -363,5 +372,5 @@ private:
 namespace NightKeys
 {
     enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
-           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo };
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, MoveGun, DrawModel, QuickUse, UseRow, ClaimPrize };
 }

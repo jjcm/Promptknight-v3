@@ -83,6 +83,10 @@ struct FNightSlot
     UPROPERTY() uint8 Tier=0;
     UPROPERTY() bool Equipped=false;
     UPROPERTY() uint8 Variant=0;
+    UPROPERTY() int Signature=0;
+    // Unassigned positions preserve class-indexed bot and range fixtures.
+    UPROPERTY() int32 Position=INDEX_NONE;
+    int Key() const {return Position==INDEX_NONE?Type:Position;}
     bool Matches(int Model) const {return Equipped && Variant==Model;}
     int AfterPickup(int Incoming,int Model=0) const;
 };
@@ -291,6 +295,11 @@ public:
 
     UPROPERTY(Replicated) ENightPhase Phase=ENightPhase::Lobby;
     UPROPERTY(Replicated) TArray<FNightSeat> Roster;
+    UPROPERTY(Replicated) TArray<FVector> DishSites;
+    UPROPERTY(Replicated) TArray<TObjectPtr<ANightFighter>> Guardians;
+    UPROPERTY(Replicated) TArray<FVector> RelicSignals;
+    TWeakObjectPtr<ANightIsland> DishIsland;
+    void ShowHunts(float Dt);
     UPROPERTY(Replicated) TArray<FString> Lineup;
     UPROPERTY(Replicated) TArray<FNightMessage> Feed;
     UPROPERTY(Replicated) FNightFinalShot FinalShot;

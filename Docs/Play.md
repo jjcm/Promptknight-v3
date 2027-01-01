@@ -4,6 +4,10 @@
 
 **Play Solo** starts a 100-player round with 99 bots. You may see multiple rivals wearing the same skin. **Multiplayer** also starts with 100 fighters. Parties can have up to four people. Any combination of people and bots can fill the field, including 100 people. **Island practice** keeps the island to yourself.
 
+Three [bosses](Encounters.md) guard unmarked locations in each solo or multiplayer match. After the first storm contraction, two satellite dishes light up on the map. Stay 10 m clear of the landing or ride the shockwave. Supervisors become vulnerable on impact.
+
+Press **E** at a defeated boss to collect the signature weapon and medallion together. The gun replaces its matching model or needs a free slot. You keep one passive at a time. Ordinary medallions reveal your approximate location on the map every ten seconds. A satellite supervisor grants Stealth, which keeps your location private and shows the following storm destination in gold.
+
 Watch nearby gliders. Bots favor entrances with fewer rivals, but several can still meet in the same house. [See the results from four paired rounds](../Proof/Validation/Island/Bots.json).
 
 [Follow Coral Pearl across four biomes](../Proof/Outing.html) in an earlier Solo recording against 31 bots. The automated pilot opens a chest 30 seconds in, wins eight fights and keeps the skin. Use a chapter or a point on the map to jump into the full recording. Follow the shrinking circle and the next safe area as the ground changes underfoot. [Storm Seeker’s trial](../Proof/Match.html) ends in second place with four eliminations. Choose Highlights to skip the six minutes spent waiting in the circle and watch the skin enter the Blender after the last fight. Both replays use automated controls and temporary profiles. Your locker stays separate.
@@ -79,22 +83,22 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Space | Jump, including during a slide. Keep holding while running at a ledge to pull yourself over it. Brake while driving. Jump off a zipline. |
 | C or Left Control | Crouch. You can still aim and fire, including with Control and left click on Mac. Tap while running to slide. A steep descent sustains the slide until the slope flattens. Steer with A and D or hold back to brake. |
 | E | Open a chest or shutter, take a zipline or launch pad, pick up an item, or enter or leave a vehicle |
-| B near ripe fruit | Pack one piece for later. You can carry three. |
-| Hold E | Revive a downed teammate, bring back a teammate at an ambulance or swap for a different model in the same weapon class. Walk over an exact match to upgrade. |
+| B near ripe fruit | Pack a fruit. Carry up to three healing or shield fruits combined and three Bounceberries. |
+| Hold E | Revive a downed teammate, bring back a teammate at an ambulance or upgrade an exact match or replace the selected gun when all five slots are full. |
 | F | Equip or put away Tidebreaker |
-| Z | Drop your current gun with its upgrades, loaded rounds and reserve |
+| Z | Drop your current gun with its upgrades and loaded rounds |
 | X | Drop up to one magazine of spare rounds for your current weapon class |
 | V | Take one quick swing, even with a gun equipped |
-| 1–5 | Select an acquired pistol, SMG, rifle, shotgun or sniper, in that order |
+| 1–5 | Draw the gun or use the supply in that slot |
 | Q or mouse wheel | Cycle weapons |
 | R | Reload |
-| G or H | Use nectar to heal |
+| G or H | Use the first health item in slot order, or the first shield fruit at full health |
 | Middle mouse button | Place a party marker in the world or on the map |
 | Hold Tab | Hover to compare guns. Click to drop a gun or spare rounds, eat or drop fruit, or drink or drop Nectar. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
 | F1 / Esc | Open help / go back or open the match menu |
 
-Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Press **E** for a weapon or armour. Walk over compatible ammo or Nectar to pick it up while you have room. In Blossom Wood and Goldwind Downs, [lone jade chests](Combat.md#room-chest-odds) favour pistols and SMGs. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. [Conch](../Proof/Damage.html#standard/shotgun/common/conch/15) fires twelve pellets per shell. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.
+Everyone lands with **Tidebreaker**. Every building has at least one chest at the start of a match. Look for gold light and listen for the [sustained choir](../Proof/Choir.mp4). [See the lock open up close](../Proof/Coffer.mp4) in a preview mixed with the two game cues. Press **E** to open one. Most chests roll Common or Uncommon guns. About one chest in twenty is gold and guarantees an Epic or Legendary gun. Each contains a gun and one of three supplies — ammunition, a tonic or armour. Press **E** for a weapon or armour. Walk over ammo for automatic pickup. Press **E** to start a Nectar stack. Walking over another bottle fills a half stack. Press **E** to take more ammo. In Blossom Wood and Goldwind Downs, [lone jade chests](Combat.md#room-chest-odds) favour pistols and SMGs. Even the Saltpop pistol comes from a chest. Mako fires fast at short range. Sunstreak is an automatic rifle. [Conch](../Proof/Damage.html#standard/shotgun/common/conch/15) fires twelve pellets per shell. Nightglass hits hard at long range. Each pellet travels independently and drops under gravity. Lead moving targets and aim a little high at long range.
 
 [Watch six shots in slow motion](../Proof/Combat/Flight076.mp4). Follow the bright streak to see where a round went. Dust kicks up from the ground, walls shed chips and a strike on a vehicle throws blue-white sparks. The brief mark left on a wall or the ground helps you correct your aim.
 
@@ -104,13 +108,21 @@ After elimination, use **Space** to spectate. Switch players with **A** and **D*
 
 ## Field supplies
 
+Five numbered slots are shared between guns and supplies. Each slot holds one weapon, two Nectar bottles, two health fruit, two shield fruit or three Bounceberries. Different varieties stack only if they restore the same meter. Carry up to three bottles, three restorative fruit and three Bounceberries in total. Ammo and Tidebreaker use no slots. New stacks start at the highest free number. Move either a stack or a gun to set your preferred order. Each effect consolidates separately as you use or drop items. Use or drop the last item in a stack to free a slot.
+
 Press **E** near ripe green fruit for up to 25 health or blue fruit for up to 25 shield. Press **B** to pack the fruit instead, even at full health or shield. Hold **Tab** to use it later or drop it for another player. **E** on dropped fruit puts it in your bag. Each plant grows another fruit after 75 seconds. Break a glazed nectar jar to restore up to 35 health to standing players within 4.75 metres. Anyone nearby can benefit, including opponents.
+
+Purple **Bounceberries** go straight into your pack with **E** or **B**. Press their slot number to throw one along your aim, or select **Throw** in the inventory. Aim straight down to leap, or throw behind you for a running start. Within 6.5 m, the pulse pushes you, allies and opponents away from the impact. Solid cover blocks the pulse. The pulse does no damage. Sparkles mean your next landing is protected, even over a cliff. Later falls hurt as usual. **G** and **H** leave this stack alone.
 
 After 12 seconds without damage, your shield gains one point per second up to 25. Fruit and armour can take you to 100.
 
-Hold **Tab** to share from any gun slot. Hover the gun and click **Drop gun** or the button showing the number of spare rounds to drop. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** uses one bottle of Nectar after the normal healing delay. **Drop** puts one piece of fruit or one bottle on the ground. Your own dropped bottle stays there until you pick it up or leave and walk back.
+Press **G** or **H** to use the first health item in slots 1–5. At full health this looks for shield fruit instead. Move fruit ahead of Nectar for an instant heal. If you are wounded and only have shield fruit, select its slot directly. The portraits show the fruit in the stack. **Eat** and **Drop** each take one fruit, starting with the first portrait in the summary. Every variety in that stack restores the same amount to the same meter.
 
-Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops the entire gun with its rarity, ammo and upgrades. You switch to the next gun you own or to Tidebreaker when your rack is empty.
+Hold **Tab** and use **Up / Down** to browse. **Enter** draws the highlighted gun or uses the highlighted stack. **Left / Right** moves the selection one slot, swapping with any occupant. **1–5** select a slot directly in or out of inventory. **Q** cycles guns and **F** selects Tidebreaker. While holding **Tab**, **6** still drinks Nectar and **7–9** use restorative fruit in collection order.
+
+Drag any gun or stack onto a numbered row to move it or swap places. Release outside the rack, right-click or press **Escape** to cancel. Different models of the same class can occupy separate slots. The ammo panel shows all five reserves and lets you drop rounds for teammates. Hover a row or select it with the arrow keys to see actions and a summary on the right. Click the row, select **Details** or press **I** to toggle a full comparison on the left. Each time you open the inventory the left side starts clear. Hover an ammo class to share rounds. Click **Drop gun** to share a weapon. Dropping a holstered gun leaves your current weapon in hand. Tidebreaker stays with you. **Drink** restores up to 55 HP after 2.05 seconds. Restorative fruit gives up to 25 HP or shield instantly. The preview shows what each item would restore at your current health and shield. **Drop** puts one piece of fruit or one bottle on the ground. You can pick your dropped bottle back up with **E** if you have space.
+
+Give a teammate spare rounds with **X**. A drop contains at most one magazine from your reserves. Your loaded rounds stay in the gun. Walk over a parcel to reload your reserves for any gun of the same class. Extra rounds stay on the ground. You can retrieve your own drop with **E** or walk away and come back. **Z** drops the gun with its loaded magazine and upgrades. The shared reserve goes with the last gun of that class. You switch to the next gun you own or to Tidebreaker when your rack is empty.
 
 ## Rescue and results
 
@@ -150,8 +162,8 @@ Look around freely on a zipline. Press **Space** or **E** to jump off with momen
 * In [tight stairways and doorways](../Proof/Lookouts/Stairways.mp4), the view tucks around the hammer and under low ceilings. Watch for the balcony chest behind Paw Bell or the short headroom above Pixel Jet at 15 seconds.
 * [Amber pulses around the reticle](../Proof/Motors/Bearing.png) point to gunfire between roughly 26 and 600 metres away. The gun report loses high frequencies with distance. A burst from one direction produces one marker. Up to four directions can show at once.
 * If the magazine runs dry, press **R** to reload. [Out of ammo](../Proof/Combat/Ammo.png) means the magazine and reserve are both empty. Switch weapons or press **F** to draw Tidebreaker.
-* Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. An eliminated player drops each gun with its loaded magazine. Spare ammunition lands in separate piles by weapon class. Walk over a pile to pick up the rounds that fit your weapons. Walk over loose Nectar to collect it automatically if you have fewer than three.
-* Run over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
+* Watch for a cyan flash on a shield hit and flying glass on a shield break. Red droplets mean a loss of health. When a bullet breaks through, the blue damage number shows what the shield absorbed and the second number shows health lost. An eliminated player drops each gun with its loaded magazine. Spare ammunition lands in separate piles by weapon class. Walk over a pile to pick up the rounds that fit your weapons. Press **E** to start a new stack of Nectar in a free slot.
+* Hold **E** over a second copy of the same [weapon model](../Proof/Arsenal.png) to gain [one tier above the better copy](Combat.md), even with a full ammo reserve. Each upgrade adds 8% of base damage and a new part. The pickup card explains what changed. Hold aim to use a new sight or check the distance with a sniper’s rangefinder. [Count the lit bars](../Proof/Combat/Ammo.png) below its icon or check the name above the ammo count. Legendary guns accept extra rounds when you have room. [Compare all five tiers on Sumi](../Proof/Balance.html#sumi/rifle/legendary).
 * Footsteps change with the surface. Listen for a transition from turf to timber or tile to hear someone coming indoors.
 
 In [1,365 identical walks to upstairs chests](../Proof/Validation/Island/Indoor316.json), each character reached and opened every chest. In 0.3.15 the camera hid the character or lost all body samples on 248 walks. In 0.3.16 neither occurred. Of 684,567 frames, 72 still showed less than 10% of the sampled surface. This test measures framing at 30 fps in a 16∶9 view. Furniture can still block the view.

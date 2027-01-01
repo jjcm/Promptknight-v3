@@ -53,6 +53,8 @@ public:
     void SetDrop(ANightPilot& Source,FVector2D Point,bool Reset);
     void End();
     void ResetField();
+    TSharedPtr<struct FNightHunt> Encounters;
+    void AdvanceHunts(float Dt);
     void Roster();
     void SendPool();
     bool CanShare(const FString& Key) const;

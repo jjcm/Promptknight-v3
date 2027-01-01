@@ -87,7 +87,7 @@ void FNightOrchard::Sow(FNightLandscape& Site)
         for(int I:Bins[Cell])if(Site.Obstacles[I].Stops(Feet,Pad))return false;
         return true;
     };
-    int Total=0,Blue=0;
+    int Total=0,Blue=0,Purple=0;
     for(int Cell=0;Cell<Beds.Num();++Cell)
     {
         FRandomStream R(3907+Cell*113);
@@ -122,23 +122,28 @@ void FNightOrchard::Sow(FNightLandscape& Site)
             const V Normal=Site.Normal(Soil.X,Soil.Y);
             const auto Tilt=FQuat::FindBetweenNormals(V::UpVector,(Normal+V::UpVector*.42).GetSafeNormal());
             Plant.At=FTransform(Tilt*FQuat(V::UpVector,Facing),Soil-V(0,0,3),V(R.FRandRange(.92f,1.13f)));
+            // Last draw in this cell, after placement and plant scale.
+            Plant.Bounce=R.FRand()<.125f;
+            if(Plant.Bounce){Plant.Region=1;Plant.Blue=false;++Purple;}
             ++Total;
             Blue+=Plant.Blue?1:0;
             break;
         }
     }
-    UE_LOG(LogTemp,Display,TEXT("Island harvest. %d plants, %d blue, %d green, %d breakable jars."),Total,Blue,Total-Blue,Pots.Num());
+    UE_LOG(LogTemp,Display,TEXT("Island harvest. %d plants, %d blue, %d green, %d purple, %d breakable jars."),Total,Blue,Total-Blue-Purple,Purple,Pots.Num());
 }
 
 FNightFruit FNightFruit::FromKind(int Kind)
 {
     if(!IsFruit(Kind))return {};
+    if(Kind==BounceKind)return {INDEX_NONE,1,false,false,true};
     const int Species=Kind-FirstKind;
     return {INDEX_NONE,uint8(Species/2),bool(Species%2),false};
 }
 
 const TCHAR* FNightFruit::Name() const
 {
+    if(Bounce)return TEXT("BOUNCEBERRY");
     static constexpr const TCHAR* Names[]={
         TEXT("KETTLE GOURD"),TEXT("RIMEBERRY"),TEXT("TWINHEART CHERRY"),TEXT("KEYWING PLUM"),
         TEXT("FLAREPEAR"),TEXT("PINWHEEL MELON"),TEXT("GEODE POMEGRANATE"),TEXT("MOONCRADLE")
@@ -169,7 +174,7 @@ FNightFruit FNightFruit::Near(const ANightFighter& Fighter)
     const auto& Plant=Orchard.Beds[Id];
     if(Plant.Id!=Id || FVector::DistSquared(From,Plant.Reach())>FMath::Square(NightOrchard::HandReach) ||
         !Orchard.Ripe(*State,Id) || !NightOrchard::Visible(World,From,Plant.Reach(),&Fighter))return {};
-    return {Id,Plant.Region,Plant.Blue,(Plant.Blue?Fighter.Shield:Fighter.Health)>=100};
+    return {Id,Plant.Region,Plant.Blue,!Plant.Bounce && (Plant.Blue?Fighter.Shield:Fighter.Health)>=100,Plant.Bounce};
 }
 
 bool FNightFruit::Eat(ANightFighter& Fighter,int32 Expected)
@@ -199,9 +204,9 @@ bool FNightFruit::Pick(ANightFighter& Fighter,int32 Expected,bool Save)
     if(!Fighter.HasAuthority() || Expected<0)return false;
     const FNightFruit Choice=Near(Fighter);
     if(Choice.Id!=Expected)return false;
-    if(Save)
+    if(Save || Choice.Bounce)
     {
-        if(Fighter.FruitBag.Num()>=Capacity)return false;
+        if(!Fighter.CanPack(Choice.Blue,Choice.Bounce))return false;
         Fighter.PackFruit(Choice.Kind());
         if(Fighter.Pilot)Fighter.Pilot->ClientPickup(FString::Printf(TEXT("Stowed %s"),Choice.Name()),false);
     }
@@ -241,10 +246,10 @@ void ANightState::Harvested_Implementation(uint32 Round,int32 Bed)
 {
     if(GetNetMode()==NM_DedicatedServer || Round!=RoundStamp() || !Island || !Island->Orchard.Beds.IsValidIndex(Bed))return;
     const auto& Plant=Island->Orchard.Beds[Bed];
-    if(Plant.Id==Bed)FNightOrchard::Shine(*GetWorld(),Plant.Reach(),Plant.Blue,false);
+    if(Plant.Id==Bed)FNightOrchard::Shine(*GetWorld(),Plant.Reach(),Plant.Blue,false,Plant.Bounce);
 }
 
-void FNightOrchard::Shine(UWorld& World,FVector Point,bool Blue,bool Pot)
+void FNightOrchard::Shine(UWorld& World,FVector Point,bool Blue,bool Pot,bool Bounce)
 {
     if(!FApp::CanEverRender())return;
     using namespace Reef;
@@ -253,7 +258,7 @@ void FNightOrchard::Shine(UWorld& World,FVector Point,bool Blue,bool Pot)
     auto* FX=World.GetSubsystem<UNightFX>();
     if(!FX)return;
     FRandomStream R(3342);
-    const uint32 Hue=Blue?0x55dfff:0x8dff63;
+    const uint32 Hue=Bounce?0xc179ff:Blue?0x55dfff:0x8dff63;
     FX->Burst(Point,V::UpVector,Pot?28:13,Hue,Pot?250.f:93.f,Pot?11.f:7.f,.57f);
     const int Rays=Pot?52:21;
     for(int I=0;I<Rays;++I)
@@ -321,7 +326,7 @@ void FNightOrchard::Tend(ANightIsland& Island,const ANightState& State,FVector C
                 const double Phase=2.399963*(Pulse%997)+.73*Slot.Root;
                 const V Radial(cos(Phase),sin(Phase),0);
                 const V At=Bed.Reach()+Radial*(24.+14.*cos(Phase*2.))+V::UpVector*(33.+28.*sin(Phase*3.));
-                Glow->Spark(At,V(-Radial.Y*10.,Radial.X*10.,38.),Dye(Bed.Blue?0x58eaff:0xb8ff5d,.89f),
+                Glow->Spark(At,V(-Radial.Y*10.,Radial.X*10.,38.),Dye(Bed.Bounce?0xbe66ff:Bed.Blue?0x58eaff:0xb8ff5d,.89f),
                     2.4f+.0011f*float(FMath::Sqrt(Distance)),.85f,.019f,1.25f,1.8f);
             }
         }
@@ -340,7 +345,7 @@ void FNightOrchard::Tend(ANightIsland& Island,const ANightState& State,FVector C
     {
         if(Added++>=2){NextPass=0;break;}
         const FRoot& Bed=Beds[Id];
-        const int Species=Bed.Region*2+int(Bed.Blue);
+        const int Species=Bed.Bounce?16:Bed.Region*2+int(Bed.Blue);
         auto* Existing=Pool.FindByPredicate([&](const FDisplay& Item){return Item.Root<0 && Item.Species==Species;});
         if(!Existing)Existing=Pool.FindByPredicate([](const FDisplay& Item){return Item.Root<0;});
         FDisplay& Slot=Existing?*Existing:Pool.AddDefaulted_GetRef();
@@ -353,7 +358,7 @@ void FNightOrchard::Tend(ANightIsland& Island,const ANightState& State,FVector C
         };
         Slot.Visible=Ripe(State,Id);
         Show(Slot.Stem,0,true);
-        Show(Slot.Fruit,Bed.Blue?2:1,Slot.Visible);
+        Show(Slot.Fruit,Bed.Bounce?3:Bed.Blue?2:1,Slot.Visible);
         Slot.Root=Id;
         Slot.Species=Species;
     }
