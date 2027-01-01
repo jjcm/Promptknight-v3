@@ -201,7 +201,7 @@ struct FVolley
                     }
                 }
                 const float Distance=float(Age*Path.Speed+Contact.Distance);
-                if(Contact.Animal!=INDEX_NONE)Mode.Wildlife->Hit(Contact.Animal);
+                if(Contact.Animal!=INDEX_NONE)Mode.Wildlife->Hit(Contact.Animal,Owner);
                 else if(auto* Hit=Contact.Fighter)
                 {
                     const float Scale=Hit->Body->Rig->Balance.Damage(Contact.High);

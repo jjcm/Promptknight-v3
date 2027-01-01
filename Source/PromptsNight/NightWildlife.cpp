@@ -155,13 +155,20 @@ int FNightWildlife::Trace(FVector From,FVector Axis,FNightContact& Surface) cons
         if(auto* Who=Pair.Value.Get();Who && Who->Trace(From,Axis,Surface))Best=Pair.Key;
     return Best;
 }
-void FNightWildlife::Hit(int Id)
+bool FNightWildlife::Hit(int Id,ANightFighter* Killer)
 {
-    if(Id<INDEX_NONE){HitBird(-Id-2);return;}
+    if(Id<INDEX_NONE)
+    {
+        const bool Killed=HitBird(-Id-2);
+        if(Killed && IsValid(Killer))Killer->RecordWildlifeKill();
+        return Killed;
+    }
     auto* Entry=Residents.Find(Id);
-    if(!Entry || !Entry->IsValid() || Cleared.Contains(Id))return;
+    if(!Entry || !Entry->IsValid() || Cleared.Contains(Id))return false;
     Cleared.Add(Id);
     Entry->Get()->Fall();
+    if(IsValid(Killer))Killer->RecordWildlifeKill();
+    return true;
 }
 
 void FNightWildlife::Advance(ANightMode& Mode,float Dt)
@@ -226,6 +233,8 @@ void FNightWildlife::Advance(ANightMode& Mode,float Dt)
         }
     }
     const double Now=NightRules::Now(Mode.GetWorld());
+    const double AggroRangeSq=FMath::Square(double(NightRules::WildlifeAggroRange));
+    const double AttackRangeSq=FMath::Square(double(NightRules::WildlifeAttackRange));
     for(auto& Pair:Residents)
     {
         auto* Who=Pair.Value.Get();
@@ -233,11 +242,19 @@ void FNightWildlife::Advance(ANightMode& Mode,float Dt)
         auto& Body=Who->Animal;
         FVector Threat(0,0,-1.e6);
         double Range=FMath::Square(821.);
+        ANightFighter* AggroTarget=nullptr;
+        double AggroGap=AggroRangeSq;
         for(ANightFighter* Fighter:Mode.Fighters)
         {
             if(!IsValid(Fighter) || !Fighter->Alive())continue;
-            const double Gap=FVector::DistSquared(Fighter->GetActorLocation(),Body.Position);
-            if(Gap<Range){Range=Gap;Threat=Fighter->GetActorLocation();}
+            const FVector TargetPos=Fighter->GetActorLocation();
+            const double Gap=FVector::DistSquared(TargetPos,Body.Position);
+            if(Fighter->HasWildlifeTracker() && !Fighter->Ride && !Fighter->Gliding && Gap<=AggroGap)
+            {
+                AggroGap=Gap;
+                AggroTarget=Fighter;
+            }
+            if(Gap<Range){Range=Gap;Threat=TargetPos;}
             if(Listen<=0. && Now-Fighter->LastShot<=.19 && !Fighter->LastMuzzle.IsNearlyZero() &&
                FVector::DistSquared(Fighter->LastMuzzle,Body.Position)<FMath::Square(3150.))
             {
@@ -246,7 +263,25 @@ void FNightWildlife::Advance(ANightMode& Mode,float Dt)
                     .RotateAngleAxis(12*sin(Body.Patch),FVector::UpVector);
             }
         }
-        Body.Advance(*Land,Threat,Step);
+        if(AggroTarget)
+        {
+            const FVector TargetPos=AggroTarget->GetActorLocation();
+            Body.Advance(*Land,TargetPos,Step,true);
+            if(FVector::DistSquared2D(TargetPos,Body.Position)<=AttackRangeSq &&
+               FMath::Abs(TargetPos.Z-Body.Position.Z)<=180. && Now>=Who->NextAttackAt)
+            {
+                const FVector Contact=Body.Position+FVector(0,0,Body.Hare?24.:34.);
+                FCollisionQueryParams Sight(SCENE_QUERY_STAT(NightWildlifeBite),false,AggroTarget);
+                Sight.AddIgnoredActor(Who);
+                if(!Mode.GetWorld()->LineTraceTestByChannel(Contact,TargetPos,ECC_Visibility,Sight))
+                {
+                    Who->NextAttackAt=float(Now)+NightRules::WildlifeAttackCooldown;
+                    const FVector Normal=(TargetPos-Contact).GetSafeNormal(UE_SMALL_NUMBER,FVector::UpVector);
+                    AggroTarget->Hurt(NightRules::WildlifeAttackDamage,nullptr,NightRules::WildlifeElimination,Contact,Normal);
+                }
+            }
+        }
+        else Body.Advance(*Land,Threat,Step,false);
         Who->Publish();
     }
     if(Listen<=0.)Listen=.14f;

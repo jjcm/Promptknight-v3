@@ -6,6 +6,7 @@
 
 namespace ShoalArt::HighRoost {struct FRange;}
 class ANightMode;
+class ANightFighter;
 struct FNightContact;
 
 // Small short-range replicated poses. No movement component, nav data,
@@ -38,6 +39,7 @@ public:
     UPROPERTY(ReplicatedUsing=ReceivePose) FNightWildPose Pose;
     UFUNCTION() void ReceivePose();
     ShoalArt::FBrushLife::FAnimal Animal;
+    float NextAttackAt=-20.f;
 private:
     float FallAge=0;
     bool Placed=false;
@@ -53,11 +55,11 @@ struct FNightWildlife
     void Advance(ANightMode& Mode,float Dt);
     void Clear();
     int Trace(FVector From,FVector Axis,FNightContact& Surface) const;
-    void Hit(int Id);
+    bool Hit(int Id,ANightFighter* Killer=nullptr);
     TSharedPtr<ShoalArt::HighRoost::FRange> Sky;
     void AdvanceSky(ANightMode& Host,bool Survey,bool ListenForShots);
     int TraceSky(FVector From,FVector Axis,FNightContact& Contact) const;
-    void HitBird(int Id);
+    bool HitBird(int Id);
 #if !UE_BUILD_SHIPPING
     bool CheckSky();
 #endif

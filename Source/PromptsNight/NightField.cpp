@@ -962,6 +962,30 @@ void FUI::InGame()
     if(!Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);
     MapPanel(Who,false);
     Compass(Who);
+    if(Who->HasWildlifeTracker())
+    {
+        const float TimeNow=Who->Now();
+        int ActiveMarks=0;
+        for(const FNightTrackedMark& Mark:Who->TrackedMarks)
+            if(Mark.ExpiresAt>TimeNow)++ActiveMarks;
+        const double BX=HudRight()-247.,BY=Y0+356.,BW=209.,BH=36.;
+        Cut(BX,BY,BW,BH,Tint(Night,.86),7,7);
+        Sign(Target,BX+20.,BY+18.,18.,ActiveMarks>0?Red:Sun);
+        const FString Label=ActiveMarks>0?FString::Printf(TEXT("TRACKER  ·  %d MARKED"),ActiveMarks):TEXT("WILDLIFE TRACKER");
+        Text(Label,BX+37.,BY+18.,16.,ActiveMarks>0?Red:Sun,Tall,Left,BW-44.);
+        if(Who->WildlifeBuffAt>=0.f)
+        {
+            const float Age=TimeNow-Who->WildlifeBuffAt;
+            if(Age>=0.f && Age<5.5f)
+            {
+                const float Alpha=FMath::Min(FMath::SmoothStep(0.f,.25f,Age),1.f-FMath::SmoothStep(4.5f,5.5f,Age));
+                Cut(530.,172.,540.,74.,Tint(Night,.92f*Alpha),9,9);
+                Sign(Target,568.,209.,30.,Tint(Sun,Alpha));
+                Text(TEXT("WILDLIFE TRACKER UNLOCKED"),800.,196.,24.,Tint(Sun,Alpha),Tall,Center);
+                Text(TEXT("Damaged enemies tracked 30 s  ·  Wildlife attacks within 5 m"),800.,225.,17.,Tint(Paper,Alpha),Bold,Center,480.);
+            }
+        }
+    }
     if(P.DisplayOptions.Current.Counter)
     {
         const int Fps=P.DisplayOptions.SampleRate(GFrameCounter,FPlatformTime::Seconds());
@@ -1063,6 +1087,8 @@ void FUI::InGame()
         }
         else if(Event.Cause==NightRules::FallElimination)
             Text(TEXT("FALL"),U+41+A,V,16,Tint(Sun,Ink.A),Tall);
+        else if(Event.Cause==NightRules::WildlifeElimination)
+            Text(TEXT("WILDLIFE"),U+41+A,V,16,Tint(Sun,Ink.A),Tall,Center,53.);
         else if(Event.Cause>NightRules::Sniper)Sign(Storm,U+41+A,V,24,Tint(Lilac,Ink.A));
         else Pic(NightRules::WeaponIcon(Event.Cause,Event.Tier,Event.Variant),U+14+A,V-11,53,22,Ink);
         Text(Event.Victim,U+73+A,V,17,Tint(Red,Ink.A),Bold,Left,B);

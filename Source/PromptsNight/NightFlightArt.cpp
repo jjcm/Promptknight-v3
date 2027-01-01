@@ -1617,14 +1617,15 @@ struct FRange
         }
     }
 
-    void Pulse(int Id)
+    bool Pulse(int Id)
     {
         auto* Game=State.Get();
-        if(!Game || SinceEvent(Game,Id)>=0.)return;
+        if(!Game || SinceEvent(Game,Id)>=0.)return false;
         auto& Event=Game->BirdEvents.AddDefaulted_GetRef();
         Event.Id=Id;
         Event.At=NightRules::Now(Game->GetWorld());
         Game->ForceNetUpdate();
+        return true;
     }
 
     void Advance(ANightMode& Host,bool Scan,bool Listen)
@@ -1701,9 +1702,9 @@ int FNightWildlife::TraceSky(FVector From,FVector Axis,FNightContact& Contact) c
 {
     return Sky?Sky->Trace(From,Axis,Contact):INDEX_NONE;
 }
-void FNightWildlife::HitBird(int Id)
+bool FNightWildlife::HitBird(int Id)
 {
-    if(Sky)Sky->Pulse(Id);
+    return Sky?Sky->Pulse(Id):false;
 }
 
 #if !UE_BUILD_SHIPPING

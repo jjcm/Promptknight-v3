@@ -216,9 +216,16 @@ namespace NightRules
         DeepWater,
         MotorElimination,
         BarrelElimination,
-        FallElimination
+        FallElimination,
+        WildlifeElimination
     };
     static_assert(StormElimination==8 && DeepWater==10 && MotorElimination==11);
+    constexpr int WildlifeTrackerGoal=10;
+    constexpr float WildlifeTrackDuration=30.f;
+    constexpr float WildlifeAggroRange=500.f;
+    constexpr float WildlifeAttackRange=125.f;
+    constexpr float WildlifeAttackDamage=5.f;
+    constexpr float WildlifeAttackCooldown=3.f;
     constexpr int Pistol=0, SMG=1, Rifle=2, Shotgun=3, Sniper=4, Ammo=5, Tonic=6, Armor=7;
     // One duplicate buys one step above the higher of the two tiers.
     constexpr int MaxTier=4,Variants=3;

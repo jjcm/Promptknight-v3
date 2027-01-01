@@ -89,13 +89,43 @@ void FBrushLife::FAnimal::Settle(FVector Ground,int Cell,int Biome,FRandomStream
     Clock=R.FRandRange(0.f,31.f);
     Heading=FRotator(0,R.FRand()*360,0).Vector();
 }
-void FBrushLife::FAnimal::Advance(ANightIsland& Land,FVector Approach,float Dt)
+void FBrushLife::FAnimal::Advance(ANightIsland& Land,FVector Approach,float Dt,bool Aggressive)
 {
     using V=FVector;
     Life+=Dt;
     Clock+=Dt;
     Fright=FMath::Max(0.f,Fright-Dt);
     const double Proximity=V::DistSquared(Approach,Position);
+    if(Aggressive)
+    {
+        Fright=0.f;
+        const V ToTarget=(Approach-Position).GetSafeNormal2D();
+        if(!ToTarget.IsNearlyZero())
+        {
+            Heading=Heading.RotateAngleAxis(FMath::Clamp(FMath::FindDeltaAngleDegrees(Heading.Rotation().Yaw,ToTarget.Rotation().Yaw),
+                -420.*Dt,420.*Dt),V::UpVector);
+        }
+        const double HorizontalSq=V::DistSquared2D(Approach,Position);
+        const float Pace=HorizontalSq>FMath::Square(75.)?(Hare?590.f:745.f):0.f;
+        if(Pace>0.f)
+        {
+            Stride=FMath::FInterpTo(Stride,Pace,Dt,10.f);
+            V Next=Position+Heading*Dt*Stride;
+            Next.Z=Land.Height(Next.X,Next.Y);
+            if(Land.Room(Next,35) && NightReach::Clearance(FVector2D(Next))>41 && FMath::Abs(Next.Z-Position.Z)<29)
+            {
+                Position=Next;
+                Footfall+=Dt*(Hare?6.1:5.4)*FMath::Sqrt(Stride*.032);
+            }
+            else
+            {
+                Heading=Heading.RotateAngleAxis(62.,V::UpVector);
+                Stride*=.5f;
+            }
+        }
+        else Stride=FMath::FInterpTo(Stride,0.f,Dt,10.f);
+        return;
+    }
     if(Proximity<FMath::Square(821.))
     {
         Fright=2.16f;
