@@ -1357,9 +1357,27 @@ struct FNightMotorCourse
                 Check(NightRadio::Level(true,2000.)==1.f && NightRadio::Level(false,240.)>.5f &&
                     NightRadio::Level(false,500.)<.26f && NightRadio::Level(false,900.)<.02f &&
                     NightRadio::Level(false,1000.)==0.f && NightRadio::Level(false,1001.)==0.f,TEXT("radio range"));
-                const float Lengths[]={100.f,129.f,138.f,142.f};
-                float Late=142.f*2+100.f+129.f+138.f+7.5f;
-                Check(NightRadio::Locate(Lengths,3,Late)==0 && Late==7.5f,TEXT("late radio listener across wrap"));
+                // Every starting track must work for a listener entering
+                // partway through a later rotation, including at a seam.
+                float Lengths[NightRadio::Count]={};
+                float Cycle=0.f;
+                for(int I=0;I<NightRadio::Count;++I)
+                {
+                    Lengths[I]=100.f+I*7.f;
+                    Cycle+=Lengths[I];
+                }
+                for(int First=0;First<NightRadio::Count;++First)
+                {
+                    float At=Cycle;
+                    for(int I=0;I<NightRadio::Count;++I)
+                    {
+                        const int Track=(First+I)%NightRadio::Count;
+                        float Edge=At,Late=At+7.5f;
+                        Check(NightRadio::Locate(Lengths,First,Edge)==Track && Edge==0.f &&
+                              NightRadio::Locate(Lengths,First,Late)==Track && Late==7.5f,TEXT("radio rotation"));
+                        At+=Lengths[Track];
+                    }
+                }
                 Check(Car->LeaveRider(*Party[0]) && !Car->HasDriver() && !Car->RadioOn() && Party[1]->DriveTicket==Before &&
                     Car->Riders()==Count-1 && Car->Place(Party[0])==INDEX_NONE && Car->FreeSeat()==0,
                     TEXT("driver leaves an empty wheel"));

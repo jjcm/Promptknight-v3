@@ -1,5 +1,6 @@
-"""Build the four Slop Radio broadcasts from private 48 kHz Suno masters
-(masters/Tide.wav etc.) and fal DJ links (fal/tide.mp3 etc.). No network access.
+"""Build Slop Radio from private 48 kHz stereo PCM16 masters (masters/Tide.wav
+etc.) and fal DJ links (fal/tide.mp3 etc.). No network access. Convert music
+with ffmpeg -i song.mp3 -map 0:a:0 -ar 48000 -ac 2 -c:a pcm_s16le masters/Title.wav.
 Run with the input folder, then NIGHT_ART=sounds.py Tools/ue.sh assets -NightRadioAudio.
 """
 import argparse
@@ -8,8 +9,8 @@ from pathlib import Path
 import subprocess
 import wave
 
-# Music lives under the entire link. Open up to full level on the last word.
-TITLES = ('Tide', 'Switch', 'Quarry', 'Lagoon')
+# Duck the music under each DJ link and open up to full level on the last word.
+TITLES = ('Tide', 'Switch', 'Siren', 'Quarry', 'Foil', 'Lagoon')
 DEST = Path('Saved/AudioSource')
 
 def ff(*args):
@@ -37,8 +38,13 @@ def build(folder, title):
     decoded = subprocess.check_output(['ffmpeg','-v','error','-i',speech,'-ar','48000',
                                        '-ac','1','-f','s16le','-'])
     link = len(decoded)/96000
-    if not 4 < link < 16:
+    # Short links leave space for the first verse on vocal tracks.
+    if not 3 < link < 16:
         raise ValueError('Unexpected link duration')
+    # Foil's vocal starts at 3.8 s. Let the station ID play dry for a beat
+    # so the music is back at full volume before the first line.
+    lead_ms = 1250 if title == 'Foil' else 0
+    length += lead_ms/1000
     bed = 'highpass=f=42,equalizer=f=2300:t=o:w=1.6:g=-1.4'
     booth = ('aresample=48000,highpass=f=115,lowpass=f=10800,'
              'acompressor=threshold=0.16:ratio=2.6:attack=5:release=135,'
@@ -46,7 +52,7 @@ def build(folder, title):
     gain = -17.5 - measure(music,bed)[0]
     dj = -16.2 - measure(speech,booth)[0]
     # A smooth cosine lift keeps percussion audible around a punchline.
-    mix = (f"[0:a]{bed},volume={gain:.3f}dB,afade=t=in:d=0.10,"
+    mix = (f"[0:a]{bed},volume={gain:.3f}dB,afade=t=in:d=0.10,adelay={lead_ms}:all=1,"
            f"volume='0.29+0.355*(1-cos(PI*clip((t-{link-0.22:.3f})/1.25,0,1)))':eval=frame,"
            f"afade=t=out:st={length-1.1:.4f}:d=1.1[bed];"
            f"[1:a]{booth},volume={dj:.3f}dB,afade=t=in:d=0.012,"
@@ -66,7 +72,8 @@ def build(folder, title):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('folder', type=Path)
+    cli.add_argument('--only', nargs='+', choices=TITLES, help='Mix only these programs')
     args = cli.parse_args()
     DEST.mkdir(parents=True, exist_ok=True)
-    for item in TITLES:
+    for item in args.only or TITLES:
         build(args.folder, item)

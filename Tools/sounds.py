@@ -7,7 +7,7 @@ home=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 files=sorted(p for p in (home/'Saved/AudioSource').glob('*.wav')
              if p.stem not in ('HouseLightsLong','Debut'))
 lobby={'HarborLights','Sailcloth','LanternCircuit'}
-radio={'SlopTide','SlopSwitch','SlopQuarry','SlopLagoon'}
+radio={'SlopTide','SlopSwitch','SlopSiren','SlopQuarry','SlopFoil','SlopLagoon'}
 workshop={'Anvil','Rush','Splinter','Rubble','Coffer','Shard'}
 habitats={f'Vale{i}' for i in range(8)}|{"Brook"}
 ground=('Soil','Frost','Leaf','Sand','Salt','Bog','Deck','Tile','Grass','Trail','Surf','Wade',
@@ -44,7 +44,8 @@ if '-NightMixOnly' in cmd:
     if not subset or '-NightMixAudio' in cmd:
         raise ValueError('Use -NightMixOnly=CueA,CueB by itself')
     keys=set(subset[1].split(','))
-    if not keys<=mix_names:raise ValueError(f'Unknown sound cues {sorted(keys-mix_names)}')
+    known=mix_names|radio
+    if not keys<=known:raise ValueError(f'Unknown sound cues {sorted(keys-known)}')
     selected.update(keys)
 if '-NightPingAudio' in cmd:selected.add('Signal')
 if '-NightChestAudio' in cmd:selected.add('CofferNear')
