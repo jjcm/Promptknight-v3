@@ -31,6 +31,9 @@ struct FNightLightRig
     TWeakObjectPtr<USkyLightComponent> Skylight;
     TWeakObjectPtr<UExponentialHeightFogComponent> Mist;
     TWeakObjectPtr<UMaterialInstanceDynamic> Sky,Water,Basins;
+    TArray<TWeakObjectPtr<class UProceduralMeshComponent>> Channels;
+    bool Flowing=true;
+    void SetCurrent(bool Enabled);
     float Next=0;
     float LanternGain=1.f,Evening=0.f,Wind=0.f;
     void Tick(const ANightState& State,float Dt);

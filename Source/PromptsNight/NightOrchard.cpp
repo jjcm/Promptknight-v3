@@ -1,6 +1,7 @@
 #include "NightOrchard.h"
 #include "NightBounce.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "NightFighter.h"
 #include "NightFX.h"
 #include "NightFruitArt.h"
@@ -85,6 +86,7 @@ void FNightOrchard::Sow(FNightLandscape& Site)
     auto Clear=[&](int Cell,V Feet,double Pad)
     {
         if(Feet.Z<73. || Site.Normal(Feet.X,Feet.Y).Z<.916 || Site.RoadDistance(FVector2D(Feet))<710.)return false;
+        if(NightBrooks::BankDistance(FVector2D(Feet),Pad,true)<Pad)return false;
         for(int I:Bins[Cell])if(Site.Obstacles[I].Stops(Feet,Pad))return false;
         return true;
     };

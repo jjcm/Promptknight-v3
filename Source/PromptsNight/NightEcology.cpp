@@ -130,6 +130,7 @@ static void Hedgerows(FNightLandscape& Land,TArray<FNightEcology::FGroup>& Group
     int Beds[8][3]{};
     FRandomStream Whim(0x6d0b5c1);
     const int Start=Groups.Num();
+    int Planted=0;
     for(uint32 I=0;I<N;++I)
     {
         float X,Y,Yaw,Height,Width;
@@ -145,8 +146,9 @@ static void Hedgerows(FNightLandscape& Land,TArray<FNightEcology::FGroup>& Group
         }
         const FVector2D Foot(X,Y);
         Region=uint8(Stand(NightReach::Climate(Foot),Foot,Whim.FRand()));
-        if(InSunspireCourt(Foot))continue;
+        if(InSunspireCourt(Foot) || NightBrooks::BankDistance(Foot,60.,true)<27.*Height*Width)continue;
         const double Bearing=Region==5?Leeward(Foot,Yaw):double(Yaw);
+        ++Planted;
         int& Bed=Beds[Region][Form];
         if(!Bed)
         {
@@ -159,7 +161,7 @@ static void Hedgerows(FNightLandscape& Land,TArray<FNightEcology::FGroup>& Group
         Groups[Bed-1].Points.Emplace(Tilt*FQuat(V::UpVector,Bearing),Land.At(X,Y)-V(0,0,3.5),
             V(Height*Width,Height,Height));
     }
-    UE_LOG(LogTemp,Display,TEXT("Hedgerows. %d shrubs in %d varieties."),N,Groups.Num()-Start);
+    UE_LOG(LogTemp,Display,TEXT("Hedgerows. %d shrubs in %d varieties."),Planted,Groups.Num()-Start);
 }
 }
 
@@ -305,6 +307,9 @@ void FNightEcology::Plant(FNightLandscape& Land)
             Half=V(31.*Breadth,31.*Breadth,Stem*Height);
         }
         const double PadRadius=Half.Size2D();
+        // Keep trunk solids out of the channel on both host and client.
+        // Do this after the species draw so downstream plants keep their identities.
+        if(!Rock && NightBrooks::BankDistance(Foot,PadRadius+40.,true)<PadRadius+20.)continue;
         if(Land.Architecture.InRunUp(Foot,PadRadius))continue;
         // Clear a chassis-width landing strip through trunks only. A short
         // run puts the wheels down near 40 m, a full boost closer to 75 m.
@@ -570,7 +575,7 @@ struct FNightMeadow
             const double Bank=FMath::SmoothStep(-.45,.32,Wind);
             const double Pocket=FMath::SmoothStep(-.31,.44,double(Dapple(Bow+XY(832.,-91.),152.)));
             if(Draw.FRand()>Slender*Open*Lush*(.11+.78*Bank+.36*Pocket))continue;
-            if(NightBrooks::BankDistance(P)<-18.)continue;
+            if(NightBrooks::BankDistance(P,0.,true)<-18.)continue;
             const V Up=Island.Normal(X,Y);
             if(Up.Z<.79)continue;
             const int Zone=NightNature::Stand(Palette,P,Whim);

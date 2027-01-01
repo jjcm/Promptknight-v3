@@ -19,15 +19,16 @@ import (
 // Wire 14 carries the shotgun cone, new traversal paths and snow collision.
 // Wire 15 adds supply selection, chained boosts and new use actions.
 // Wire 16 adds wind-driven jumps, breakable lofts and roof decisions in motor snapshots.
+// Wire 17 keeps tree collision and damage indices in sync along waterways.
 const (
-	fullWire    = "16"
+	fullWire    = "17"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {

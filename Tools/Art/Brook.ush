@@ -1,0 +1,30 @@
+// Shallow, opaque water. Flow is in metres across and along the channel.
+// The displaced gravel sample stays anchored under the waves on bends.
+float quiet = 1.-step(0.,SectionData.y);
+float fast = saturate(SectionData.y);
+float2 lane = Course*float2(.25,.14);
+float2 drift = float2(.017,-.245)*Sec;
+lane.x += .052*sin(Course.y*1.91+Course.x*1.13)+.03*sin(Course.y*3.7-Course.x*2.);
+lane.y += .038*sin(Course.x*1.64+Course.y*.75);
+float4 wave = Texture2DSample(Waves,WavesSampler,lane + drift);
+float4 riffle = Texture2DSample(Waves,WavesSampler,lane.yx*float2(2.3,1.67) + drift.yx*1.6);
+float2 slope = ((wave.xy-.5)*.49+(riffle.yx-.5)*.24)*(1.+fast*.64-quiet*.52);
+float2 path = float2(cos(Tilt.x),sin(Tilt.x));
+float2 n = path*Tilt.y + path*slope.y + float2(path.y,-path.x)*slope.x;
+
+// Approximate the refracted path through a column, saturating at glancing
+// angles. Do not sample scene colour or pull the silhouette of a player.
+float depth = SectionData.x;
+float cosine = saturate(dot(Eye,normalize(float3(n,1.))));
+float distanceInWater = depth*rsqrt(.44+.56*cosine*cosine);
+float2 q = Pos.xy + (n*.66-Eye.xy*.75)*distanceInWater;
+float4 pebbles = Texture2DSample(Gravel,GravelSampler,q*.00092);
+float4 light = Texture2DSample(Waves,WavesSampler,q*.0021+Sec*float2(.031,-.048));
+float rays = 1.-smoothstep(.01,.128,light.w+abs(riffle.z-.5)*.45);
+float sand = max(0.,.68+1.35*(pebbles.b-.5)+.54*(pebbles.g-.5)+.55*rays);
+float visibility = saturate(sand*exp2(-distanceInWater*(.042+quiet*.038)));
+float crest = .54*wave.z+.46*riffle.z;
+float eddy = 1.-smoothstep(.015,.24,abs(wave.w)+.21*riffle.w);
+float shore = 1.-smoothstep(2.,10.,depth);
+float froth = smoothstep(.53,.81,crest+eddy*.24)*(.04+fast*.73+shore*.38);
+return float4(n,visibility,saturate(froth)*(1.-.85*quiet));

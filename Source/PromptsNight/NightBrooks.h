@@ -32,10 +32,19 @@ struct FRow
 {
     XY P,Tangent;
     double Width;
+    // Signed curvature over a reach. Positive turns towards the positive
+    // transverse axis (-Ty, Tx). One side deposits while the other scours.
+    double Bend=0.;
+    double Bar(double Side)const{return FMath::Max(0.,Bend*Side);}
+    double Shelf(double Side)const
+    {
+        const double Inside=Bar(Side),Outside=Bar(-Side);
+        return FMath::Min(330.,Width*(.58*Inside+.23*Outside));
+    }
     double Bank(double Side)const
     {
-        const double Wobble=.069*FMath::Sin(.004*P.X+.003*P.Y+Side*1.7)+.029*FMath::Cos(.007*P.X-.009*P.Y+Side);
-        return Width*(1.+Wobble);
+        const double Wobble=.061*FMath::Sin(.002*P.X+.003*P.Y+Side*1.7)+.021*FMath::Cos(.005*P.X-.004*P.Y+Side);
+        return Width*(1.+Wobble-.36*Bar(Side)+.05*Bar(-Side));
     }
     XY Across(double Side)const{return P+XY(-Tangent.Y,Tangent.X)*(Side*Bank(Side));}
 };
@@ -70,7 +79,19 @@ struct FRun
                 Box+=P;
             }
         }
-        Box=Box.ExpandBy(1300.);
+        // Follow the mean upstream and downstream bearings, not the
+        // oscillations of a single pair of samples. Taper into the sea.
+        for(int I=1;I+1<Rows.Num();++I)
+        {
+            auto& Here=Rows[I];
+            const int Span=FMath::Min3(24,I,Rows.Num()-1-I);
+            const XY In=(Here.P-Rows[I-Span].P).GetSafeNormal();
+            const XY Out=(Rows[I+Span].P-Here.P).GetSafeNormal();
+            const double Turn=In^Out;
+            const double Deposit=FMath::SmoothStep(.09,.55,FMath::Abs(Turn));
+            Here.Bend=FMath::Sign(Turn)*Deposit*FMath::SmoothStep(0.,14.,double(Span));
+        }
+        Box=Box.ExpandBy(1400.);
         for(int I=0;I<Rows.Num()-1;I+=64)
         {
             FBox2D BoundsOfReach(ForceInit);
@@ -80,7 +101,7 @@ struct FRun
                 BoundsOfReach+=Rows[J].P;
                 Width=FMath::Max(Width,Rows[J].Width);
             }
-            Bounds.Add(BoundsOfReach.ExpandBy(Width*1.12+35.));
+            Bounds.Add(BoundsOfReach.ExpandBy(Width*1.17+35.));
         }
     }
 };
@@ -92,8 +113,9 @@ inline const FRun* Runs()
 inline double Rim(double T){return 1.+.115*FMath::Cos(3.*T)+.07*FMath::Sin(7.*T)+.03*FMath::Cos(17.*T);}
 
 // Signed distance to wet ground for foliage, footfalls and the listener.
-inline double BankDistance(XY P,double Reach=0.)
+inline double BankDistance(XY P,double Reach=0.,bool IncludeShelves=false)
 {
+    if(IncludeShelves)Reach+=330.;
     double Best=1.e8;
     for(const auto& Pool:Pools)
     {
@@ -110,16 +132,18 @@ inline double BankDistance(XY P,double Reach=0.)
         if(!Run.Box.ExpandBy(Reach).IsInside(P))continue;
         for(int Block=0;Block<Run.Bounds.Num();++Block)
         if(Run.Bounds[Block].ExpandBy(Reach).IsInside(P))
-        for(int J=Block*64+1;J<=Block*64+64 && J<Run.Rows.Num();J+=4)
+        for(int J=Block*64+1;J<=Block*64+64 && J<Run.Rows.Num();++J)
         {
             const FRow& A=Run.Rows[J-1];
-            const FRow& B=Run.Rows[FMath::Min(J+3,Run.Rows.Num()-1)];
+            const FRow& B=Run.Rows[J];
             if((A.P-P).SizeSquared()>FMath::Square(2100.+Reach))continue;
             const XY D=B.P-A.P;
             const double T=FMath::Clamp(((P-A.P)|D)/D.SizeSquared(),0.,1.);
             const XY Delta=P-(A.P+D*T);
             const double Side=(D^Delta)>0.?1.:-1.;
-            Best=FMath::Min(Best,Delta.Size()-FMath::Lerp(A.Bank(Side),B.Bank(Side),T));
+            const double Width=FMath::Lerp(A.Bank(Side),B.Bank(Side),T);
+            const double Extra=IncludeShelves?FMath::Lerp(A.Shelf(Side),B.Shelf(Side),T):0.;
+            Best=FMath::Min(Best,Delta.Size()-Width-Extra);
         }
     }
     return Best;

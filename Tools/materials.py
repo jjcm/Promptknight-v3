@@ -209,6 +209,7 @@ save()
 # Kept independently authorable for quick shader-only iteration.
 exec(compile((tool_dir/'fire.py').read_text(),'fire.py','exec'),{})
 exec(compile((tool_dir/'basin.py').read_text(),'basin.py','exec'),{})
+exec(compile((tool_dir/'brook.py').read_text(),'brook.py','exec'),{})
 exec(compile((tool_dir/'spray.py').read_text(),'spray.py','exec'),{})
 
 material('M_Tide',two_sided=True,shading_model=u.MaterialShadingModel.MSM_UNLIT,

@@ -207,7 +207,7 @@ Giving each seat [its own animation clock](../Proof/Validation/Island/Passengers
 
 ## Exploring Lantern Shoals
 
-Follow the meltwater from the snowline through the rapids, or look for lilies under the mushrooms in Moonlit Marsh. These are shallow crossings. You can walk or drive straight through them. Turn off **Scenery details** to stop the moving crests. The water stays visible.
+Follow the meltwater from the snowline through the rapids, or look for lilies under the mushrooms in Moonlit Marsh. These are shallow crossings. You can walk or drive straight through them. Turn off **Scenery details** to switch to still water with the same banks and crossings.
 
 Listen for the surf and gulls by the coast, an occasional high call on the ridges, and insects and rustling grass on the downs. **Music** controls the new instrumental layer. Its phrases follow the region and your pace. Nearby rival footsteps and gunfire bring in a low pulse, and the melody recedes in a fight. A playing car radio takes over, even when you can hear it from outside. The final showdown keeps its own cues.
 

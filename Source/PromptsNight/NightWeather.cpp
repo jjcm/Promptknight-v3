@@ -1,5 +1,6 @@
 #include "NightWeather.h"
 #include "NightVideo.h"
+#include "ReefGeometry.h"
 #include "NightAtlas.h"
 #include "NightRules.h"
 #include "Camera/PlayerCameraManager.h"
@@ -142,6 +143,18 @@ FNightSky At(const UWorld* World,FVector Where)
 }
 }
 
+void FNightLightRig::SetCurrent(bool Enabled)
+{
+    if(Flowing==Enabled)return;
+    Flowing=Enabled;
+#if !UE_BUILD_SHIPPING
+    UE_LOG(LogTemp,Display,TEXT("Brook flow %d surfaces %d"),int(Enabled),Channels.Num());
+#endif
+    auto* Surface=Reef::Material(Flowing?TEXT("Brook"):TEXT("Lacquer"));
+    for(auto& Mesh:Channels)
+        if(Mesh.IsValid())Mesh->SetMaterial(0,Surface);
+}
+
 void FNightLightRig::Tick(const ANightState& State,float Dt)
 {
     Next-=Dt;
@@ -149,6 +162,7 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     auto* PC=State.GetWorld()->GetFirstPlayerController();
     if(!PC || !PC->PlayerCameraManager)return;
     const auto& Video=FNightVideo::ForController(PC);
+    SetCurrent(Video.Scenery);
     const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
     const auto R=NightWeather::At(State.GetWorld(),Eye);
     Next=R.Thunder>.01f?.04f:.18f;

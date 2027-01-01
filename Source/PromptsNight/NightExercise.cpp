@@ -1238,6 +1238,7 @@ void ANightPilot::Exercise(float Dt)
             if(Game && Game->Match && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")) &&
                GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("NightStocked="),Seed))
             {
+                if(FParse::Param(FCommandLine::Get(),TEXT("NightPlain")))DisplayOptions.Current.Scenery=false;
                 auto& Board=*Game->Match;
                 Board.Phase=ENightPhase::Battle;
                 Board.Match=TEXT("Overlook");
@@ -1255,7 +1256,20 @@ void ANightPilot::Exercise(float Dt)
                         if(Gap<288.)UE_LOG(LogTemp,Display,TEXT("Bank socket %.1f %.1f gap %.1f"),Room.Foot.X,Room.Foot.Y,Gap);
                     }
                     UE_LOG(LogTemp,Display,TEXT("Bank survey %d wet of %d sockets"),Wet,SurveyGround->Architecture.Rooms.Num());
-                    if(Wet)FPlatformMisc::RequestExitWithStatus(false,12);
+                    int Trees=0,WetTrees=0;
+                    double Closest=1.e8;
+                    for(const auto& Shape:SurveyGround->Obstacles)
+                    {
+                        if(!SurveyGround->Architecture.IsLive(Shape.Panel))continue;
+                        const auto& Part=SurveyGround->Architecture.Panels[Shape.Panel];
+                        if(!Part.Wild || Part.Type!=ENightPart::Timber)continue;
+                        ++Trees;
+                        const double Gap=NightBrooks::BankDistance(FVector2D(Shape.Center),500.)-Shape.Extent.Size2D();
+                        if(Gap<0.)++WetTrees;
+                        Closest=FMath::Min(Closest,Gap);
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("Bank trees %d wet of %d trunks, minimum gap %.1f cm"),WetTrees,Trees,Closest);
+                    if(Wet || WetTrees || !Trees)FPlatformMisc::RequestExitWithStatus(false,12);
                 }
             }
             else SurveyGround=GetWorld()->SpawnActor<ANightIsland>();

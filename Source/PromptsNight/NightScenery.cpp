@@ -33,6 +33,7 @@
 #include "NightSledge.h"
 #include "NightAtlas.h"
 #include "NightBrooks.h"
+#include "NightBeds.h"
 #include "ReefGeometry.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -619,7 +620,7 @@ bool ANightIsland::Background()
         Fleet.Skiff(Site,A+1.16,Wind.FRandRange(.73,1.7),Hues[K%8]);
     }
     Fleet.Render(Landscape);
-    NightBrooks::DrawWaters(Landscape);
+    NightBrooks::DrawWaters(Landscape,LightRig);
     Flocks.Begin(Landscape);
     return true;
 }

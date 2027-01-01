@@ -126,7 +126,7 @@ In Video settings, try changing the eight atmosphere switches with a display mod
 
 ## Water and sound
 
-On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require zero wet chest sockets. This checks all room locations before the random draw matters. Check the dry banks on foot and the shallow wade inside each channel. Listen for the brook dying out on approach to a house. The land, collision and deep ocean rules are unchanged.
+On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require zero wet chest sockets and zero wet trunk footprints across a nonempty forest. This checks all room locations before the random draw matters. Check the dry banks on foot and the shallow wade inside each channel. Listen for the brook dying out on approach to a house. Check both signs of a bend. At the Goldwind turn (119625, 86625), look for a sandy inside bar and broken darker shelves facing it. Steeper and colder banks should show less sand. These shallow meshes follow existing ground collision. Tree and harvest placement changes require the matching network build.
 
 | Survey | X | Y | Look for |
 |---|---:|---:|---|
@@ -137,7 +137,7 @@ On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require
 | Mushroom flats | -80960 | 134695 | Lily pool |
 | Outer flats | -79720 | 142750 | Second pool |
 
-Turn **Scenery details** off. Moving crests should disappear, leaving the water and bank geometry. This avoids changing where players think they can cross.
+Turn **Scenery details** off or add `-NightPlain` to a stocked sandbox survey. Moving crests, refracted gravel and animated wave normals should disappear, leaving the same water and bank geometry. To rebuild the material use `NIGHT_ART=Art/brook.py bash Tools/ue.sh assets`. This avoids changing where players think they can cross.
 
 Run the same sights exercise described above with `NIGHT_MIXDOWN=1` and `-NightRadioGate` without any recording flag. Observe score, radio, score in that order. For a separate survey recording, use `NIGHT_MIXDOWN=1`, `-NightHear`, `-NightBounce=Brook` and `-NightListen=20`. Use a fresh alphanumeric bounce name. The log gives voice states and input levels once per recorded second. Check that callers are sparser on the mountain than in the grass, and that the sea swells at the shoreline.
 
