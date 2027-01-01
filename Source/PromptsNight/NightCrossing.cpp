@@ -176,6 +176,10 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
                     Hero.Gun=Slot;
                     Hero.Gear[Slot].Equipped=true;
                     Hero.Gear[Slot].Variant=Model;
+                    int Tier=0;
+                    FParse::Value(Cmd,TEXT("NightRailTier="),Tier);
+                    if(Tier<0 || Tier>4)return Fail(TEXT("weapon tier"));
+                    Hero.Gear[Slot].Tier=Tier;
                     const auto Weapon=Hero.WeaponStats();
                     Hero.Gear[Slot].Loaded=Weapon.Magazine;
                     UE_LOG(LogTemp,Display,TEXT("Night rail weapon %s, lens %.2f"),Weapon.Name,Weapon.Lens);
@@ -207,6 +211,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         if(Trail)Trip.Records+=TEXT(",airborne,clearance,traction,vz,slip");
         if(Sled && FParse::Param(Cmd,TEXT("NightSlopeAudit")))Trip.Records+=TEXT(",pitch");
         if(Vault)Trip.Records+=TEXT(",shieldGap,pull,pitch");
+        if(Trip.Coverage)Trip.Records+=TEXT(",zoom,optic,aligned");
         Trip.Records+=TEXT("\n");
         ++TestStep;
     }
@@ -246,6 +251,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
         Rest=Station>=216.;
         if(Rest)Trip.LastAdvance=Trip.T;
         Hero.Pitch=-3.f;
+        FParse::Value(Cmd,TEXT("NightRailPitch="),Hero.Pitch);
         Hero.IsAiming=(Trip.Frame>=46 && Trip.Frame<93) || (Trip.Frame>=128 && Trip.Frame<157);
     }
     else if(Vault)
@@ -277,10 +283,16 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     else
     {
         Eye=Hero.CameraPoint(Look,Hero.LocalZoom);
-        if(Hero.LocalZoom>0.)MotorFov=NightHandling::AimFov(83.f,Hero.WeaponStats().Lens,Hero.LocalZoom);
+        if(Hero.LocalZoom>0.)MotorFov=NightHandling::AimFov(83.f,Hero.WeaponStats().Lens,NightHandling::LensTime(Hero.LocalZoom,Hero.HasGlass()));
     }
     // Match UpdateHiddenComponents. Its aiming guard reads sight input.
     // The projected driver uses the camera rotation after collision.
+    if(Hold && Trip.Frame==72 && FParse::Param(Cmd,TEXT("NightBoreShot")))
+    {
+        if(!Hero.ReadyToFire())return Fail(TEXT("rail shot unavailable"));
+        Hero.Trigger(true);
+        Hero.Trigger(false);
+    }
     const bool Hidden=Hero.HidesWearer(Eye,Drive?Hero.Sight():Look);
     if(Hidden && Sled && FParse::Param(Cmd,TEXT("NightSightMargin")))
     {
@@ -291,6 +303,14 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     }
     if(Trip.Coverage)
     {
+        if(Hero.ThroughGlass())
+        {
+            const auto Line=Hero.ShotLine(Look);
+            const double Gap=((Line.Start-Eye)^Look.Vector()).Size();
+            if(!Hidden || Gap>.1 || (Look.Vector()|Line.Axis)<.99999999 ||
+               (!Line.Blocked && ((Line.Start-Eye)|Line.Axis)<1.))
+                return Fail(TEXT("optical line"));
+        }
         if(!Hero.Body || !Hero.Body->Rig || Hero.Body->Skeleton().IsEmpty())return Fail(TEXT("camera subject"));
         Trip.Coverage->Measure(*Hero.Body,Look);
         // Coverage projects only the wearer's mesh, never the scene.
@@ -334,6 +354,7 @@ void ANightPilot::TestCrossing(float Dt,const FString& Course)
     }
     if(Sled && FParse::Param(Cmd,TEXT("NightSlopeAudit")))Trip.Records+=FString::Printf(TEXT(",%.5f"),Look.Pitch);
     if(Vault)Trip.Records+=FString::Printf(TEXT(",%.4f,%.4f,%.4f"),FVector::Dist2D(Feet,Trip.Shield->GetActorLocation()),Hero.PullPose(),Look.Pitch);
+    if(Trip.Coverage)Trip.Records+=FString::Printf(TEXT(",%.6f,%d,%d"),Hero.LocalZoom,int(Hero.HasGlass()),int(Hero.ThroughGlass()));
     Trip.Records+=TEXT("\n");
     if(Vitality!=Trip.Previous)
     {

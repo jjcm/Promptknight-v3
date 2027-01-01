@@ -55,7 +55,13 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-The island playtest uses `wire=17` and the Unreal handshake `0.9.0-island.3`. Removing even one waterside trunk changes subsequent obstacle and damage indices. Deploy the lobby with wire 17 support before online rollout. Wire 16 retains its own 100-seat pool. It keeps the 0.9.1 and 0.9.0 releases on wires 15 and 14 in separate 100-player pools.
+Deploy the lobby with wire 18 support before rolling out the optical sights client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
+
+| Client | Lobby wire | Unreal handshake | Compatibility boundary |
+| --- | --- | --- | --- |
+| Optical sights with waterways | 18 | `0.9.0-island.4` | Trigger input and optical launch geometry |
+| Waterways | 17 | `0.9.0-island.3` | Riverbank tree collision and damage indices |
+| Ramp and wind update | 16 | `0.9.0-island.2` | Vehicle snapshots and movement |
 
 0.9.1 uses `wire=15` and the Unreal handshake `0.9.1`. Supply selection and midair boosts changed how clients communicate with the host. The service keeps earlier versions in separate 100-fighter pools. Update everyone in your party before you queue.
 

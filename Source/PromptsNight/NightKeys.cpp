@@ -77,9 +77,36 @@ void ANightPilot::ServerControls_Implementation(bool Aim,bool Sprint,bool Walk,b
 {
     if(auto* F=Fighter())F->SetControls(Aim,Sprint,Walk,CrouchKey);
 }
-void ANightPilot::ServerAttack_Implementation(bool Pressed)
+void ANightPilot::ServerAttack(bool Pressed)
 {
-    if(auto* F=Fighter();F && (!Pressed || !F->Ride))F->Trigger(Pressed);
+    const auto* F=Fighter();
+    if(!F || !F->Gear.IsValidIndex(F->Gun))return;
+    const auto Look=GetControlRotation();
+    const auto& Slot=F->Gear[F->Gun];
+    ServerTrigger(Pressed,++FireSerial,FRotator::CompressAxisToShort(Look.Yaw),
+        FRotator::CompressAxisToShort(Look.Pitch),F->IsAiming,F->Gun,Slot.Variant,Slot.Tier);
+}
+
+void ANightPilot::ServerTrigger_Implementation(bool Pressed,uint16 Sequence,uint16 Yaw,uint16 Elevation,
+    bool Aim,int32 Weapon,int32 Model,int32 Tier)
+{
+    if(ReceivedFire && int16(Sequence-AcceptedFire)<=0)return;
+    ReceivedFire=true;
+    AcceptedFire=Sequence;
+    auto* F=Fighter();
+    if(!F)return;
+    if(!Pressed){F->Trigger(false);return;}
+    if(F->Ride || F->Gun!=Weapon || !F->Gear.IsValidIndex(Weapon) || F->Gear[Weapon].Variant!=Model ||
+       F->Gear[Weapon].Tier!=Tier || !F->Standing() || F->Helping)return;
+    // The first edge may beat a movement packet. For held fire ordinary
+    // movement continues supplying the latest accepted control rotation.
+    if(!IsLocalController())
+    {
+        const double Pitch=FRotator::NormalizeAxis(FRotator::DecompressAxisFromShort(Elevation));
+        SetControlRotation(FRotator(FMath::Clamp(Pitch,-82.,72.),FRotator::DecompressAxisFromShort(Yaw),0.));
+        F->IsAiming=Aim && !F->UsingTool() && !F->Gliding;
+    }
+    F->Trigger(true);
 }
 
 void ANightPilot::ServerUseHeld_Implementation(int32 Stack,uint16 Yaw,uint16 Elevation)
@@ -128,6 +155,7 @@ void ANightPilot::ServerSeatFire_Implementation(uint16 Ticket,uint16 Sequence,ui
 {
     auto* F=Fighter();
     if(!F || Ticket!=F->DriveTicket || !F->Passenger())return;
+    if(Ticket==LastSeatTicket && int16(Sequence-LastSeatSerial)<=0)return;
     ServerSeatLook_Implementation(Ticket,Sequence,Yaw,Elevation,Aim);
     F->Trigger(true);
 }

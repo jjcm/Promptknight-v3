@@ -298,7 +298,7 @@ void FUI::Reticle(ANightFighter* Who)
         Arc(800,450,D-11,Tint(Soft,Shade),0,1,2);
     }
     if(Who->PullProgress()>=0.f)return;
-    const double Zoom=Who->LocalZoom;
+    const bool Glass=Who->ThroughGlass();
     const auto Class=Who->WeaponStats();
     const float Hit=P.Time()-P.HitTime;
     const bool SameGun=P.Hearing.Get()==Who && Who->Gear.IsValidIndex(Who->Gun) &&
@@ -312,7 +312,54 @@ void FUI::Reticle(ANightFighter* Who)
     FRotator Look;
     P.GetPlayerViewPoint(Eye,Look);
     int RangeMetres=-1;
-    const ANightFighter* UnderAim=Who->SightTarget(Eye,Look.Vector(),RangeMetres);
+    bool Blocked=false;
+    const ANightFighter* UnderAim=Who->SightTarget(Eye,Look.Vector(),RangeMetres,Blocked);
+#if !UE_BUILD_SHIPPING
+    // Compare the actual firing event with this view's non-jittered
+    // projection. The model pose and the camera solver are not the oracle.
+    if(Glass && Who->TestLaunchAt>=0. && Who->GetWorld()->GetTimeSeconds()-Who->TestLaunchAt<.035 && Canvas.SceneView)
+    {
+        Who->TestLaunchAt=-1.;
+        const auto& Line=Who->TestLaunch;
+        const auto& Matrices=Canvas.SceneView->ViewMatrices;
+        const auto PointOnScreen=[&](double Cm)
+        {
+            const FVector Site=Line.Start+Cm*Line.Axis;
+            const auto Clip=Matrices.GetViewToClipNoAA().TransformFVector4(
+                Matrices.GetWorldToView().TransformFVector4(FVector4(Site,1.)));
+            if(Clip.W<=0.)return 1.e6;
+            return Point(Clip.X*(R-L),Clip.Y*(Y1-Y0)).Size()*.5/Clip.W;
+        };
+        UE_LOG(LogTemp,Display,TEXT("optic sample px %.5f %.5f %.5f %.5f blocked %d"),
+            PointOnScreen(100.),PointOnScreen(500.),PointOnScreen(2000.),PointOnScreen(10000.),int(Blocked));
+    }
+#endif
+    // Local sight housing. It has no scene primitive, collision or shadow.
+    if(!Tool && Class.Optic && Who->Gun!=NightRules::Sniper && Who->GlassProgress()>.24f)
+    {
+        const double Alpha=FMath::SmoothStep(.24,.79,double(Who->GlassProgress()));
+        const double Radius=(136.+(1.-Alpha)*48.)*LensScale;
+        const Point Hub=O+Point(0.,(1.-Alpha)*247.*LensScale);
+        const C Rim=Hue(0x101925,.94*Alpha);
+        for(double SignX:{-1.,1.})
+        {
+            const Point Foot=Hub+Point(SignX*Radius*.66,Radius*.77);
+            Line(Foot,Hub+Point(SignX*Radius*.77,Radius*1.72),17.*LensScale,Rim);
+            Line(Foot,Hub+Point(SignX*Radius*.77,Radius*1.72),4.*LensScale,Hue(0x506379,.69*Alpha));
+        }
+        Arc(Hub.X,Hub.Y,Radius,Rim,0.,1.,15.*LensScale);
+        Arc(Hub.X,Hub.Y,Radius-6.*LensScale,Hue(0x95e7ec,.65*Alpha),0.,1.,2.*LensScale);
+        Arc(Hub.X,Hub.Y,Radius+5.*LensScale,Hue(0x96abb9,.62*Alpha),.57,.83,2.*LensScale);
+        Line(Hub+Point(-Radius*.76,Radius*1.32),Hub+Point(Radius*.76,Radius*1.32),23.*LensScale,Rim);
+    }
+    if(Blocked)
+    {
+        for(double X:{-1.,1.})
+            Line(O+Point(X*9.,-9.),O+Point(-X*9.,9.),3.5,Sun);
+        Cut(739,475,122,30,Tint(Night,.89),5,5);
+        Text(TEXT("BLOCKED"),800,490,16,Sun,Bold,Center,104);
+        return;
+    }
     const C SightInk=UnderAim?(Who->SameSide(*UnderAim,State)?Hue(0x3aff87):Hue(0xff394c)):Paper;
     const int Target=Who->HoldingSupply()?INDEX_NONE:Who->ToolTarget();
     if(State.Island && State.Island->Architecture.IsLive(Target))
@@ -402,8 +449,8 @@ void FUI::Reticle(ANightFighter* Who)
                 Arc(O.X,O.Y,Step,Tint(SightInk,.95),A,A+.14,1.55);
             }
         }
-        const bool Lit=Class.Optic && Zoom>.75;
-        const C Dot=UnderAim?SightInk:Sea;
+        const bool Lit=Glass;
+        const C Dot=UnderAim?SightInk:Hue(0xff6158);
         if(Lit && Hit>.075f)
         {
             const double RadiusAim=FMath::Max(15.,Step+6.);

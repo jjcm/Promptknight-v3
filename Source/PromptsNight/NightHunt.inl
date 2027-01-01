@@ -204,8 +204,9 @@ static void TrackCarrier(FNightHunt& H,ANightFighter& Player,ANightMode& Mode,fl
         Scout->SetActorRotation(Scout->BotLook);
         Scout->AddMovementInput(Heading,1,true);
         int Range=0;
+        bool Blocked=false;
         if(H.Manual && Scout->Body->Rig && Scout->ReadyToFire() && Delta.Size2D()<4200 &&
-            Scout->SightTarget(Scout->AimOrigin(),Heading,Range)==&Player)Scout->Fire();
+            Scout->SightTarget(Scout->AimOrigin(),Heading,Range,Blocked)==&Player)Scout->Fire();
     }
     if(Id==1)
     {

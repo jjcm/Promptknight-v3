@@ -523,7 +523,7 @@ func TestPlatformReleases(t *testing.T) {
 
 func TestParallelClientVersions(t *testing.T) {
 	a := testServer(t)
-	versions := [...]string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", fullWire}
+	versions := [...]string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", fullWire}
 	const n = len(versions)
 	var tokens, skins [2 * n]string
 	for i := range tokens {
@@ -531,7 +531,7 @@ func TestParallelClientVersions(t *testing.T) {
 		skins[i] = a.drawKey(tokens[i])
 		a.call(200, tokens[i], "social?game=1", nil)
 	}
-	a.call(409, tokens[0], "party?game=1&wire=18", obj{"action": "queue", "skin": skins[0]})
+	a.call(409, tokens[0], "party?game=1&wire=19", obj{"action": "queue", "skin": skins[0]})
 	for i := range tokens {
 		wire := versions[i%n]
 		a.call(200, tokens[i], "party?game=1&wire="+wire, obj{"action": "queue", "skin": skins[i]})
@@ -552,6 +552,47 @@ func TestParallelClientVersions(t *testing.T) {
 			t.Fatal("incompatible native game builds put in the same room")
 		}
 		seen[first] = true
+	}
+}
+
+func TestPartyAcrossIslandWires(t *testing.T) {
+	for _, pair := range [][2]string{{"17", "18"}, {"18", "17"}} {
+		t.Run(pair[0]+"_with_"+pair[1], func(t *testing.T) {
+			a := testServer(t)
+			lead, la := a.account("Skipper")
+			guest, ga := a.account("Lookout")
+			ls, gs := a.drawKey(la), a.drawKey(ga)
+			a.call(200, la, "social?game=1", nil)
+			a.call(200, ga, "social?game=1", nil)
+			a.call(200, la, "friends", obj{"action": "add", "username": guest.Name})
+			a.call(200, ga, "friends", obj{"action": "accept", "username": lead.Name})
+			leader, member := "party?game=1&wire="+pair[0], "party?game=1&wire="+pair[1]
+			a.call(200, la, leader, obj{"action": "invite", "username": guest.Name})
+			a.call(200, ga, member, obj{"action": "accept", "username": lead.Name})
+			ready := obj{"action": "ready", "ready": true, "skin": gs}
+			queue := obj{"action": "queue", "skin": ls}
+			a.call(200, ga, member, ready)
+			rejected := a.call(409, la, leader, queue)
+			if !strings.Contains(rejected["error"].(string), "different versions") {
+				t.Fatal("mixed party needs the version hint")
+			}
+			for _, key := range []string{la, ga} {
+				state := a.call(200, key, "social?game=1", nil)
+				if state["queued"] != false || state["match"] != nil || len(state["party"].([]any)) != 2 {
+					t.Fatal("a rejected queue must preserve the party without starting a match")
+				}
+			}
+			// The guest can update and ready up without rebuilding the party.
+			a.call(200, ga, leader, ready)
+			a.call(200, la, leader, queue)
+			a.step.Add(13)
+			a.lobby.tick()
+			hostMatch := a.call(200, la, "social?game=1", nil)["match"].(obj)
+			guestMatch := a.call(200, ga, "social?game=1", nil)["match"].(obj)
+			if hostMatch["id"] != guestMatch["id"] || len(hostMatch["seats"].([]any)) != 2 {
+				t.Fatal("matching builds should queue together after readying again")
+			}
+		})
 	}
 }
 
@@ -745,7 +786,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=18"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=19"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}

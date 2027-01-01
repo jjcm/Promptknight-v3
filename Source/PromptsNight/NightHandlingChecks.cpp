@@ -34,13 +34,13 @@ bool CheckHandling()
                 for(int Step=0;Step<Hz;++Step)
                 {
                     const bool Down=Step<Hz/12 || (Step>=Hz/8 && Step<Hz/2);
-                    const float Before=NightHandling::AimFov(83.f,Stats.Lens,Zoom);
+                    const float Before=NightHandling::AimFov(83.f,Stats.Lens,NightHandling::LensTime(Zoom,Kind==Sniper || Stats.Optic));
                     const float Shade=NightHandling::ScopeShade(Zoom);
                     Zoom=NightHandling::AdvanceZoom(Zoom,Down,Dt);
                     const float NextShade=NightHandling::ScopeShade(Zoom);
                     if(Down?NextShade<Shade:NextShade>Shade)return false;
                     if((Zoom==0.f && NextShade!=0.f) || (Zoom>=NightHandling::ScopeThreshold && NextShade!=1.f))return false;
-                    const float Fov=NightHandling::AimFov(83.f,Stats.Lens,Zoom);
+                    const float Fov=NightHandling::AimFov(83.f,Stats.Lens,NightHandling::LensTime(Zoom,Kind==Sniper || Stats.Optic));
                     if(Down?Fov>Before+.0001f:Fov<Before-.0001f)return false;
                     if(Kind==Sniper && Zoom>NightHandling::ScopeThreshold &&
                         tan(Stats.Lens*PI/360.)/tan(Fov*PI/360.)<.95)return false;

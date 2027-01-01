@@ -125,7 +125,23 @@ public:
     {
         return Gear.IsValidIndex(Gun)?Profile(Gear[Gun]):NightRules::Gun(Gun);
     }
-    float ScopeProgress() const {return Gun==NightRules::Sniper && SwapAt<0 && !UsingTool()?LocalZoom:0.f;}
+    bool HasGlass() const;
+    float GlassProgress() const {return LocalZoom>0.f && HasGlass()?LocalZoom:0.f;}
+    float ScopeProgress() const {return Gun==NightRules::Sniper?GlassProgress():0.f;}
+    bool ThroughGlass() const {return GlassProgress()>NightHandling::ScopeThreshold;}
+    FVector GlassEye() const;
+    double BarrelReach() const;
+    FVector ShoulderCamera(FRotator R,float Ads) const;
+    struct FShotLine
+    {
+        FVector Eye,Start,Axis;
+        bool Blocked=false;
+    };
+    FShotLine ShotLine(FRotator Look) const;
+#if !UE_BUILD_SHIPPING
+    FShotLine TestLaunch{};
+    double TestLaunchAt=-1.;
+#endif
     bool Scoped() const {return ScopeProgress()>NightHandling::ScopeThreshold;}
     double OpticGain() const
     {
@@ -177,7 +193,7 @@ public:
     float HealPhase() const;
     float DownTime() const;
     FVector AimOrigin() const;
-    ANightFighter* SightTarget(FVector Eye,FVector Axis,int& RangeMetres) const;
+    ANightFighter* SightTarget(FVector Eye,FVector Axis,int& RangeMetres,bool& Blocked) const;
     FRotator Sight() const;
     double FollowSlide(FRotator Look,float Dt,bool Manual);
     FVector CameraPoint(FRotator R,float Ads) const;

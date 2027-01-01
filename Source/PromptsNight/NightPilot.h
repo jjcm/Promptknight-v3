@@ -240,7 +240,11 @@ public:
     UFUNCTION(Server,Unreliable) void ServerSeatLook(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Pitch,bool Aim);
     UFUNCTION(Server,Reliable) void ServerSeatFire(uint16 Ticket,uint16 Sequence,uint16 Yaw,uint16 Pitch,bool Aim);
     UFUNCTION(Server,Reliable) void ServerControls(bool Aim,bool Sprint,bool Walk,bool CrouchKey);
-    UFUNCTION(Server,Reliable) void ServerAttack(bool Pressed);
+    void ServerAttack(bool Pressed);
+    uint16 FireSerial=0,AcceptedFire=0;
+    bool ReceivedFire=false;
+    UFUNCTION(Server,Reliable) void ServerTrigger(bool Pressed,uint16 Sequence,uint16 Yaw,uint16 Elevation,
+        bool Aim,int32 Weapon,int32 Model,int32 Tier);
     UFUNCTION(Server,Reliable) void ServerUseHeld(int32 Stack,uint16 Yaw,uint16 Elevation);
     UFUNCTION(Server,Reliable) void ServerHandleSupply(ANightSupply* Item,bool Consume);
     // Until the equipped row replicates, wheel ticks start at the last

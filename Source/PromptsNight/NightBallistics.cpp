@@ -357,11 +357,54 @@ float ANightFighter::FiringCone() const
     return Spread;
 }
 
-ANightFighter* ANightFighter::SightTarget(FVector Eye,FVector Axis,int& RangeMetres) const
+ANightFighter::FShotLine ANightFighter::ShotLine(FRotator Look) const
 {
+    const FVector Eye=GlassEye(),Axis=Look.Vector();
+    const double Reach=BarrelReach();
+    const FVector Tip=Eye+Axis*Reach;
+    auto* World=GetWorld();
+    bool Blocked=false;
+    if(const auto* Mode=World->GetAuthGameMode<ANightMode>())
+    {
+        NightFlight::FVolley Check;
+        Check.Shooter=const_cast<ANightFighter*>(this);
+        Check.Vehicle=Ride;
+        Blocked=Check.Trace(*Mode,Eye,Axis,Reach).Solid;
+    }
+    else
+    {
+        FNightContact Touch;
+        Touch.Distance=Reach;
+        FCollisionQueryParams Q(SCENE_QUERY_STAT(NightBore),false,this);
+        if(Ride)Q.AddIgnoredActor(Ride);
+        Blocked=World->LineTraceTestByChannel(Eye,Tip,ECC_Visibility,Q) || NightFauna::InWay(World,Eye,Axis,Reach);
+        for(TActorIterator<ANightFighter> It(World);It && !Blocked;++It)
+        {
+            auto* Other=*It;
+            if(Other==this || (Ride && Ride==Other->Ride))continue;
+            if(NightFlight::InLane(*Other,Eye,Axis,Reach,310.))
+                Blocked=Other->Body->TraceBody(Eye,Axis,Touch);
+        }
+    }
+    // Keep first contact in front of the start, including inside the
+    // near clip plane. Even blocked shots must travel through ballistics.
+    return {Eye,Blocked?Eye:Tip,Axis,Blocked};
+}
+
+ANightFighter* ANightFighter::SightTarget(FVector Eye,FVector Axis,int& RangeMetres,bool& Blocked) const
+{
+    Blocked=false;
     RangeMetres=-1;
     if(!Armed() || !Body)return nullptr;
-    const FVector Anchor=AimOrigin();
+    const bool Glass=ThroughGlass();
+    if(Glass)
+    {
+        const auto Line=ShotLine(Axis.Rotation());
+        Blocked=Line.Blocked;
+        if(Blocked)return nullptr;
+        Eye=Line.Start;
+    }
+    const FVector Anchor=Glass?Eye:AimOrigin();
     const bool Tool=UsingTool();
     const int Model=Gear.IsValidIndex(Gun)?Gear[Gun].Variant:0;
     const double Limit=Tool?25000.:NightRules::Flight(Gun,Model).Range;
@@ -386,6 +429,7 @@ ANightFighter* ANightFighter::SightTarget(FVector Eye,FVector Axis,int& RangeMet
     const FVector Point=Eye+Axis*Surface.Distance;
     if(Surface.Distance<Limit)RangeMetres=FMath::RoundToInt(FVector::Dist(Anchor,Point)*.01);
     if(!Focus || NightFauna::InWay(World,Eye,Axis,Surface.Distance))return nullptr;
+    if(Glass)return Focus;
     // The shoulder camera can see over cover that blocks the muzzle.
     const FVector Barrel=!Tool && Body->PropId()==Gun?Body->Muzzle():Anchor;
     const FVector Shoulder=NightFlight::ShoulderAt(*this,Barrel);
@@ -429,17 +473,46 @@ void ANightFighter::Fire()
     const FVector Anchor=AimOrigin();
     const FVector Camera=Bot?Anchor:CameraPoint(Look,LocalZoom);
     FVector Axis=Look.Vector();
-    // Use the camera only to converge the muzzle. Neither this query nor
-    // the clearance test is a damage event. Even a point-blank shot flies.
-    const FVector Convergence=Burst.Trace(*Server,Camera,Axis,Burst.Path.Range).Point;
-    const FVector Barrel=Body->PropId()==Gun?Body->Muzzle():Anchor;
-    const FVector Shoulder=NightFlight::ShoulderAt(*this,Barrel);
-    const FVector ClearAxis=(Barrel-Shoulder).GetSafeNormal(SMALL_NUMBER,Axis);
-    const auto Obstacle=Burst.Trace(*Server,Shoulder,ClearAxis,FVector::Dist(Barrel,Shoulder));
-    Burst.Origin=Obstacle.Solid?Shoulder:Barrel;
-    if(Obstacle.Solid)Axis=ClearAxis;
-    else if(((Convergence-Burst.Origin)|Axis)>5.)Axis=(Convergence-Burst.Origin).GetSafeNormal();
-    const float Spread=Obstacle.Solid?0.f:FiringCone();
+    bool Blocked=false;
+    const double Align=NightHandling::Align(GlassProgress());
+    if(Align>=1.)
+    {
+        // No aiming trace to a target or dependence on the displayed prop.
+        const auto Line=ShotLine(Look);
+        Burst.Origin=Line.Start;
+        Axis=Line.Axis;
+        Blocked=Line.Blocked;
+    }
+    else
+    {
+        const FVector Convergence=Burst.Trace(*Server,Camera,Axis,Burst.Path.Range).Point;
+        FVector Barrel=Body->PropId()==Gun?Body->Muzzle():Anchor;
+        FVector Shoulder=NightFlight::ShoulderAt(*this,Barrel);
+        if(Align>0.)
+        {
+            const FVector Eye=GlassEye();
+            Barrel=FMath::Lerp(Barrel,Eye+Axis*BarrelReach(),Align);
+            Shoulder=FMath::Lerp(Shoulder,Eye,Align);
+        }
+        const FVector ClearAxis=(Barrel-Shoulder).GetSafeNormal(SMALL_NUMBER,Axis);
+        Blocked=Burst.Trace(*Server,Shoulder,ClearAxis,FVector::Dist(Barrel,Shoulder)).Solid;
+        Burst.Origin=Blocked?Shoulder:Barrel;
+        if(Blocked)Axis=ClearAxis;
+        else if(((Convergence-Burst.Origin)|Axis)>5.)Axis=(Convergence-Burst.Origin).GetSafeNormal();
+    }
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightBoreShot")))
+    {
+        const FVector ViewAxis=Look.Vector();
+        const double Gap=((Burst.Origin-Camera)^ViewAxis).Size();
+        UE_LOG(LogTemp,Display,TEXT("Rail launch gun %d eye %s start %s lateral_cm %.6f angle_deg %.6f blocked %d"),
+            Gun,*Camera.ToString(),*Burst.Origin.ToString(),Gap,
+            FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Axis|ViewAxis,-1.,1.))),int(Blocked));
+        TestLaunch={Camera,Burst.Origin,Axis,Blocked};
+        TestLaunchAt=GetWorld()->GetTimeSeconds();
+    }
+#endif
+    const float Spread=Blocked?0.f:FiringCone();
     Burst.Fan=G.Pellets>1 && Spread>0.f;
     Burst.Seed=int32(GetUniqueID()*196613U+(++Shots)*439681U);
     FRandomStream Pattern(Burst.Seed);

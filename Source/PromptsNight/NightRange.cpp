@@ -131,7 +131,7 @@ static bool Obstacles(UWorld* World,const TArray<FString>& Keys,const FString& L
                 bool OK=!Blocked && !Eye.ContainsNaN() && (!(Scope || Hit) || Hidden) && (!Open || Hidden==Scope);
                 if(Open)
                 {
-                    const V Expected=Top+V(0.,Plan.Offset,Plan.Raise)-Look.Vector()*Plan.Arm;
+                    const V Expected=Scope?Shooter->AimOrigin():Top+V(0.,Plan.Offset,Plan.Raise)-Look.Vector()*Plan.Arm;
                     OK&=(Eye-Expected).Size()<.1;
                 }
                 Pass&=OK;
@@ -236,7 +236,8 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
 {
     auto* Server=World->GetAuthGameMode<ANightMode>();
     const auto& W=Gun(Kind);
-    const bool Wall=Case==TEXT("blocked");
+    const bool NearWall=Case==TEXT("near_wall");
+    const bool Wall=NearWall || Case==TEXT("blocked");
     const bool Bot=Case==TEXT("bot");
     const bool Far=Case==TEXT("far");
     const bool Miss=Case==TEXT("miss");
@@ -258,14 +259,25 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     Target->Health=500; // allow an over-150 critical to be observed without eliminating the fixture
     Target->Shield=50;
     Server->Fighters={Shooter,Target};
-    const V Start=Shooter->Body->Muzzle();
+    const V Start=!Bot && Kind==Sniper?Shooter->AimOrigin()+RangeAxis*Shooter->BarrelReach():Shooter->Body->Muzzle();
     FNightContact Fix;
     const auto Ball=Flight(Kind,0);
     Fix.Distance=Ball.Range;
     const V From=Eye();
     bool Lock=Target->Body->TraceBody(From,RangeAxis,Fix);
     if(Lock==Miss || (Lock && Fix.Critical!=High))return false;
-    if(Wall)Screen->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    if(Wall)
+    {
+        Screen->SetWorldLocation(NearWall?From+RangeAxis*24.:Mark-RangeAxis*312.);
+        Screen->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    }
+    if(Kind==Sniper && !Bot)
+    {
+        bool Obstructed=false;
+        int Metres=-1;
+        const auto* Seen=Shooter->SightTarget(From,RangeAxis,Metres,Obstructed);
+        if(Obstructed!=NearWall || (Wall && Seen))return false;
+    }
     const V Axis=(From+RangeAxis*Fix.Distance-Start).GetSafeNormal();
     const int32 Seed=int32(Shooter->GetUniqueID()*196613U+439681U);
     FRandomStream Noise(Seed);
@@ -277,6 +289,9 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     if(Bot)Cone=FMath::Max(Kind==Shotgun?5.5f:1.23f,Cone);
     if(Kind==Shotgun)Cone=FMath::Max(W.Spread*.71f,Cone);
     const bool Fresh=FMath::IsNearlyEqual(Cone,Shooter->FiringCone(),.00001f);
+    // The server resolves simultaneous pellets together and applies
+    // integer damage at each arrival step. A shell can span two steps.
+    TMap<int,float> Arrivals;
     float Sum=0;
     int Body=0,Crit=0;
     if(!Wall)for(int I=0;I<W.Pellets;++I)
@@ -286,7 +301,8 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
         // Independent closed form sampled at the range clock. A ray from
         // the muzzle all the way to the target would miss the drop.
         bool Landed=false;
-        for(double Sec=0;Sec<Ball.Lifetime();Sec+=1./128.)
+        int Step=0;
+        for(double Sec=0;Sec<Ball.Lifetime();Sec+=1./128.,++Step)
         {
             const double At=FMath::Min(Ball.Lifetime(),Sec+1./128.);
             if(FMath::Abs(Sec*Ball.Speed-Range)>Ball.Speed/128.+610)continue;
@@ -307,7 +323,9 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
         const float Beyond=float(Contact.Distance)/W.Falloff-1.f;
         const float T=FMath::Clamp(.5f*Beyond,0.f,1.f);
         const float Drop=Kind==Shotgun?.92f*T*T*(3.f-2.f*T):FMath::Clamp(Beyond*.36f,0.f,.68f);
-        Sum+=W.Damage*Zone*(1.f-Drop)*(Bot?.79f:1.f);
+        const float Loss=W.Damage*Zone*(1.f-Drop)*(Bot?.79f:1.f);
+        Sum+=Loss;
+        Arrivals.FindOrAdd(Step)+=Loss;
     }
     Shooter->Fire();
     const double Birth=World->GetTimeSeconds();
@@ -317,7 +335,8 @@ static bool Test(UWorld* World,ANightFighter* Target,int Kind,V Focus,bool High,
     Server->AdvanceRounds(Birth+Ball.Lifetime()+.01);
     Screen->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     const int Used=W.Magazine-Shooter->Gear[Kind].Loaded;
-    const int Damage=FMath::RoundToInt(Sum);
+    int Damage=0;
+    for(const auto& Pair:Arrivals)Damage+=FMath::Max(1,FMath::RoundToInt(Pair.Value));
     const int Shield=50-Target->Shield, Health=500-Target->Health;
     const bool Precision=Case==TEXT("close") && Kind==Sniper;
     const bool Passed=Fresh && Launched && !Early && !Server->InFlight() && Used==1 && Health+Shield==Damage && Shield==FMath::Min(50,Damage) &&
@@ -374,6 +393,7 @@ bool NightChecks::FireTest(UWorld* World,const TArray<FString>& Keys,const FStri
                     Valid&=Test(World,Target,I,Focus,H!=0,TEXT("close"),CSV,Screen,Shooter);
                 Valid&=Test(World,Target,Pistol,Focus,H!=0,TEXT("bot"),CSV,Screen,Shooter);
                 Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("blocked"),CSV,Screen,Shooter);
+                Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("near_wall"),CSV,Screen,Shooter);
                 Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("miss"),CSV,Screen,Shooter);
                 Valid&=Test(World,Target,Sniper,Focus,H!=0,TEXT("far"),CSV,Screen,Shooter);
             }
