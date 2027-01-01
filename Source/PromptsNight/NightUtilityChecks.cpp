@@ -131,9 +131,28 @@ namespace
                 return Fail(TEXT("weapon reorder"));
         }
         if(Frame==125)Capture(TEXT("AmmoMoved"));
-        if(Frame==130)
+        // Select each shuffled weapon and capture its outline after the draw.
+        constexpr int Start=130,Stride=20,End=Start+Ammo*Stride;
+        if(Frame>=Start && Frame<End)
         {
-            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release, click and five ammo types"));
+            const int Row=(Frame-Start)/Stride,Tick=(Frame-Start)%Stride;
+            if(Tick==0)Pilot.SetGun(Row);
+            if(Tick==Stride-2)
+            {
+                const auto* Slot=Hero.AtKey(Row);
+                if(!Slot || Hero.ActiveRow()!=Row)return Fail(TEXT("tier selection"));
+                Capture(*FString::Printf(TEXT("Tier%d"),Slot->Tier));
+            }
+        }
+        if(Frame==End)Tap(Pilot,EKeys::F);
+        if(Frame==End+5)
+        {
+            if(!Hero.Mallet)return Fail(TEXT("hammer selection"));
+            Capture(TEXT("Hammer"));
+        }
+        if(Frame==End+10)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Hotbar passed five supplies, rapid gun draws, reorder, Tab release, click, five ammo types and rarity selection"));
             FPlatformMisc::RequestExit(false);
         }
     }

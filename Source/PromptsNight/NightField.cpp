@@ -175,14 +175,14 @@ void FUI::GunRack(ANightFighter* Who)
     const bool Utility=Who->HoldingSupply() && Who->SwingPhase()<0;
     const bool Tool=Who->UsingTool() && !Utility;
     constexpr double Edge=3.;
-    auto Outline=[&](double U,double V)
+    auto Outline=[&](double U,double V,C Border)
     {
-        Cut(U-Edge,V-Edge,84+2*Edge,81+2*Edge,Paper,7,9);
+        Cut(U-Edge,V-Edge,84+2*Edge,81+2*Edge,Border,7,9);
     };
     const double U0=X-94,V0=Y-(Tool?10.:0.);
     if(!Who->Ride)
     {
-        if(Tool)Outline(U0,V0);
+        if(Tool)Outline(U0,V0,Paper);
         Cut(U0,V0,84,81,Hue(0x152343,.94),7,7);
         HammerGlyph(*this,U0+42,V0+40,44.);
         Text(TEXT("F"),U0+13,V0+14,15,Paper,Bold,Center);
@@ -196,12 +196,12 @@ void FUI::GunRack(ANightFighter* Who)
         double U=X+J*92,V=On?Y-10:Y;
         const int Tier=Got?W->Tier:0;
         const C Label=Hue(NightRules::TierColor(Tier));
-        if(On)Outline(U,V);
+        if(On)Outline(U,V,Got?Label:Paper);
         if(W)
         {
-            // Reveal the curved base of the rarity layer inside the selection outline.
-            Cut(U,V,84,81,Label,7,7);
-            Cut(U,V,84,81-Edge,Hue(0x152343),7,7);
+            // The bottom edge becomes the full outline when equipped.
+            if(!On)Cut(U,V,84,81,Label,7,7);
+            Cut(U,V,84,On?81:81-Edge,Hue(0x152343),7,7);
             Pic(NightRules::WeaponIcon(W->Type,Tier,W->Variant),U+2,V+25,79,35,C::White);
             AmmoGlyph(W->Type,U+68,V+66,15.);
         }
