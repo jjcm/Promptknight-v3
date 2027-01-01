@@ -43,7 +43,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     auto& Net=*P.Service;
     const TCHAR* Cmd=FCommandLine::Get();
     static FString Out,Pool,Skin;
-    static int Count=0,Members=0,Step=0,LastPhase=-1;
+    static int Count=0,Members=0,Step=0,LastPhase=-1,RelayOutageMs=0;
     static double Started=FPlatformTime::Seconds(),Since=Started,At=0.,ShotAt=0.;
     static bool Selected=false,Linked=false,Verified=false,Settled=false,Steered=false;
     static int LastStatus=-1;
@@ -61,6 +61,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         FParse::Value(Cmd,TEXT("NightSkin="),Skin);
         FParse::Value(Cmd,TEXT("NightCrew="),Count);
         FParse::Value(Cmd,TEXT("NightParty="),Members);
+        if(NightRemote::LocalPort())FParse::Value(Cmd,TEXT("NightRelayOutageMs="),RelayOutageMs);
         if(!UWardrobe::IsKey(Out) || (TestMatch && (!NightRemote::Hex(Pool,32) || Count<1 || Count>NightRules::HumanSlots || Members<1 || Members>NightRules::PartySize)))
         {Fail(TEXT("invalid rehearsal configuration"));return true;}
     }
@@ -522,7 +523,14 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         if(Step==9 && Time-Since>2.5)
         {
-            if(P.Signals.Num()!=Members || !P.HasMark){Fail(TEXT("field visibility"));return true;}
+            if(P.Signals.Num()!=Members || !P.HasMark)
+            {
+                // The first interruption straddles the drop. Require all
+                // reliable markers after the relay starts accepting peers.
+                if(RelayOutageMs>0 && Time-Since<2.5+RelayOutageMs*.001)return true;
+                Fail(TEXT("field visibility"));return true;
+            }
+            if(RelayOutageMs>0)UE_LOG(LogTemp,Display,TEXT("Night recovered field markers %.3f s after ping"),Time-Since-1.45);
             Shot(TEXT("Signals"));++Step;
         }
         if(Step==10 && Time-Since>3.25)
@@ -560,6 +568,9 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(State->Phase==ENightPhase::Battle && Time-Since>.45 && Net.Slot==0)
     {
         auto* Mode=P.GetWorld()->GetAuthGameMode<ANightMode>();
+        // Keep everyone in battle while the guest recovers, before forcing
+        // the final eliminations in the local interruption exercise.
+        if(RelayOutageMs>0 && Time-Since<RelayOutageMs*.002)return true;
         if(!Mode || Mode->Pilots.Num()!=Count){Fail(TEXT("incomplete authority roster"));return true;}
         if(!Verified)
         {

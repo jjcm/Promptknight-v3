@@ -55,7 +55,11 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-0.8.9 uses `wire=13` and the Unreal handshake `0.8.9`. The server must accept wire 13 before rollout. Each player in a match needs the same collision surface, chest sites and zipline paths. Both 12 and 13 still seat 100 fighters in separate pools.
+0.9.0 uses `wire=14` and the Unreal handshake `0.9.0`. The service supports both 0.8.9 and 0.9.0 with separate 100-fighter pools. Update everyone in your party before you queue. The routes, collision surface and shotgun effects changed together.
+
+If an established relay connection drops, keep the game open. The client tries to reclaim its seat for up to 17 seconds. When the host is reconnecting, the lobby reports `hostAway` to the other players. A host who quits or exits the game entirely can’t resume that match.
+
+To check a temporary outage on a local relay, run `.venv/bin/python -Bu Server/ops/playtest.py recovery --loopback --clients 4 --party 4 --render 0 --interrupt-relay`. The test interrupts the host first, then a teammate, and verifies both seats reconnect and finish. The default outage is 1.3 seconds per seat. Add `--relay-outage-ms 8000` for a longer interruption after the squad drop. In the four-client loopback run, each interrupted seat reconnected on its seventh attempt and all four clients finished. The two uninterrupted players kept their connections.
 
 0.8.8 uses `wire=12` and the Unreal handshake `0.8.8`. Both halves of a match must agree on inventory, wildlife, new terrain and shared rescue progress. Earlier clients still match within their own version.
 

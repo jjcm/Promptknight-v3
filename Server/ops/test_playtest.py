@@ -181,6 +181,20 @@ class RoadChecks(unittest.TestCase):
                 playtest.cli(args)
 
 
+class InterruptionChecks(unittest.TestCase):
+    def test_outages_only_run_on_disposable_relays(self):
+        flags = ['recovery', '--loopback', '--interrupt-relay']
+        self.assertEqual(playtest.cli(flags).relay_outage_ms, 1300)
+        for duration in (1, 8000, 15000):
+            opts = playtest.cli(flags + ['--relay-outage-ms', str(duration)])
+            self.assertEqual(opts.relay_outage_ms, duration)
+        for args in (flags + ['--relay-outage-ms', '0'], flags + ['--relay-outage-ms', '15001'],
+                     flags + ['--clients', '1', '--party', '1'], flags[:-1] + ['--relay-outage-ms', '500'],
+                     ['recovery', '--interrupt-relay', '--relay-outage-ms', '500']):
+            with self.subTest(args=args), patch('sys.stderr'), self.assertRaises(SystemExit):
+                playtest.cli(args)
+
+
 class PartyChecks(unittest.TestCase):
     def test_match_slots_start_together_inside_the_queue_window(self):
         self.assertEqual(playtest.launch_gap(4, 0), 1.25)

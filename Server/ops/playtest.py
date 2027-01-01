@@ -72,6 +72,7 @@ def version_of(app):
 def cli(argv=None):
     parser=argparse.ArgumentParser()
     parser.add_argument('tag')
+    parser.add_argument('--relay-outage-ms',type=int,help="Reject new connections for 1–15000 ms after each local interruption (default 1300)")
     parser.add_argument('--interrupt-relay',action='store_true',help="Disconnect host and guest in succession during isolated play, then require both to recover")
     parser.add_argument('--loopback',action='store_true',help="Run a disposable local service with synthetic accounts and no production connections")
     parser.add_argument('--clients',type=int,default=2,choices=range(1,101))
@@ -179,6 +180,9 @@ def cli(argv=None):
     if args.medic or args.retire:assert args.mode=='online' and args.clients==args.party==2
     if args.interrupt_relay and not (args.loopback and args.mode=='online' and args.clients>=2):
         parser.error('--interrupt-relay needs a loopback match with two or more clients')
+    if args.relay_outage_ms is not None and not (args.interrupt_relay and 1<=args.relay_outage_ms<=15000):
+        parser.error('--relay-outage-ms requires --interrupt-relay and 1 to 15000 milliseconds')
+    if args.interrupt_relay and args.relay_outage_ms is None:args.relay_outage_ms=1300
     if args.retire:assert not any((args.medic,args.closing,args.fast_return,args.report))
     assert re.fullmatch('[a-z0-9_]{1,22}',args.tag) and re.fullmatch('[a-z0-9_]{1,40}',args.skin)
     assert args.mode=='online' or args.clients==1
@@ -411,6 +415,7 @@ def run_game(opts,dest,accounts):
                 if opts.keep_lobby_bodies:command.append('-NightKeepLobbyBodies')
             if opts.insights and i<opts.render and i not in opts.remotes:
                 command.extend(['-trace=cpu,frame,bookmark,gpu',f'-tracefile={home}/profile.utrace'])
+            if opts.interrupt_relay:command.append('-NightRelayOutageMs='+str(opts.relay_outage_ms))
             if opts.weapon_check:command.append('-NightWeaponCheck')
             if opts.update_party:command.extend(['-NightPatchPreview','-NightUpdateParty='+opts.update_party])
             if opts.inbox:command.append('-NightInboxCheck')
@@ -489,8 +494,6 @@ def run_game(opts,dest,accounts):
                 assert 'Night online profile verified' in raw
                 print('Profile approved and loaded',i,flush=True)
                 continue
-            if opts.interrupt_relay and any(f'Night relay authorized slot {slot} of' in raw for slot in (0,1)):
-                assert raw.count("Night relay resumed slot ")==1,"Failed to recover a dropped seat"
             assert 'Night online rehearsal completed' in raw
             if opts.fast_return:assert 'completed with instant return' in raw
             assert 'Night online verified' in raw
@@ -507,6 +510,13 @@ def run_game(opts,dest,accounts):
             assert packets and (opts.clients==1 or min(int(packets[2]),int(packets[3]))>35)
             row=dict(slot=int(packets[1]),partyPins=int(markers[0]),gamePins=int(markers[1]),rank=rank,
                 sent=int(packets[2]),received=int(packets[3]),eliminations=match['eliminations'],signature=hashlib.sha256(out.read_bytes()).hexdigest())
+            if opts.interrupt_relay:
+                resumed=re.findall(r'Night relay resumed slot (\d+) on attempt (\d+)',raw)
+                assert [int(s) for s,_ in resumed]==([row['slot']] if row['slot']<2 else []), "Incorrect seat recovery"
+                if resumed:row['resumeAttempts']=int(resumed[0][1])
+                marker=re.search(r'Night recovered field markers ([0-9.]+) s after ping',raw)
+                assert marker,"Missing marker receipt"
+                row['markersObservedSeconds']=float(marker[1])
             if opts.peer_app:
                 row['build']=version_of(build_for(opts,i))
             if opts.remotes:
@@ -596,6 +606,9 @@ def run_game(opts,dest,accounts):
                 if opts.windows_stage:scope.append("Windows runs headless under Wine.")
                 if opts.linux_stage:scope.append("Linux runs headless on the Linux builder.")
                 result['scope']=" ".join(scope)
+            if opts.interrupt_relay:
+                assert {x['slot'] for x in summary if x.get('resumeAttempts')}=={0,1}
+                result['outagePerSeatMs']=opts.relay_outage_ms
             (dest/'verified.json').write_text(json.dumps(result,indent=2)+'\n')
     finally:
         for proc,out,token,code,s in entries:

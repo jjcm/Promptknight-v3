@@ -32,6 +32,7 @@ def run(driver,opts):
         proc=subprocess.Popen([str(executable),"-test.run=^TestLocalRehearsal$"],stdin=subprocess.PIPE,
                               cwd=base,env={"PK_LOCAL_PLAYTEST":str(size),"TMPDIR":str(base),
                                             "PK_INTERRUPT_RELAY":"1" if opts.interrupt_relay else "",
+                                            "PK_RELAY_OUTAGE_MS":str(opts.relay_outage_ms) if opts.interrupt_relay else "",
                                             "PK_CHECK_TRIAL":str(smoke.ROOT/"Content") if opts.imperfect_trial else "",
                                             "PK_CHECK_WEAPONS":"1" if opts.weapon_check else ""})
         try:

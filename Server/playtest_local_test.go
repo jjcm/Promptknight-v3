@@ -52,6 +52,14 @@ func TestLocalRehearsal(t *testing.T) {
 	}
 	var unavailableUntil atomic.Int64
 	interrupt := os.Getenv("PK_INTERRUPT_RELAY") == "1"
+	outage := 1300 * time.Millisecond
+	if raw := os.Getenv("PK_RELAY_OUTAGE_MS"); raw != "" {
+		ms, err := strconv.Atoi(raw)
+		if err != nil || ms < 1 || ms > 15000 || !interrupt {
+			t.Fatal("invalid loopback relay outage")
+		}
+		outage = time.Duration(ms) * time.Millisecond
+	}
 	nextSeat := 0
 	nextDrop := time.Time{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -120,16 +128,23 @@ func TestLocalRehearsal(t *testing.T) {
 						continue
 					}
 					if nextDrop.IsZero() {
-						nextDrop = now.Add(9 * time.Second)
+						// Keep the short regression on the countdown. Longer outages
+						// begin after all four drop markers have been exchanged.
+						delay := 9 * time.Second
+						if outage > 1300*time.Millisecond {
+							delay = 21 * time.Second
+						}
+						nextDrop = now.Add(delay)
 					}
 					if !now.Before(nextDrop) {
-						// Exceed one backoff step. Verify a new socket can still
-						// present the ticket after an unsuccessful upgrade.
-						unavailableUntil.Store(now.Add(1300 * time.Millisecond).UnixMilli())
+						// Reject new handshakes, leaving the other players connected.
+						// Start at cancellation even if a busy runner delayed this tick.
+						start := time.Now()
+						unavailableUntil.Store(start.Add(outage).UnixMilli())
 						m.peers[nextSeat].cancel()
-						println("Local relay interruption, seat", nextSeat)
+						println("Local relay interruption, seat", nextSeat, "unavailable ms", outage.Milliseconds())
 						nextSeat++
-						nextDrop = now.Add(6 * time.Second)
+						nextDrop = start.Add(max(6*time.Second, outage+3*time.Second))
 						break
 					}
 				}
