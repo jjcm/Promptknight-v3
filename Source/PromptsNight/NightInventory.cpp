@@ -448,7 +448,7 @@ void FUI::Inventory(const ANightFighter& Who)
 
     const auto& Bag=*Who.AtKey(Preview);
     const int Model=Bag.Variant;
-    const auto& Arm=NightRules::Gun(Bag.Type,Model);
+    const auto Arm=Who.Profile(Bag);
     const C Rank=Hue(NightRules::TierColor(Bag.Tier));
     Fade(A,119,261,117,Tint(Rank,.13),Tint(Rank,0.),true);
     Pic(NightRules::WeaponIcon(Bag.Type,Bag.Tier,Model),A+5,123,250,109);
@@ -469,7 +469,7 @@ void FUI::Inventory(const ANightFighter& Who)
         A,331,17,Soft,Bold,Left,180);
     for(int J=0;J<Count;++J)
     {
-        Guns[J]=NightRules::RankedGun(Bag.Type,Bag.Tier,J);
+        Guns[J]=J==Model?Arm:NightRules::RankedGun(Bag.Type,Bag.Tier,J);
         const double At=A+190.+Col*J;
         if(J==Model)Box(At+3.,309.,Col-6.,311.,Tint(Lime,.086),8);
         Text(Guns[J].Name,At+Col*.5,331,20,J==Model?Lime:Paper,Bold,Center,Col-12.);

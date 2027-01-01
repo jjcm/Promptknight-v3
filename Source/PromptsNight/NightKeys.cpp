@@ -128,6 +128,7 @@ void ANightPilot::Interact()
         if(!HasAuthority())F->EndCable(ECableExit::Jump);
     }
     else if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
+    else if(const int Prize=F->NearbyPrize();Prize>0)ServerAction(NightKeys::ClaimPrize,Prize);
     else if(const FNightUse Use(*F);Use.Patient || Use.Van)
     {
         if(AidSubject.IsValid())return;
@@ -221,6 +222,11 @@ void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
     if(F->HandsBusy())return;
     switch(Action)
     {
+        case NightKeys::ClaimPrize:
+            if(auto* State=GetWorld()->GetGameState<ANightState>();State && Value>0 && Value==F->NearbyPrize())
+                for(ANightFighter* Boss:State->Guardians)
+                    if(IsValid(Boss) && Boss->Guardian==Value){F->ReceivePrize(*Boss);break;}
+            break;
         case NightKeys::Take:
             if(const FNightUse Use(*F);Use.Chest)Use.Chest->Open(F);
             else if(Use.Action)Use.Action->Use(*F);

@@ -19,6 +19,7 @@ struct FNightSalvage
     UPROPERTY() int8 AmmoFor=-1;
     UPROPERTY() uint8 Tier=0;
     UPROPERTY() uint8 Variant=0;
+    UPROPERTY() int Signature=0;
     bool Recovered() const { return Loaded>=0; }
     int Rounds() const { return Loaded+Reserve; }
 };

@@ -1,3 +1,18 @@
+struct FPost { const TCHAR *Name,*Charm; int Region,Kind,Life; };
+static const FPost& HuntPost(int Id)
+{
+    using namespace NightRules;
+    static const FPost Posts[]={
+            {TEXT("Ranger"),TEXT("Owl"),2,Sniper,2300},
+            {TEXT("Outrider"),TEXT("Hare"),5,SMG,2300},
+            {TEXT("Warden"),TEXT("Tortoise"),1,Shotgun,2700},
+            {TEXT("Captain"),TEXT("Stag"),6,Pistol,2400},
+            {TEXT("Ascendant"),TEXT("Crane"),0,Rifle,2400},
+            {TEXT("Signal Chief"),TEXT("Stealth"),3,SMG,2100},
+            {TEXT("Watch Officer"),TEXT("Stealth"),4,Rifle,2100}};
+    return Posts[Id-1];
+}
+
 // Coordinates are local to the island root, like the other landscape meshes.
 static void RelayDish(ANightIsland& Island,FVector At,bool West)
 {
@@ -101,32 +116,8 @@ static FVector HuntSite(UWorld* World,int Region,int Key,bool Relay)
     return End;
 }
 
-static bool SpawnGuardian(ANightMode& Mode,FNightHunt& H)
+static void TrailJets(FNightHunt& H,ANightFighter* Enemy)
 {
-    FActorSpawnParameters Params;
-    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    auto* Enemy=Mode.GetWorld()->SpawnActor<ANightFighter>(H.Home+FVector(0,0,H.Stealth()?5800.:0.),FRotator(0,180,0),Params);
-    if(!Enemy)return false;
-    const auto& Stock=UWardrobe::Starters();
-    Enemy->Enter(FString::Printf(TEXT("guardian%d"),H.Id),H.Name,Stock[H.Id%Stock.Num()],true,473+H.Id);
-    Enemy->Guardian=H.Id;
-    if(!FParse::Param(FCommandLine::Get(),TEXT("NightLifeSize")))
-        Enemy->Body->SetRelativeScale3D(FVector(1.25));
-    Enemy->Gliding=false;
-    Enemy->Mallet=false;
-    Enemy->Gun=H.Kind;
-    Enemy->Health=H.Power;
-    Enemy->Shield=0;
-    auto& S=Enemy->Gear[H.Kind];
-    S.Equipped=true;S.Tier=NightRules::MaxTier;S.Signature=H.Id;S.Spare=160;
-    S.Loaded=Enemy->WeaponStats().Magazine;
-    H.Prize=Enemy->WeaponStats().Name;
-    H.Boss=Enemy;
-    Mode.Fighters.Add(Enemy);
-    if(H.Stealth())
-    {
-        H.Flight=0;Enemy->Arriving=true;
-        Enemy->GetCharacterMovement()->DisableMovement();
         if(FApp::CanEverRender())
         {
             Reef::FReefMesh Jets;
@@ -145,13 +136,28 @@ static bool SpawnGuardian(ANightMode& Mode,FNightHunt& H)
             }
             H.Exhaust=Jets.Render(Enemy->GetRootComponent(),TEXT("Enamel"),false);
         }
-    }
-    return true;
 }
 
-static void Descend(FNightHunt& H,ANightMode& Mode,float Dt)
+static void LandingRing(FNightHunt& H,ANightFighter* Boss)
 {
-    auto* Boss=H.Boss.Get();
+    if(FApp::CanEverRender())
+    {
+        Reef::FReefMesh Ring;
+        Ring.Hoop(FVector::ZeroVector,980,17,Reef::FPaint(0x62eaff,.3f,0,3));
+        Ring.Hoop(FVector::ZeroVector,895,6,Reef::FPaint(0xeaffff,.3f,0,2));
+        H.Wave=Ring.Render(Boss->GetRootComponent(),TEXT("Enamel"),false);
+        if(auto* Wave=H.Wave.Get())
+        {
+            Wave->SetAbsolute(true,true,true);
+            Wave->SetWorldLocation(H.Home-FVector(0,0,58));
+            Wave->SetWorldScale3D(FVector(.08,.08,1));
+            H.Impact=0;
+        }
+    }
+}
+
+static void AnimateRing(FNightHunt& H,float Dt)
+{
     if(auto* Wave=H.Wave.Get())
     {
         H.Impact+=Dt;
@@ -159,6 +165,45 @@ static void Descend(FNightHunt& H,ANightMode& Mode,float Dt)
         Wave->SetWorldScale3D(FVector(.08+.92*U,.08+.92*U,1.-U));
         if(U>=1.){Wave->DestroyComponent();H.Wave.Reset();}
     }
+}
+
+static bool SpawnGuardian(ANightMode& Mode,FNightHunt& H)
+{
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Enemy=Mode.GetWorld()->SpawnActor<ANightFighter>(H.Home+FVector(0,0,H.Stealth()?5800.:0.),FRotator(0,180,0),Params);
+    if(!Enemy)return false;
+    const auto& Stock=UWardrobe::Starters();
+    Enemy->Enter(FString::Printf(TEXT("guardian%d"),H.Id),H.Name,Stock[H.Id%Stock.Num()],true,473+H.Id);
+    Enemy->Guardian=H.Id;
+    #if !UE_BUILD_SHIPPING
+    if(!FParse::Param(FCommandLine::Get(),TEXT("NightLifeSize")))
+#endif
+        Enemy->Body->SetRelativeScale3D(FVector(1.25));
+    Enemy->Gliding=false;
+    Enemy->Mallet=false;
+    Enemy->Gun=H.Kind;
+    Enemy->Health=H.Power;
+    Enemy->Shield=0;
+    auto& S=Enemy->Gear[H.Kind];
+    S.Equipped=true;S.Tier=NightRules::MaxTier;S.Signature=H.Id;S.Spare=160;
+    S.Loaded=Enemy->WeaponStats().Magazine;
+    H.Prize=Enemy->WeaponStats().Name;
+    H.Boss=Enemy;
+    Mode.Fighters.Add(Enemy);
+    if(H.Stealth())
+    {
+        H.Flight=0;Enemy->Arriving=true;
+        Enemy->GetCharacterMovement()->DisableMovement();
+        TrailJets(H,Enemy);
+    }
+    return true;
+}
+
+static void Descend(FNightHunt& H,ANightMode& Mode,float Dt)
+{
+    auto* Boss=H.Boss.Get();
+    AnimateRing(H,Dt);
     if(!Boss || H.Flight<0)return;
     if(H.Probe && H.Flight==0)
     {
@@ -182,26 +227,14 @@ static void Descend(FNightHunt& H,ANightMode& Mode,float Dt)
         Boss->Hurt(10,nullptr,NightRules::Rifle);
         UE_LOG(LogTemp,Display,TEXT("Arrival active hp=%d shots=%d"),Boss->Health,H.Shots);
     }
-    if(FApp::CanEverRender())
-    {
-        Reef::FReefMesh Ring;
-        Ring.Hoop(FVector::ZeroVector,980,17,Reef::FPaint(0x62eaff,.3f,0,3));
-        Ring.Hoop(FVector::ZeroVector,895,6,Reef::FPaint(0xeaffff,.3f,0,2));
-        H.Wave=Ring.Render(Boss->GetRootComponent(),TEXT("Enamel"),false);
-        if(auto* Wave=H.Wave.Get())
-        {
-            Wave->SetAbsolute(true,true,true);
-            Wave->SetWorldLocation(H.Home-FVector(0,0,58));
-            Wave->SetWorldScale3D(FVector(.08,.08,1));
-            H.Impact=0;
-        }
-    }
+    LandingRing(H,Boss);
     ANightBounce::Push(*Mode.GetWorld(),H.Home,Boss,true);
     H.Action.Empty();
     UE_LOG(LogTemp,Display,TEXT("Hunt landed %d"),H.Id);
 }
 
 
+#if !UE_BUILD_SHIPPING
 static void TrackCarrier(FNightHunt& H,ANightFighter& Player,ANightMode& Mode,float T,float Dt)
 {
     const auto Here=Player.GetActorLocation();
@@ -241,6 +274,7 @@ static void TrackCarrier(FNightHunt& H,ANightFighter& Player,ANightMode& Mode,fl
     }
 }
 
+#endif
 static void FightGuardian(FNightHunt& H,ANightFighter& Player)
 {
     auto* B=H.Boss.Get();
@@ -271,6 +305,7 @@ static void FightGuardian(FNightHunt& H,ANightFighter& Player)
     }
 }
 
+#if !UE_BUILD_SHIPPING
 // Optional solo QA trial. Form two temporary parties only once both stars
 // become public. They retain their current inventory and normal combat AI.
 static void OrderRelay(const TSharedPtr<FNightHunt>& Site,ANightMode& Mode)
@@ -330,6 +365,7 @@ static void OrderRelay(const TSharedPtr<FNightHunt>& Site,ANightMode& Mode)
     }
 }
 
+#endif
 static void FieldTrial(FNightHunt& H,ANightMode& Mode,float Dt)
 {
     auto* B=H.Boss.Get();
@@ -338,7 +374,7 @@ static void FieldTrial(FNightHunt& H,ANightMode& Mode,float Dt)
     double Range=6500;
     for(const auto& Candidate:Mode.Fighters)
     {
-        if(!IsValid(Candidate) || Candidate->Guardian || !Candidate->Standing() || Candidate->Gliding)continue;
+        if(!IsValid(Candidate) || Candidate->IsHidden() || Candidate->Guardian || !Candidate->Standing() || Candidate->Gliding)continue;
         const double D=FVector::Dist(Candidate->GetActorLocation(),B->GetActorLocation());
         if(D>=Range)continue;
         if(Mode.GetWorld()->LineTraceTestByChannel(B->AimOrigin(),Candidate->AimOrigin(),ECC_Visibility,
@@ -351,22 +387,14 @@ static void FieldTrial(FNightHunt& H,ANightMode& Mode,float Dt)
     FightGuardian(H,*Target);
 }
 
-static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,int Id,float Dt,
-    TFunctionRef<void(const TCHAR*)> Capture,bool Field=false)
+#if !UE_BUILD_SHIPPING
+void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,int Id,float Dt,
+    TFunctionRef<void(const TCHAR*)> Capture,bool Field)
 {
     using namespace NightRules;
     auto* World=Player.GetWorld();
     if(!Player.Hunt)
     {
-        struct FPost { const TCHAR *Name,*Charm; int Region,Kind,Life; };
-        static const FPost Posts[]={
-            {TEXT("Ranger"),TEXT("Owl"),2,Sniper,2300},
-            {TEXT("Outrider"),TEXT("Hare"),5,SMG,2300},
-            {TEXT("Warden"),TEXT("Tortoise"),1,Shotgun,2700},
-            {TEXT("Captain"),TEXT("Stag"),6,Pistol,2400},
-            {TEXT("Ascendant"),TEXT("Crane"),0,Rifle,2400},
-            {TEXT("Signal Chief"),TEXT("Stealth"),3,SMG,2100},
-            {TEXT("Watch Officer"),TEXT("Stealth"),4,Rifle,2100}};
         Player.Hunt=MakeShared<FNightHunt>();
         auto& Round=*Player.Hunt;
         TArray<FVector> Pool;
@@ -402,7 +430,7 @@ static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,i
         for(int Site=0;Site<5;++Site)
         {
             Id=Site<3?Draw[Site]:Site+3;
-            const auto& Post=Posts[Id-1];
+            const auto& Post=HuntPost(Id);
             const int Region=Site<3?Post.Region:Draw[Site];
             const auto End=Site<3?HuntSite(World,Region,Id,false):Pool[Region];
             if(End.IsZero()){FPlatformMisc::RequestExitWithStatus(false,8);return;}
@@ -669,3 +697,5 @@ static void HuntStep(ANightPilot& Pilot,ANightFighter& Player,ANightMode& Mode,i
         FPlatformMisc::RequestExit(false);
     }
 }
+
+#endif

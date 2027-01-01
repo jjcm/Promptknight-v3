@@ -222,7 +222,7 @@ bool NightTestSession(ANightPilot& Pilot,const FString& Name,float Dt);
 #include "ReefGeometry.h"
 #include "Components/BoxComponent.h"
 #include "ProceduralMeshComponent.h"
-#include "NightHunt.inl"
+
 
 void ANightPilot::Exercise(float Dt)
 {
@@ -1763,8 +1763,186 @@ void ANightPilot::Exercise(float Dt)
         if(DepartAt==TEXT("board") && !Leaving && Match->Roster.Num()==Crew-1 && SentRetry)Crew--;
         if(Scenario==TEXT("host") && (Match->Roster.Num()<FMath::Clamp(Crew,2,NightRules::HumanSlots) || !ReadyToStart()))return;
         if(Scenario==TEXT("guest") && !Match->FindSeat(Book->PlayerId))return;
+        if(IsHost() && Book->Temporary && FParse::Param(FCommandLine::Get(),TEXT("NightCrewHunt")))
+        {
+            auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+            for(ANightPilot* P:GM->Pilots)P->SquadId=1;
+            GM->Roster();
+        }
         Ready();
         TestStep++;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewHunt")) && Book->Temporary &&
+        (Scenario==TEXT("host") || Scenario==TEXT("guest")))
+    {
+        static double FinishAt=0;
+        if(FinishAt>0)
+        {
+            if(FPlatformTime::Seconds()>=FinishAt)FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if(!F || Match->Phase!=ENightPhase::Battle || Match->Roster.Num()!=2)return;
+        const bool Server=IsHost();
+        auto* GM=GetWorld()->GetAuthGameMode<ANightMode>();
+        static float Begin=-1,Launch=-1,Clear=-1,Win=-1;
+        static bool Tossed=false,Protected=false,Attacking=false,AskedForPrize=false,Air=false;
+        static int Job=6;
+        FParse::Value(FCommandLine::Get(),TEXT("NightPost="),Job);
+        auto Fail=[](const TCHAR* Why)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Hunt crew failed %s"),Why);
+            FPlatformMisc::RequestExitWithStatus(false,21);
+        };
+        if(Begin<0)
+        {
+            if(Match->Guardians.Num()!=3 || Match->DishSites.Num()!=8 || !Match->Squad(Match->Roster[0].User,Match->Roster[1].User))return;
+            Begin=Time();
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew roster three bosses eight dishes team=%d alive=%d"),int(Match->Roster[0].Team),Match->Alive);
+            if(Server)
+            {
+                // Give the pair a fixed combat loadout. Leave contestants and AI active.
+                for(ANightPilot* P:GM->Pilots)
+                {
+                    auto* Hero=P->Fighter();
+                    Hero->Gliding=false;
+                    Hero->GetCharacterMovement()->StopMovementImmediately();
+                    Hero->GetCharacterMovement()->GravityScale=1.31;
+                    Hero->SetActorLocation(ANightIsland::At(7521,264+(Hero==F?245:0),100),false,nullptr,ETeleportType::TeleportPhysics);
+                    Hero->Health=100;Hero->Shield=100;
+                    Hero->Gun=NightRules::Rifle;Hero->Mallet=false;
+                    auto& Gun=Hero->Gear[Hero->Gun];
+                    Gun.Equipped=true;Gun.Tier=4;Gun.Loaded=Hero->WeaponStats().Magazine;Gun.Spare=300;
+                    if(Hero!=F)Hero->FruitBag={FNightFruit::BounceFlag+16,FNightFruit::BounceFlag+32,FNightFruit::BounceFlag+48};
+                    Hero->SyncStacks();
+                    Hero->ForceNetUpdate();
+                }
+            }
+        }
+        if(Time()-Begin>65)return Fail(TEXT("deadline"));
+        if(Launch<0)
+        {
+            SetControlRotation(FRotator(-80,0,0));
+            if(!Server && !Tossed && F->SupplyAt(4)==-3 && Time()-Begin>1.8f)
+            {
+                ServerAction(NightKeys::UseRow,4);
+                Tossed=true;
+                UE_LOG(LogTemp,Display,TEXT("Hunt crew guest threw"));
+            }
+            if(F->CableJump && !Protected)
+            {
+                Protected=true;
+                UE_LOG(LogTemp,Display,TEXT("Hunt crew launch hp=%d shield=%d"),F->Health,F->Shield);
+                Capture(TEXT("Launch"));
+            }
+            if(!Protected || F->CableJump || !F->GetCharacterMovement()->IsMovingOnGround())return;
+            if(F->Health!=100 || F->Shield!=100 || (!Server && F->SupplyAt(4)!=-2))return Fail(TEXT("launch damage or count"));
+            Launch=Time();
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew landed hp=%d berries=%d"),F->Health,F->FruitBag.Num());
+        }
+        if(Server && Clear<0 && Time()-Launch>1.5f)
+        {
+            if(!GM->Encounters)return Fail(TEXT("no encounter"));
+            for(auto& Site:GM->Encounters->Sites)if(Site->Id==Job)
+            {
+                for(ANightPilot* P:GM->Pilots)
+                {
+                    auto* Hero=P->Fighter();
+                    const FVector Point=Site->Home+FVector(Hero==F?-1450:1350,Hero==F?0:275,0);
+                    Hero->SetActorLocation(ANightIsland::At(Point.X,Point.Y,100),false,nullptr,ETeleportType::TeleportPhysics);
+                    Hero->GetCharacterMovement()->StopMovementImmediately();
+                    Hero->ForceNetUpdate();
+                }
+                Clear=Time();
+            }
+            if(Clear<0)return Fail(TEXT("missing draw"));
+            if(Job<6)return;
+            const float Close=NightRules::Tide(0,Match->Seed).UntilClosed;
+            Match->BattleStart=float(Match->GetServerWorldTimeSeconds())-(Close-2.f)/Match->Tempo;
+            Match->ForceNetUpdate();
+        }
+        if(Match->Guardians.Num()!=(Job>=6?5:3))return;
+        ANightFighter* B=nullptr;
+        for(ANightFighter* A:Match->Guardians)if(IsValid(A) && A->Guardian==Job)B=A;
+        if(!B)return;
+        if(B->Arriving)
+        {
+            SetControlRotation((B->GetActorLocation()-F->AimOrigin()).Rotation());
+            if(Match->Circle().Stage<2)return;
+            if(!Air)
+            {
+                Air=true;
+                UE_LOG(LogTemp,Display,TEXT("Hunt crew descent stage=%d hp=%d"),Match->Circle().Stage,B->Health);
+                Capture(TEXT("Approach"));
+            }
+            return;
+        }
+        if(Job<6 && (Time()-Launch<1.5f || FVector::Dist2D(B->GetActorLocation(),F->GetActorLocation())>5000))return;
+        if(Job>=6 && (!Air || Match->Circle().Stage<2))return Fail(TEXT("arrival"));
+        if(B->Alive())
+        {
+            if(!B->Body->Rig)return;
+            const FVector Eye=F->CameraPoint(F->Sight(),F->LocalZoom);
+            SetControlRotation((B->Body->CenterMass()-Eye).Rotation());
+            if(!Attacking)
+            {
+                ServerControls(true,false,false,false);
+                ServerAttack(true);
+                Attacking=true;
+                UE_LOG(LogTemp,Display,TEXT("Hunt crew firing hp=%d"),B->Health);
+            }
+            if(!F->Gear[NightRules::Rifle].Loaded && F->ReloadAt<0)
+                ServerAction(NightKeys::Reload,0);
+            return;
+        }
+        if(Attacking)
+        {
+            ServerAttack(false);
+            ServerControls(false,false,false,false);
+            Attacking=false;
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew down alive=%d"),Match->Alive);
+            if(Server)
+            {
+                for(ANightPilot* P:GM->Pilots)
+                {
+                    auto* Hero=P->Fighter();
+                    UE_LOG(LogTemp,Display,TEXT("Hunt crew contribution shots=%d damage=%d"),Hero->Performance.Shots,Hero->Performance.Damage);
+                    if(!Hero->Performance.Damage)return Fail(TEXT("no contribution"));
+                }
+            }
+        }
+        if(!Server && !B->PrizeTaken)
+        {
+            const auto Dir=B->GetActorLocation()-F->GetActorLocation();
+            SetControlRotation(Dir.Rotation());
+            if(Dir.Size2D()>150)F->AddMovementInput(Dir.GetSafeNormal2D(),1,true);
+            if(F->NearbyPrize()==Job && !AskedForPrize)
+            {
+                ServerAction(NightKeys::ClaimPrize,Job);
+                ServerAction(NightKeys::ClaimPrize,Job);
+                AskedForPrize=true;
+            }
+            return;
+        }
+        if(!B->PrizeTaken)return;
+        if(Server)
+        {
+            if(F->Relic || !F->FruitBag.IsEmpty())return Fail(TEXT("wrong recipient"));
+            for(ANightPilot* P:GM->Pilots)if(P!=this && P->Fighter()->Relic!=Job)return Fail(TEXT("recipient"));
+        }
+        else
+        {
+            if(F->Relic!=Job || F->Gear[B->Gun].Signature!=Job || !F->Hunt || !F->Hunt->Carrier)return;
+            InputMap=true;
+        }
+        if(Win<0)Win=Time();
+        if(Time()-Win>(Job>=6?1.f:11.f))
+        {
+            if(Match->RelicSignals.IsEmpty()!=(Job>=6))return Fail(TEXT("carrier broadcast"));
+            UE_LOG(LogTemp,Display,TEXT("Hunt crew passed %s post=%d relic=%d"),Server?TEXT("host"):TEXT("guest"),Job,F->Relic);
+            FinishAt=FPlatformTime::Seconds()+(Server?3.:.5);
+        }
+        else if(!Server && Time()-Win>.45f && Time()-Win<.49f)Capture(TEXT("Forecast"));
+        return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("NightCrewEvents")) && Book->Temporary &&
        (Scenario==TEXT("host") || Scenario==TEXT("guest")))

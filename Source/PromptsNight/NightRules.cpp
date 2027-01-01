@@ -367,6 +367,9 @@ void ANightState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(ANightState,LaunchAt);
     DOREPLIFETIME(ANightState,BattleStart);
     DOREPLIFETIME(ANightState,Seed);
+    DOREPLIFETIME(ANightState,DishSites);
+    DOREPLIFETIME(ANightState,Guardians);
+    DOREPLIFETIME(ANightState,RelicSignals);
     DOREPLIFETIME(ANightState,Field);
     DOREPLIFETIME(ANightState,Alive);
     DOREPLIFETIME(ANightState,Tempo);
@@ -482,6 +485,7 @@ void ANightState::Tick(float Delta)
         ServerWorldTimeSecondsDelta+=float(FMath::Clamp(Step,-.72*Delta,.72*Delta));
     }
     if(EventSurfaces)MountSurface();
+    ShowHunts(Delta);
     if(Island)Island->Update(*this,Delta);
     else if(Survey && Survey->Pipeline.IsReady() && (!Environment || Environment->HasLoadCompleted()))Prepare(false);
     else if(OnIsland())Prepare();

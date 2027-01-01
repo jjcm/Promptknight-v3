@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,hunt=None):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -52,6 +52,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                    '-MULTIHOME=127.0.0.1',f'-port={port}',f'-NightCache={name}',f'-NightOut={name}',f'-NightExercise={side}',
                    '-ExecCmds=t.MaxFPS 45',f'-abslog={paths}/ue.log']
             if host or not visible:args.append('-nullrhi')
+            if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
             if aim:args.append('-NightCrewAim')
             if ravine:args.append('-NightCrewRavine')
             if transit and hitch:args.append('-NightRailHitch')
@@ -64,6 +65,9 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 while 'Night exercise host' not in log.read_text(errors='replace'):
                     assert not jobs[0].poll() and time.monotonic()<deadline,'Could not start host'
                     time.sleep(.4)
+                if hunt:
+                    bound=re.search(r'IpNetDriver listening on port (\d+)',(paths/'ue.log').read_text(errors='replace'))
+                    assert bound and int(bound[1])==port,'Host bound a different port'
         while any(p.poll() is None for p in jobs):
             for i,p in enumerate(jobs):
                 if p.poll() not in (None,0):raise RuntimeError(f'{logs[i]} exited {p.returncode}')
@@ -73,6 +77,17 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
               'lag_variance_ms':15 if lag else 0,'loss_percent':2 if lag else 0}
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
+            if hunt:
+                events=[line.split('Hunt crew ',1)[1] for line in raw.splitlines() if 'Hunt crew ' in line]
+                print(side,*events,sep='\n')
+                assert not re.search('Fatal error:|Ensure condition failed|Hunt crew failed',raw)
+                for event in ('roster three bosses eight dishes team=1','launch hp=100 shield=100',
+                              'landed hp=100 berries='+('2' if side=='guest' else '0'),
+                              'descent stage=2' if hunt>=6 else 'roster three','firing','down alive=',f'passed {side} post={hunt}'):
+                    assert any(v.startswith(event) for v in events),event
+                if side=='host':assert sum(v.startswith('contribution ') for v in events)==2
+                info[side]=events
+                continue
             if aim:
                 markers=[line.split('Aim crew ',1)[1] for line in raw.splitlines() if 'Aim crew ' in line]
                 print(side,*markers,sep='\n')
@@ -147,12 +162,15 @@ if __name__=='__main__':
     cli.add_argument('--hitch',action='store_true',help='Simulate two guest rendering stalls on the moving train')
     cli.add_argument('--aim',action='store_true',help='Rapid guest ADS and crouched firing with both crouch bindings')
     cli.add_argument('--ravine',action='store_true',help='Use a mid-ride jump over the ravine in the network transit test')
+    cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     options=cli.parse_args()
+    if options.hunt and (options.aim or options.transit or options.ravine or options.publish):
+        cli.error('Hunt runs separately')
     if options.ravine: options.transit=True
     if options.aim and (options.transit or options.publish):cli.error('Aim is a separate test without salvage images')
     if options.transit and options.publish:cli.error('Transit has no salvage images to publish')
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.hunt)
     if options.publish:publish(options.tag,options.app)

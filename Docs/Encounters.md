@@ -1,12 +1,12 @@
 # Boss and satellite trials
 
-Development-only, temporary standalone match. Build with `bash Tools/ue.sh editor`. To explore the rotating roster, use
+Solo and multiplayer matches use the same server-controlled encounters. Island practice skips them. Build with `bash Tools/ue.sh editor`. For a separate development-only walkthrough, use
 
 ```sh
 bash Tools/ue.sh play -NightSandbox -NightExercise=sights -NightBoss=0 -NightManual -NightRealtime -NightFly -ShowHud -NightSkin=sol -NightSeed=1324 -NightLimit=1200
 ```
 
-Approach the star at the fallen boss and press E. This exercise exchanges the corresponding class slot for the signature weapon and grants the emblem. The pair is collected together. The signature uses an existing model, ammo pool and icon. It lives on the slot in this session only. Dropping and reacquiring the gun through the regular loot system loses the signature.
+Press E within 2.3 m of a defeated boss with a clear sightline. The first successful claim takes both rewards. The signature replaces its matching model or occupies a free slot. A full bag without a match leaves the reward available. Dropped signature guns retain their profile. A new medallion replaces the previous passive.
 
 | ID | Area | Supervisor | Signature | Passive |
 |---|---|---|---|---|
@@ -20,7 +20,31 @@ Approach the star at the fallen boss and press E. This exercise exchanges the co
 
 The match seed draws three distinct ordinary bosses from the first five entries. None has a map marker. A 24 m dish stands in each of the eight regions. Two sites are selected without replacement, preferring locations at least 25 m inside the first destination. When the first contraction ends, Stage 2 reveals both stars and the supervisors descend from 58 m. Unselected dishes stay dormant. A star retires when the reward is collected. The two Stealth emblems grant the same forecast and do not stack. The white ring remains the public destination. Gold shows the destination after that, calculated with the same seed just after stage closure. The final stage has no further forecast.
 
-Ordinary carriers send a location rounded to a 60 m grid every ten seconds to a test pursuer. Stealth bypasses both pursuer creation and broadcasting. This tests the gameplay trade, with no network replication or enemy-player map overlay. Other contestants are frozen. The two-shooter scenario uses a scripted rear shooter while the boss focuses on the primary player. Neither normal matches nor the salvage economy enable these encounters.
+Ordinary medallions publish a red star on the shared chart every ten seconds, rounded to a 60 m grid. Stealth skips this broadcast. Only the owner receives the equipped passive and Owl contacts.
+
+## Networked squad check
+
+Use a fresh tag and free UDP port per run after building the editor.
+
+```sh
+python3 Tools/check_salvage.py rangerpair --port 19500 --hunt 1
+python3 Tools/check_salvage.py signalpair --port 19300 --hunt 6 --render
+python3 Tools/check_salvage.py watchpair --port 19400 --hunt 7 --lag --delay 85
+```
+
+The host and guest run separate processes on loopback. The temporary exercise forms a duo in a 100-contestant match, supplies rifles and a guest stack of three Bounceberries, and stages positions. The guest throws once. Both players must launch and land at full health and shields. For the satellites the host advances the storm clock to two seconds before closure. Both players must deal damage, then the guest sends the claim twice. Check both process logs and audit.json under Saved/Tests/Salvage for each tag.
+
+Three automated duos passed on Fukuoka with seed 1324. Each had a listen host, a separate guest and 98 bots. The guest threw one Bounceberry and kept two. All six landings finished at 100 HP and 100 shield. Both players damaged each boss. A repeated guest claim left the guest with the signature and medallion and the host without the medallion.
+
+| Encounter | Host + guest damage | Guest result |
+|---|---:|---|
+| Ranger | 1,297 + 1,003 | Longleaf and Owl. Both processes saw a public signal within 11 seconds. |
+| Signal Chief | 1,065 + 1,035 | Sideband and Stealth. The rendered guest map showed the Stage 3 forecast in Stage 2. |
+| Watch Officer | 1,260 + 840 | Downlink and Stealth under 85 ms one-way delay, 15 ms variation and 2% packet loss. |
+
+These were staged encounters with fixed gear and positions on loopback. The satellite tests advanced the storm clock and checked for an empty signal list at claim time. Earlier runs with incomplete exits or mismatched ports are excluded. The harness verifies the host port before connecting. Human coordination and full-match balance remain open.
+
+The following standalone exercises use separate fixtures. The focused encounter freezes other contestants and uses a scripted rear shooter. Relay team orders in the traffic study are experimental and stay outside regular matches.
 
 ## Reproduction
 
@@ -140,4 +164,4 @@ bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightBounceCheck 
 
 The island generated 275 purple plants among 2,203 total. The exercise harvested three real berries, rejected overflow and a stale receipt, skipped quick-heal and threw from the fifth slot. At impact the thrower and the nearby actor received protection. The distant actor did not. Neither affected actor lost health or shield. A simulated cliff drop from 15 m left 100 HP and cleared protection. Repeating the drop left 62 HP. The first fixture had lost health before the throw because it inherited sky-drop movement. The final fixture starts on foot and compares both meters before and after impact.
 
-Shared shockwaves use the zipline safe-fall effect. The 6.5 m berry radius and one-in-eight planting probability are initial tuning. The exercise covers standalone play. Network presentation, coordinated human play and late-game mobility balance still need live review.
+Shared shockwaves use the zipline safe-fall effect. The 6.5 m berry radius and one-in-eight planting probability are initial tuning. The exercise covers standalone play. Human squad coordination and late-game mobility balance still need live review.

@@ -513,7 +513,7 @@ void FUI::Compass(ANightFighter* Who)
     {
         const auto& Hunt=*Who->Hunt->Focus;
         const auto* B=Hunt.Boss.Get();
-        const bool Nearby=B && FVector::Dist2D(Who->GetActorLocation(),Hunt.Home)<6500;
+        const bool Nearby=B && FVector::Dist2D(Who->GetActorLocation(),B->GetActorLocation())<6500;
         if(Nearby && B->Alive())
         {
             Cut(537,77,526,79,Tint(Night,.9),9,9);
@@ -1214,7 +1214,10 @@ void FUI::InGame()
         const int Tier=Match?Match->AfterPickup(Item->Cargo.Tier,Model):int(Item->Cargo.Tier);
         const bool Upgrade=Match && Tier>Match->Tier;
         const C Color=Hue(Weapon?NightRules::TierColor(Tier):NightRules::Color(Kind));
-        const FString Title=Weapon?FString(NightRules::Gun(Kind,Model).Name).ToUpper():
+        FNightSlot DisplaySlot;
+        DisplaySlot.Type=Kind;DisplaySlot.Variant=Model;DisplaySlot.Tier=Tier;
+        DisplaySlot.Signature=Item->Cargo.Signature;
+        const FString Title=Weapon?FString(Who->Profile(DisplaySlot).Name).ToUpper():
             NightRules::ItemName(Kind,Model).ToUpper();
         const float Hold=P.TradeProgress(Item);
         const double Width=Weapon?389.:313.;
@@ -1233,7 +1236,7 @@ void FUI::InGame()
         }
         if(Weapon)
         {
-            const auto Stats=NightRules::RankedGun(Kind,Tier,Model);
+            const auto Stats=Who->Profile(DisplaySlot);
             Pic(NightRules::WeaponIcon(Kind,Item->Cargo.Tier,Model),1161,477,88,38,Paper);
             Text(Stats.Role,950,524,20,Paper,Bold,Left,Width-88.);
             Effect=NightRules::Rarity(Tier);

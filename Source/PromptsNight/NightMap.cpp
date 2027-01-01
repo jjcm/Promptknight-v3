@@ -763,6 +763,12 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     }
     // Offset a nearby beacon so the player arrow cannot cover its symbol.
     int ActiveRelays=0;
+    for(const auto& Ping:State.RelicSignals)
+    {
+        const Point At=Chart(FVector2D(Ping));
+        if(At.X>X+12 && At.X<X+W-12 && At.Y>Y+12 && At.Y<Y+W-12)
+            Sign(Star,At.X,At.Y,23,Red);
+    }
     if(Who->Hunt && Zone.Stage>1)
         for(const auto& Post:Who->Hunt->Sites)
         {

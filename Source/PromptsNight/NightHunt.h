@@ -25,3 +25,8 @@ struct FNightHunt
     TArray<FVector> Echoes;
     bool Manual=false,Film=false;
 };
+
+#if !UE_BUILD_SHIPPING
+void HuntStep(class ANightPilot& Pilot,ANightFighter& Player,class ANightMode& Mode,int Id,float Dt,
+    TFunctionRef<void(const TCHAR*)> Capture,bool Field=false);
+#endif

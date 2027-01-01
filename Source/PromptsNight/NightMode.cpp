@@ -404,6 +404,7 @@ ANightSupply* ANightMode::Supply(FVector At,int Index,const FNightSlot* Recovere
             Loot->Cargo.Reserve=Recovered->Spare;
             Loot->Cargo.Tier=Recovered->Tier;
             Loot->Cargo.Variant=Recovered->Variant;
+            Loot->Cargo.Signature=Recovered->Signature;
         }
         Loot->FinishSpawning(Where);
         Items.Add(Loot);
@@ -770,7 +771,7 @@ void ANightMode::Death(ANightFighter* V,ANightFighter* Killer,int Cause,int Shot
     {
         ANightFighter* First=nullptr;
         LastSide=true;
-        for(ANightFighter* Other:Fighters)if(IsValid(Other) && Other->Alive())
+        for(ANightFighter* Other:Fighters)if(IsValid(Other) && !Other->Guardian && Other->Alive())
         {
             if(!First)First=Other;
             else if(!First->SameSide(*Other,*Match)){LastSide=false;break;}
@@ -969,6 +970,10 @@ void ANightMode::ClearIsland()
     if(Wildlife){Wildlife->Clear();Wildlife.Reset();}
     DepartedRows.Reset();
     Formation.Reset();
+    Encounters.Reset();
+    Match->Guardians.Reset();
+    Match->DishSites.Reset();
+    Match->RelicSignals.Reset();
     Match->EventSurfaces.Reset();
     NightEvents::Clear(GetWorld());
     BotSignals.Reset();
@@ -1090,6 +1095,7 @@ void ANightMode::Tick(float Dt)
     }
     if(Match->Phase==ENightPhase::Drop || Match->Phase==ENightPhase::Battle)
     {
+        AdvanceHunts(Dt);
         if(!Wildlife)Wildlife=MakeShared<FNightWildlife>();
         Wildlife->Advance(*this,Dt);
     }

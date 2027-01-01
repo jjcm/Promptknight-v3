@@ -85,6 +85,13 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Alias);
     DOREPLIFETIME(ANightFighter,Skin);
     DOREPLIFETIME(ANightFighter,Bot);
+    DOREPLIFETIME(ANightFighter,Guardian);
+    DOREPLIFETIME(ANightFighter,Arriving);
+    DOREPLIFETIME(ANightFighter,PrizeTaken);
+    DOREPLIFETIME(ANightFighter,PostHome);
+    DOREPLIFETIME(ANightFighter,PostRegion);
+    DOREPLIFETIME_CONDITION(ANightFighter,Relic,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ANightFighter,OwlContacts,COND_OwnerOnly);
     DOREPLIFETIME(ANightFighter,GuardPost);
     DOREPLIFETIME(ANightFighter,PursuedBy);
     DOREPLIFETIME(ANightFighter,CrownRank);
@@ -161,7 +168,7 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
         Slot.Position=INDEX_NONE;
         Slot.Type=I;
         Slot.Equipped=false;
-        Slot.Tier=Slot.Variant=0;
+        Slot.Signature=Slot.Tier=Slot.Variant=0;
         Slot.Loaded=Slot.Spare=0;
     }
     // Every contestant begins with the permanent melee tool. Even the
@@ -905,7 +912,7 @@ void ANightFighter::DropHeld(int Selection,bool AmmoOnly,bool Inventory)
     if(!Inventory && Chosen!=&Slot)return;
     const bool Active=Chosen==&Slot && Gun==Kind;
     FNightSlot Drop=Chosen?*Chosen:Slot;
-    const auto Stats=RankedGun(Kind,Drop.Tier,Drop.Variant);
+    const auto Stats=Profile(Drop);
     const int Count=FMath::Min<int>(Stats.Magazine,Slot.Spare);
     if(AmmoOnly && Count<=0)
     {
@@ -1056,6 +1063,7 @@ void ANightFighter::Collect(ANightSupply* Item,bool Trade,bool Automatic)
             Slot.Position=Key;
             Slot.Equipped=true;
             Slot.Variant=Item->Cargo.Variant;
+            Slot.Signature=Item->Cargo.Signature;
             Slot.Loaded=Salvaged?Item->Cargo.Loaded:Stats.Magazine;
             if(FirstWeapon)Gun=K;
             if(Replace)Notice=TEXT("Swapped to ")+ItemName(K,Slot.Variant);
@@ -1923,6 +1931,7 @@ void ANightFighter::Tick(float Dt)
 {
     NIGHT_TIMED_SCOPE(Fighter);
     Super::Tick(Dt);
+    if(Relic)GetCharacterMovement()->JumpZVelocity=JumpLift*(Relic==5?1.118f:1.f);
     if(HasAuthority() && Downed)
     {
         CheckBleedOut();

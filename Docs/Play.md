@@ -4,6 +4,10 @@
 
 **Play Solo** starts a 100-player round with 99 bots. You may see multiple rivals wearing the same skin. **Multiplayer** also starts with 100 fighters. Parties can have up to four people. Any combination of people and bots can fill the field, including 100 people. **Island practice** keeps the island to yourself.
 
+Three [bosses](Encounters.md) guard unmarked locations in each solo or multiplayer match. After the first storm contraction, two satellite dishes light up on the map. Stay 10 m clear of the landing or ride the shockwave. Supervisors become vulnerable on impact.
+
+Press **E** at a defeated boss to collect the signature weapon and medallion together. The gun replaces its matching model or needs a free slot. You keep one passive at a time. Ordinary medallions reveal your approximate location on the map every ten seconds. A satellite supervisor grants Stealth, which keeps your location private and shows the following storm destination in gold.
+
 Watch nearby gliders. Bots favor entrances with fewer rivals, but several can still meet in the same house. [See the results from four paired rounds](../Proof/Validation/Island/Bots.json).
 
 [Follow Coral Pearl across four biomes](../Proof/Outing.html) in an earlier Solo recording against 31 bots. The automated pilot opens a chest 30 seconds in, wins eight fights and keeps the skin. Use a chapter or a point on the map to jump into the full recording. Follow the shrinking circle and the next safe area as the ground changes underfoot. [Storm Seeker’s trial](../Proof/Match.html) ends in second place with four eliminations. Choose Highlights to skip the six minutes spent waiting in the circle and watch the skin enter the Blender after the last fight. Both replays use automated controls and temporary profiles. Your locker stays separate.

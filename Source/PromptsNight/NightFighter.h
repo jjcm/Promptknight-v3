@@ -92,9 +92,17 @@ public:
     bool CheckedSlide=false;
     float LastBump=-2.f;
     FNightBloom Bloom;
-    // Only the standalone encounter exercise grants these.
-    int Guardian=0,Relic=0;
-    bool Arriving=false;
+    UPROPERTY(Replicated) int Guardian=0;
+    UPROPERTY(Replicated) int Relic=0;
+    UPROPERTY(Replicated) bool Arriving=false;
+    UPROPERTY(Replicated) bool PrizeTaken=false;
+    UPROPERTY(Replicated) FVector PostHome{};
+    UPROPERTY(Replicated) int PostRegion=0;
+    UPROPERTY(Replicated) TArray<FVector> OwlContacts;
+    float OwlStill=0;
+    FVector OwlAnchor{};
+    int NearbyPrize() const;
+    bool ReceivePrize(ANightFighter& Boss);
 #if !UE_BUILD_SHIPPING
     TWeakPtr<struct FNightHunt> RelayOrder;
 #endif
