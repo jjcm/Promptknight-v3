@@ -27,7 +27,7 @@ def publish(tag,app):
     (target/'Network.json').write_text(json.dumps(receipt,indent=2)+'\n')
     print('Rendered guest, blue pixels over the target',pixels,flush=True)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -54,6 +54,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
             if host or not visible:args.append('-nullrhi')
             if aim:args.append('-NightCrewAim')
             if ravine:args.append('-NightCrewRavine')
+            if rejoin:args.extend(('-NightCrewRejoin','-NightCatchTrace'))
             if transit and hitch:args.append('-NightRailHitch')
             if lag:args+=[f'-PktLag={delay}','-PktLagVariance=15','-PktLoss=2']
             with log.open('xb') as output:
@@ -84,7 +85,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 print(side, *(v for v in rows if not v.startswith('tick ')), sep='\n')
                 assert not re.search('Fatal error:|Ensure condition failed|Island crew failed|Failed to compile Material',raw)
                 assert all(any(item.startswith(name) for item in rows) for name in
-                           ('saw open door','saw ride','dismount fall' if ravine else 'landed on station','aboard','moving chest opened'))
+                           ('saw open door','saw ride','dismount fall' if ravine and not rejoin else 'landed on station','aboard','moving chest opened'))
                 [result] = [v for v in rows if v.startswith('result ')]
                 pairs = result.split()[1:]
                 fields = {k: float(v) for k,v in zip(pairs[::2],pairs[1::2])}
@@ -95,7 +96,18 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                     [line] = [v for v in rows if v.startswith(name + ' ')]
                     parts = line.split()[1:]
                     return {k: float(v) for k,v in zip(parts[::2],parts[1::2])}
-                if ravine:
+                if rejoin:
+                    catch = readings('rejoined')
+                    assert catch['remaining'] > 800 and catch['lift'] > (100 if side == 'guest' else 70)
+                    if side=='guest':
+                        # An obsolete trolley correction cancels the lift.
+                        # A late catch also looks like falling through the
+                        # cable and snapping back up after a round trip.
+                        arc=re.findall(r'Grab track ([\d.]+) lift ([-\d.]+) v [-\d.]+ ahead (\d+) movement (\d+) seated (\d+)',raw)
+                        assert arc and arc[-1][-1]=='1' and float(arc[-1][0])<1.52,arc[-1:]
+                        for a,b in zip(arc,arc[1:-1]):
+                            assert b[3]=='3' and abs(float(a[1])-float(b[1]))<65 and abs(int(a[2])-int(b[2]))<76,(a,b)
+                elif ravine:
                     landing = readings('dismount')
                     assert landing['fall'] > 15 and landing['hp'] > 0
                 shown = readings('rendered')
@@ -146,13 +158,15 @@ if __name__=='__main__':
     cli.add_argument('--delay',type=int,default=55,help='One-way delay for --lag, from 1 to 200 milliseconds')
     cli.add_argument('--hitch',action='store_true',help='Simulate two guest rendering stalls on the moving train')
     cli.add_argument('--aim',action='store_true',help='Rapid guest ADS and crouched firing with both crouch bindings')
+    cli.add_argument('--rejoin',action='store_true',help='Jump over the ravine, hold E midair and ride back to the foot of the line')
     cli.add_argument('--ravine',action='store_true',help='Use a mid-ride jump over the ravine in the network transit test')
     options=cli.parse_args()
+    if options.rejoin:options.ravine=True
     if options.ravine: options.transit=True
     if options.aim and (options.transit or options.publish):cli.error('Aim is a separate test without salvage images')
     if options.transit and options.publish:cli.error('Transit has no salvage images to publish')
     if not 1<=options.delay<=200:cli.error('Delay must be 1 to 200 ms')
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
-    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine)
+    launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin)
     if options.publish:publish(options.tag,options.app)

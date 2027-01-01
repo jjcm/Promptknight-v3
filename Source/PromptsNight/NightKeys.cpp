@@ -114,6 +114,18 @@ void ANightPilot::ServerSeatFire_Implementation(uint16 Ticket,uint16 Sequence,ui
     ServerSeatLook_Implementation(Ticket,Sequence,Yaw,Elevation,Aim);
     F->Trigger(true);
 }
+void ANightPilot::UpdateCableGrip()
+{
+    auto* F=Fighter();
+    if(!F)return;
+    const bool Grip=Playing() && HeldKeys.Contains(EKeys::E) && F->Standing() && !F->Gliding && !F->Ride &&
+                    !AidSubject.IsValid() && !Trading.IsValid();
+    if(Grip==F->WantsCable)return;
+    // Send only button transitions. The host decides which line, where
+    // along the span and which way to ride from the actual falling move.
+    F->WantsCable=Grip;
+    ServerAction(NightKeys::CableGrip,Grip?1:0);
+}
 void ANightPilot::Interact()
 {
     // Choose the verb from the seat the player can actually see. Both
@@ -124,7 +136,7 @@ void ANightPilot::Interact()
     if(F->Downed)return;
     if(F->Zipline())
     {
-        ServerAction(NightKeys::LeaveCable,0);
+        ServerAction(NightKeys::LeaveCable,F->CableMark());
         if(!HasAuthority())F->EndCable(ECableExit::Jump);
     }
     else if(IsValid(F->Ride))ServerAction(NightKeys::ExitRide,F->DriveTicket);
@@ -187,10 +199,16 @@ void ANightPilot::UpdateTradeInput()
 void ANightPilot::ServerAction_Implementation(int32 Action,int32 Value)
 {
     auto* F=Fighter();
-    if(!F || !F->Standing())return;
+    if(!F)return;
+    if(Action==NightKeys::CableGrip)
+    {
+        F->WantsCable=Value!=0 && F->Standing() && !F->Gliding && !F->Ride;
+        return;
+    }
+    if(!F->Standing())return;
     if(Action==NightKeys::LeaveCable)
     {
-        if(F->Zipline())F->EndCable(ECableExit::Jump);
+        F->JumpFromCable(Value);
         return;
     }
     if(Action==NightKeys::ExitRide)
@@ -423,7 +441,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
     if(Params.Event==IE_Released)
     {
         HeldKeys.Remove(K);
-        if(K==EKeys::E){ReleaseAid(true);StopTrade(true);}
+        if(K==EKeys::E){UpdateCableGrip();ReleaseAid(true);StopTrade(true);}
         if(K==EKeys::LeftMouseButton)
         {
             if(InBattle() && Fighter())ServerAttack(false);
@@ -671,7 +689,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
             return true;
         }
         if(!Playing())return true;
-        if(K==EKeys::E && !Repeated){Interact();return true;}
+        if(K==EKeys::E && !Repeated){Interact();UpdateCableGrip();return true;}
         if(K==EKeys::B)
         {
             const FNightFruit Fruit=FNightUse(*Fighter()).Fruit;
@@ -724,6 +742,7 @@ void ANightPilot::Blur()
     ReleaseAid();
     StopTrade();
     HeldKeys.Reset();
+    UpdateCableGrip();
     HornSeat.Reset();
     HornTap=0.f;
     AimOffset=FVector2D::ZeroVector;

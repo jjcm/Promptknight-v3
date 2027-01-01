@@ -1,102 +1,200 @@
 #include "NightRockFace.h"
+#include "NightScarpKit.inl"
 
-// Blossom Wood: one mass of smoky-violet igneous rock. Two steep fracture sets part the wall into broad
-// tilted columns, cross breaks stagger inside each, and dipping beds show where blocks have spalled.
+// Blossom Wood: an andesite flow that cracked into columns as it cooled.
+// The columns bow and fan out from buried centres in unequal widths. Some
+// joints gape in long staggered lengths while their neighbours stay healed.
+// Slanted, part-width breaks cross a column here and there, each with a
+// chipped lilac rim. A rare joint is sealed with amber.
 namespace ShoalArt
+{
+namespace Kit
 {
 namespace BloomRock
 {
-// The slab between two irregularly spaced fractures.
-struct FSlab
-{
-    int32 Id;      // low-side fracture, names the slab
-    double Level;  // planar face in -1..1, falling further into open fractures
-    double Body;   // 0 along a fracture, 1 on the open face
-    double Rim;    // worn arris on the standing side of a step
-    double Vein;   // warm mineral sealing a closed fracture
-};
+enum { IxH,IxTone,IxShade,IxRim,IxWarm,IxSeal,IxPerch,IxCount };
 
-// Shapes a slab Away metres from one fracture, where its own face Here meets a neighbour's face Past.
-// Both sides arrive at the lower face less the same opening: slabs overlap in a step and never tear.
-inline void Bevel(FSlab& Slab,double Away,double Here,double Past,double Gate,double Soft)
+constexpr double ColPitch=7.4,ColJitter=.3;
+
+struct FJoint { double Gap=0.,Open=0.,Seal=0.,Tone=1.; int32 Key=0; };
+
+inline FJoint Joint(int32 Cut,double G,double V,int32 S)
 {
-    if (Away>=3.) return;  // every profile below has settled by here
-    const double Open=FMath::Abs(Gate);
-    const double Drop=FMath::Max(Here-Past,0.)+2.2*Stone::Ease(.3,.95,Open);
-    const double Reach=Soft*(.5+.22*Drop);
-    const double Run=Stone::Unit((Away-.1)/Reach);
-    Slab.Level-=Drop*(1.-Run*Run*(2.2-1.2*Run));  // coved foot, crisp shoulder
-    Slab.Body*=Stone::Ease(.1,1.7,Away);
-    Slab.Rim+=Stone::Ease(.5,2.2,Drop)*Stone::Ease(.5*Reach,Reach,Away)*Stone::Ease(Reach+1.,Reach+.2,Away);
-    Slab.Vein+=Stone::Ease(.42,.24,Open)*Stone::Ease(.6,.15,Away);
+    FJoint J;
+    const uint32 H=SeedOf(Cut,S,5);
+    const double Rank=Unit01(H);
+    J.Gap=G; J.Key=KeyOf(Cut,0,S+60);
+    // A third of the joints have healed for good.
+    if(Rank<.3)return J;
+    const bool bMaster=Rank>.68;
+    const FStretch St=Stretch(Cut,V,bMaster?52.:34.,bMaster?.85:.62,bMaster?1.:.8,bMaster?9.:6.,S+7,2.5);
+    J.Key=KeyOf(Cut,St.Id,S+60);
+    if(!St.bLive)return J;
+    const int32 Sd=int32(St.H&0xffffU);
+    J.Gap=G+.28*Stagger(V/7.,Sd,.6)+.2*N1(V/11.,Sd+1);
+    J.Open=St.Open*(bMaster?.95+.3*St.R:.55+.3*St.R)*Swell(V,8.,.3,Sd);
+    J.Tone=.25+.75*Sm(-.4,.5,N1(V/9.,Sd+2));
+    if((Cut&1)==0 && Pick(H,3)<.3)
+    {
+        J.Seal=St.Open*Sm(-.3,.2,N1(V/10.,Sd+4));
+        J.Open*=.3;
+    }
+    return J;
 }
 
-// Slabs span .44 to 1.56 of Pitch. Keep Pitch above 7 m so the bevels of opposite edges cannot meet.
-inline FSlab Split(double Along,double Pitch,int32 Seed)
+inline void Columns(const FProbe& P,const FWall& W,double Calm,FSculpt& O,double* R)
 {
-    const double Q=Along/Pitch;
-    const int32 Closest=int32(FMath::FloorToInt(Q+.5));
-    const int32 Id=(Q<Closest+.28*Stone::Hash(Closest,Seed))?Closest-1:Closest;
-    const double GateLow=Stone::Hash(Id,Seed),GateHigh=Stone::Hash(Id+1,Seed);
-    const double Low=Q-Id-.28*GateLow,High=Id+1+.28*GateHigh-Q;
-    const double FaceLow=Stone::Hash(Id,Seed+1),FaceHigh=Stone::Hash(Id+1,Seed+2);
-    FSlab Slab{Id,FMath::Lerp(FaceLow,FaceHigh,Low/(Low+High)),1.,0.,0.};
-    Bevel(Slab,Low*Pitch,FaceLow,Stone::Hash(Id,Seed+2),GateLow,1.);
-    Bevel(Slab,High*Pitch,FaceHigh,Stone::Hash(Id+1,Seed+1),GateHigh,1.35);
-    return Slab;
+    const int32 S=W.Salt,Slot=W.Axis*5;
+    const double Show=Lies(W,1.,0.)*P.Steep;
+    const double ShowB=Lies(W,.3,1.)*P.Steep;
+
+    // Fans: columns splay away from centres spaced irregularly along the wall.
+    const FRun Fan=Run(W.U,70.,.25,S+1);
+    const double FanC=W.U-(Fan.Lo+Fan.Width*.5);
+    const double FanK=(R01(Fan.Cell,S,2)<.7?1.:-.6)*(.004+.004*R01(Fan.Cell,S,3));
+    const double Env=Sn(3.14159265*Fan.T);
+    const double BendZ=Cl(N1(W.V/60.,S+4),-1.,1.)*30.;
+    const double U=Bunch(W.U,34.,S+61)+FanC*FanK*BendZ*Env*Env+2.2*N1(W.V/21.+W.U/40.,S+8)+.5*N1(W.V/8.+W.U/17.,S+9);
+    const FRun Col=Run(U,ColPitch,ColJitter,S+10);
+
+    const FJoint J=Joint(Col.Near,Col.Gap,W.V,S);
+    const double Open=Sat(J.Open);
+    const double ColR=R11(Col.Cell,S,11),ColL=R11(Col.Cell,S,12);
+
+    // Drums of uneven height; only some of their joints have opened.
+    const double Slant=.42*R11(Col.Cell,S,13);
+    const double Local=(Col.T-.5)*Col.Width;
+    const double Zc=W.V+Slant*Local+R01(Col.Cell,S,14)*40.;
+    const double DrumPitch=8.+5.*R01(Col.Cell,S,15);
+    const FRun Drum=Run(Zc,DrumPitch,.3,S+16+(Col.Cell&511));
+    const double DrumR=R11(Col.Cell,Drum.Cell,S+17),DrumS=R11(Col.Cell,Drum.Cell,S+18);
+    const uint32 DH=SeedOf(Col.Cell,Drum.Near,S+19);
+    const double Edge=Ab(Col.Gap);
+    double DGap=Drum.Gap,DOpen=0.;
+    if(Unit01(DH)<.55)
+    {
+        // Each break has its own tilt and sag and spans part of the column.
+        const double Own=.35*PickS(DH,1);
+        const double Sag=.5*PickS(DH,2)*(1.-4.*Sq(Col.T-.5));
+        DGap=(Drum.Gap+Own*Local*.6+Sag+.18*N1(Local/3.,int32(DH&0xffffU)))/Rt(1.+Sq(Slant+Own*.6));
+        const double Mode=Pick(DH,3),Reach=.55+.4*Pick(DH,4);
+        double Span1;
+        if(Mode<.4)Span1=1.-Sm(Reach*.5,Reach,Col.T);
+        else if(Mode<.8)Span1=1.-Sm(Reach*.5,Reach,1.-Col.T);
+        else Span1=1.-Sm(.2,.48,Ab(Col.T-.5));
+        DOpen=Span1*(.65+.4*Pick(DH,5))*(1.-.6*Calm)*Sm(.15,1.3,Edge);
+    }
+
+    // Column section: two faces meeting on a worn arris.
+    const double Ridge=.3+.4*R01(Col.Cell,S,20);
+    const double Sect=Col.T<Ridge?Lerp(.55,1.,Sm(-.3,1.,Col.T/Ridge)):Lerp(1.,.5,Sm(0.,1.3,(Col.T-Ridge)/(1.-Ridge)));
+    const double InDrum=Sm(0.,1.6,Ab(Drum.Gap));
+    double H=.32+.40*Sect*(.8+.2*ColL)+.09*ColR+(.07*DrumR+.08*DrumS*(Drum.T-.5))*InDrum;
+    H=Lerp(.36,H,.3+.7*Roll(Edge,1.3));
+    H-=.26*Open*Dell(J.Gap,1.4);
+    // The head of the lower drum stands proud under an open break.
+    const double DBody=Sat(DOpen);
+    H+=.10*DBody*Pulse(-DGap,.6,1.1,2.8);
+    H-=.14*DBody*Dell(DGap-.5,1.2);
+
+    // Soft shell where the face of the flow has weathered back.
+    double Spall=0.;
+    const FPlot D=Plot(W.U,W.V,37.,31.,S+21);
+    if(PlotR(D,0)<.3)
+    {
+        const double RX=3.+1.4*PlotR(D,1),RY=3.4+1.6*PlotR(D,2);
+        const double M=PlotR(D,5)<.5?-1.:1.;
+        const double X=(D.X-(D.HX-RX-7.)*PlotS(D,3))*M,Y=D.Y-(D.HY-RY-7.)*PlotS(D,4);
+        if(Ab(X)<RX*1.8 && Ab(Y)<RY*1.8)
+        {
+            Spall=Scoop(X,Y,RX,RY,D.Key&4095)*Sm(-RX*1.2,RX*.6,X+Y*.5);
+            H=Lerp(H,.30,Spall*.7);
+        }
+    }
+
+    if(O.bSeams)
+    {
+        for(int32 Par=0;Par<2;++Par)
+        {
+            double G;
+            const int32 Cut=ParityCut(Col,Par,G);
+            const FJoint Q=Cut==Col.Near?J:Joint(Cut,G,W.V,S);
+            // Only even joints ever seal, so the amber slot has one owner.
+            if(Par==0)Seam(O,Slot+3,Q.Gap,Q.Seal*Show,Q.Key);
+            Seam(O,Slot+Par,Q.Gap,Q.Open*Show*(1.-.6*Spall),Q.Key,Q.Tone);
+        }
+        Seam(O,Slot+2,DGap,DOpen*ShowB*(1.-Spall),int32(DH&0x3fffffffU),.4+.6*Pick(DH,6));
+        if(O.bFine && Open>.5)
+        {
+            const FShoot Sh=Shoot(Col.Near,J.Gap,W.V,16.,2.6,.35,0.,S+30);
+            Seam(O,Slot+4,Sh,Sat(Open*2.-1.)*Show*(1.-Spall)*(1.-Calm)*Clear(Col.Room,0.,.8));
+        }
+    }
+
+    R[IxH]=H;
+    R[IxTone]=.65*Eased(Col,1.,S,11)+.35*DrumR*InDrum;
+    R[IxShade]=Mx(.9*Open*Dell(J.Gap,2.),Mx(.5*DBody*Dell(DGap-.6,1.5),Spall*.5));
+    R[IxRim]=Sat(DBody*Pulse(-DGap,.5,1.,2.4)+.35*(1.-Sm(0.,.16,Ab(Col.T-Ridge)))+.35*Open*Pulse(-J.Gap-.6,.6,1.,2.2));
+    R[IxWarm]=Sm(.2,.9,R11(Fan.Cell,S,24)*.6*Env+DrumS*.5*InDrum+.2);
+    R[IxSeal]=J.Seal*Dell(J.Gap,1.4);
+    R[IxPerch]=Sat(Mx(DBody,Unit01(DH)<.55?.5:0.)*(1.-Sm(.8,3.5,Ab(Drum.Gap-.8)))*(.55+.45*Sat(J.Open+.3*Sat(1.-Edge/4.)))+.3*Open*Dell(J.Gap,3.));
+}
+
+inline void Build(const FRockFace& Face,FSculpt& Out)
+{
+    const FProbe P=Probe(Face,2.491,400);
+    const double Mass=N3(P.X,P.Y,P.Z,44.,7.);
+    const double Calm=Sm(.15,.6,N3(P.X,P.Y,P.Z,36.,8.));
+    FBlend<IxCount> B;
+    for(int32 A=0;A<2;++A)
+    {
+        if(P.Wall[A].Share<=0.)continue;
+        double R[IxCount]={};
+        Columns(P,P.Wall[A],Calm,Out,R);
+        B.Add(R,P.Wall[A].Share);
+    }
+    const double Wash=N2(P.X/2.7+P.Z/25.,P.Y/2.7-P.Z/31.);
+    Out.Depth=Sat(B[IxH]+.08*Mass+.06*P.Crown+.025*Wash);
+    Out.Perch=B[IxPerch];
+
+    const FLinearColor Plum=Ink(0x6E6074),Dusk=Ink(0x463D50),Umber=Ink(0x86706E),Lilac=Ink(0xB0A0B6),Amber=Ink(0xB08448);
+    FLinearColor C=Mix(Plum,Face.Base,.25+.2*Mass);
+    C=Mul(C,1.+.14*B[IxTone]+.04*Wash);
+    C=Mix(C,Umber,.4*B[IxWarm]);
+    C=Mix(C,Lilac,.45*B[IxRim]+.2*Sat(P.Crown));
+    C=Mix(C,Dusk,Sat(.65*B[IxShade]+.35*(1.-Sm(.15,.45,Out.Depth))));
+    C=Mix(C,Amber,.5*B[IxSeal]);
+    Out.Pigment=C;
+
+    FNestLook L;
+    L.Shadow=0x3A3044; L.Soil=0x5E7034; L.Lip=0xB8A8BC; L.Stain=.45; L.Weep=.35; L.Fissure=.9; L.Slant=.35; L.Bed=.7;
+    Settle(Face,Out,L);
+    Out.Depth=Sat(Out.Depth);
+}
+
+inline FSeamStyle Style(int32 Slot)
+{
+    const uint32 Dusk=0x3A2E44,Lilac=0xC0AEC4;
+    if(Slot>=NestHollowSlot)return NestStyle(Slot,Dusk,Lilac,0x5E7034,.5f);
+    if(Slot>=SharedSlot)return FSeamStyle();
+    switch(Slot%5)
+    {
+    case 0: return FissureStyle(Dusk,Lilac,.85f,.9f,.8f,2.f,true);
+    case 1: return Mirror(FissureStyle(Dusk,Lilac,.85f,.9f,.8f,2.f));
+    case 2: return TreadStyle(Dusk,Lilac,.42f,.75f,.7f,1.f,1.f,true);
+    case 3: { FSeamStyle S=WashStyle(0xC8954E,.3f,.34f,.75f,1.15f,.25f,1.f,2.2f); S.FarGrow=1.7f; return S; }
+    default: return HairStyle(Dusk,.18f,.75f);
+    }
+}
 }
 }
 
+void BloomSculpt(const FRockFace& Face,FSculpt& Out){Kit::BloomRock::Build(Face,Out);}
+FSeamStyle BloomStyle(int32 Slot){return Kit::BloomRock::Style(Slot);}
 FCarving BloomFace(const FRockFace& Face)
 {
-    // Fracture directions are fixed in the world; the normal only weighs how squarely each cuts this wall.
-    constexpr double Cos=.829,Sin=.559;
-    const double U=Cos*Face.P.X+Sin*Face.P.Y,V=Cos*Face.P.Y-Sin*Face.P.X,Z=Face.P.Z;
-    const double CutU=1.-FMath::Square(FMath::Square(Cos*Face.N.X+Sin*Face.N.Y));
-    const double CutV=1.-FMath::Square(FMath::Square(Cos*Face.N.Y-Sin*Face.N.X));
-
-    const double Mass=Stone::Noise(U/36.+Z/47.,V/36.-Z/61.);                         // sound and weak zones
-    const double Bend=Stone::Noise(V/23.-Z/41.+3.7,U/23.+Z/33.-8.2);                 // slow flex in every plane
-    const double Chip=Stone::Noise(U/4.4+Z/6.3+.9*Bend,V/4.4-Z/5.2-.9*Mass);         // broad conchoidal scoops
-    const double Wash=Stone::Noise(U/2.3+Z/19.+.8*Bend,V/2.3-Z/27.-.8*Bend);         // upright flutes, any facing
-    const double Bed=Stone::Noise((U-.7*V)/19.+Z/43.,(Z+.19*U-.13*V+1.7*Bend)/1.9);  // long dipping strata
-
-    const double Sway=3.5*Mass+2.2*Bend+.35*Chip;
-    const BloomRock::FSlab SetU=BloomRock::Split(U+.11*Z+Sway,15.,17);
-    const BloomRock::FSlab SetV=BloomRock::Split(V-.08*Z-Sway,11.5,53);
-    const int32 Column=SetU.Id*157+SetV.Id*89;
-    const double Dip=.3*Stone::Hash(Column,5);
-    const BloomRock::FSlab Tier=BloomRock::Split(Z+Dip*(U+V)+1.1*Bend+.3*Chip,12.,Column+401);
-    const double Shell=SetU.Body*SetV.Body;  // cross breaks die into the upright joints that bound them
-
-    const double Blocks=.26*(CutU*SetU.Level+CutV*SetV.Level)+.19*Shell*Tier.Level;
-    const double Hollow=Stone::Ease(.1,.75,Mass-.3*Face.Crown-1.3*Blocks);  // weak zones lose their low blocks
-    const double Frame=.65+.05*Face.Crown-.2*Hollow+(1.-.35*Hollow)*Blocks;
-    const double Bare=Stone::Ease(.58,.2,Frame);
-    const double Crack=Stone::Ease(.24,.02,FMath::Abs(Wash))*Stone::Ease(-.15,.35,Bend)*Shell*Tier.Body*(1.-Bare);
-    const double Raw=2.6*(Frame-.5+(.05+.17*Bare)*(Stone::Ease(-.3,.3,Bed)-.5)
-        +.26*(.36-FMath::Abs(Chip))+.08*Wash-.11*Crack);
-    const double Depth=.5+.5*Raw/FMath::Sqrt(1.+Raw*Raw);  // eases into 0 and 1, so no clipped plateaus
-
-    // Linear albedo matched to the guide, sRGB alongside. Literals keep the decode out of every sample.
-    const FLinearColor Plum(.1620f,.1248f,.1500f);    // 70636C open faces
-    const FLinearColor Dusk(.0762f,.0648f,.0976f);    // 4E4858 recesses
-    const FLinearColor Umber(.2051f,.1384f,.1274f);   // 7D6864 warm beds
-    const FLinearColor Lilac(.3763f,.3050f,.3712f);   // A596A4 worn edges
-    const FLinearColor Lichen(.2086f,.1946f,.0762f);  // 7E7A4E ledge lips
-    const FLinearColor Amber(.3813f,.2016f,.0648f);   // A67C48 sealed joints
-
-    // Every tint follows a relief field above, never a light direction.
-    const double Wear=.42*Stone::Unit(CutU*SetU.Rim+CutV*SetV.Rim+Shell*Tier.Rim)+.2*Stone::Ease(.2,.9,Face.Crown);
-    const double Seal=Stone::Unit(CutU*CutU*SetU.Vein+CutV*CutV*SetV.Vein)*Stone::Ease(-.15,.35,Mass+.7*Chip);
-    const double Lip=Stone::Ease(.4,.7,Face.N.Z)*Stone::Ease(.05,.6,Face.Crown)*Stone::Ease(-.2,.5,Wash);
-    FLinearColor Rock=Stone::Mix(Plum,Face.Base,.05+.24*Stone::Ease(.5,.92,Depth)+.34*Stone::Ease(.5,.85,Face.N.Z));
-    Rock=Stone::Mix(Rock,Umber,(.1+.34*Bare)*Stone::Ease(-.1,.5,Bed));
-    Rock=Stone::Mix(Rock,Dusk,.54*Stone::Ease(.42,.1,Depth)+.14*Hollow+.18*Stone::Ease(.1,.7,-Wash)+.16*Crack);
-    Rock=Stone::Mix(Rock,Lilac,Wear*Stone::Ease(.32,.66,Depth));
-    Rock=Stone::Mix(Rock,Lichen,.24*Lip);
-    Rock=Stone::Mix(Rock,Amber,.72*Seal);
-    Rock.A=Face.Base.A;
-    return {Depth,Rock};
+    FSculpt Out;
+    BloomSculpt(Face,Out);
+    return Kit::Finish(Face,Out);
 }
 }

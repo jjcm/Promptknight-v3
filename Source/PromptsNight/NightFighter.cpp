@@ -97,7 +97,7 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Downed);
     DOREPLIFETIME(ANightFighter,CableTime);
     DOREPLIFETIME(ANightFighter,FromHigh);
-    DOREPLIFETIME(ANightFighter,Cable);
+    DOREPLIFETIME_CONDITION_NOTIFY(ANightFighter,Cable,COND_None,REPNOTIFY_Always);
     DOREPLIFETIME(ANightFighter,CableJump);
     DOREPLIFETIME(ANightFighter,Shield);
     DOREPLIFETIME(ANightFighter,Takedowns);

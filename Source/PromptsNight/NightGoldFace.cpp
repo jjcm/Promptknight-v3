@@ -1,138 +1,174 @@
 #include "NightRockFace.h"
+#include "NightScarpKit.inl"
 
-// Goldwind Downs: one thick body of honey-white chalk. Upright joints part it into broad
-// wind-rounded buttresses; gently dipping hard beds leave cream lips over scooped hollows.
+// Goldwind Downs: honey-white chalk laid down in a warm sea. Wind has rounded
+// it into buttresses and pecked out loose ranks of scaly ledges, long and
+// short, high and low, each a worn white brow over a scooped honey hollow.
+// Lopsided forks wander down through them and meet in a shaded knot.
 namespace ShoalArt
+{
+namespace Kit
 {
 namespace GoldRock
 {
-// A point between two neighbouring partings of one irregular family. How far a parting has
-// opened belongs to the parting, not the cell, so the rock on both sides meets at one depth.
-struct FSpan
-{
-    double Low,High;        // metres past the lower parting and short of the upper one
-    double LowCut,HighCut;  // 0 tight .. 1 gaping
-    double Width;           // metres, never below 0.42 of the pitch
-    int32 Id;
-};
+enum { IxH,IxTone,IxShade,IxScoop,IxBrow,IxPerch,IxCount };
 
-inline FSpan Span(double Metres,double Pitch,int32 Key)
+constexpr double RowPitch=6.4,RowJitter=.16;
+
+struct FLens { double Gap=0.,Open=0.,Tone=1.; int32 Key=0; };
+inline FLens Lens(double U,double Z,int32 Row,int32 S,double Calm)
 {
-    const double U=Metres/Pitch;
-    int32 Cell=int32(FMath::FloorToInt(U));
-    double A=Stone::Hash(Cell,Key),B=Stone::Hash(Cell+1,Key);
-    if(U<Cell+.29*A) { B=A; A=Stone::Hash(--Cell,Key); }
-    else if(U>=Cell+1+.29*B) { A=B; B=Stone::Hash(++Cell+1,Key); }
-    const double Low=(U-Cell-.29*A)*Pitch,High=(Cell+1+.29*B-U)*Pitch;
-    return {Low,High,.5+.5*A,.5+.5*B,Low+High,Cell};
+    FLens L;
+    const double Base=CutAt(Row,RowPitch,RowJitter,S+40);
+    const uint32 RH=SeedOf(Row,S,41);
+    const double Every=13.+9.*Unit01(RH);
+    const FStretch St=Stretch(Row,U,Every,.72,.5+.35*Pick(RH,1),3.5,S+43,1.6);
+    L.Key=KeyOf(St.Id,Row,S+50);
+    L.Gap=Z-Base;
+    if(!St.bLive)return L;
+    const double Tc=Cl(St.Off/St.Half,-1.25,1.25);
+    const double Bow=(Pick(St.H,7)<.75?1.:-.6)*(.3+.6*Pick(St.H,8));
+    const double Skew=.11*St.Half*PickS(St.H,9);
+    const double Line=Base+.55*PickS(St.H,10)+Bow*(.6-Tc*Tc)+Cl(Skew,-1.,1.)*Tc+.22*N1(U/4.5,int32(St.H&0xffffU));
+    L.Gap=Z-Line;
+    L.Open=St.Open*(.5+.65*St.Lens)*(.75+.4*St.R2)*(1.-.6*Calm);
+    L.Tone=.35+.65*Pick(St.H,11);
+    return L;
 }
 
-// A worn arris: the face breaks into a planar chamfer, then drops into the parting. It is
-// whole again after 2.3 widths, inside even the narrowest cell.
-inline double Edge(double Distance,double Width)
+inline void Chalk(const FProbe& P,const FWall& W,double Calm,FSculpt& O,double* R)
 {
-    const double T=Stone::Unit(Distance/Width);
-    return .4*Stone::Unit(Distance/(2.3*Width))+.6*T*(.4+.6*T);
+    const int32 S=W.Salt,Slot=W.Axis*5;
+    const double Show=Lies(W,1.,.3)*P.Steep;
+    const double ShowL=Lies(W,0.,1.)*(.3+.7*P.Steep);
+
+    // Rounded buttresses.
+    const double BU=W.U+2.5*N1(W.V/27.,S+1);
+    const FRun Bt=Run(BU,12.,.28,S+2);
+    const double Round=Sn(3.14159265*Bt.T);
+    double H=.40+.36*Round*(1.5-.5*Round)*(.85+.15*Eased(Bt,3.,S,3))+.06*Eased(Bt,3.,S,4);
+
+    // The great fork.
+    double Cut=0.,Knot=0.,NearF=0.;
+    const FPlot Q=Plot(W.U,W.V,42.,58.,S+10);
+    if(PlotR(Q,0)<.85)
+    {
+        const double M=PlotR(Q,1)<.5?-1.:1.;
+        const double X=Q.X*M,Y=Q.Y;
+        const double KX=-3.+3.*PlotS(Q,2),KY=-7.-5.*PlotR(Q,3);
+        const double Spread=8.+4.*PlotR(Q,4);
+        FCourse A;
+        A.A0=-25.; A.A1=25.; A.C0=KX+1.5; A.C1=KX-Spread*.5-1.;
+        A.Bow=1.2; A.Wob=1.1; A.Beat=10.; A.Seed=Q.Key&4095;
+        // Pass through the knot.
+        const double Fix=KX-CourseAt(A,KY);
+        A.C0+=Fix; A.C1+=Fix;
+        FCourse Bc;
+        Bc.A0=KY; Bc.C0=KX; Bc.A1=Mn(24.,KY+24.+10.*PlotR(Q,8)); Bc.C1=Mn(KX+Spread+2.*PlotR(Q,7),15.);
+        Bc.Bow=1.6; Bc.Wob=.9; Bc.Beat=9.; Bc.Seed=(Q.Key>>7)&4095;
+        const FStroke SA=Follow(A,Y,X),SB=Follow(Bc,Y,X);
+        const double In=Clear(Q.Inside(),1.5,3.);
+        const double GA=Taper(SA,50.,8.,8.)*Swell(Y,9.,.3,A.Seed)*In*(.75+.25*Sm(-.6,-.1,N1(Y/14.,A.Seed+5)));
+        const double GB=Taper(SB,Bc.A1-Bc.A0,0.,10.)*Sm(-.5,2.,Y-KY)*.9*Swell(Y,8.,.3,Bc.Seed)*In;
+        Cut=Mx(Sat(GA)*Dell(SA.Gap,1.4+.8*Sat(GA)),Sat(GB)*Dell(SB.Gap,1.6));
+        NearF=Mx(Sat(GA)*Dell(SA.Gap,4.),Sat(GB)*Dell(SB.Gap,3.5));
+        Knot=1.-Sm(0.,5.5,Rt(Sq(X-KX)+Sq((Y-KY)*.8)));
+        H-=.40*Cut+.22*Knot;
+        if(O.bSeams)
+        {
+            const double Tn=.4+.6*Sm(-.5,.5,N1(Y/8.,A.Seed+9));
+            Seam(O,Slot+0,SA.Gap*M,GA*Show*(1.+.4*Knot),Q.Key,Tn);
+            Seam(O,Slot+1,SB.Gap*M,GB*Show*(1.+.4*Knot),Q.Key,Tn);
+            if(GA>.25)
+            {
+                const FShoot Sh=Shoot(Q.Key&0xfffff,SA.Gap,Y,15.,3.6,.5,1.,S+60);
+                Seam(O,Slot+4,Sh,Sat(GA*1.6-.4)*Show*In*(1.-Knot),.6);
+            }
+        }
+    }
+
+    // Ledges.
+    const double Z=W.V+.05*W.U+1.6*N1(W.U/25.,S+5)+.5*N1(W.U/9.,S+6);
+    const FRun Row=Run(Z,RowPitch,RowJitter,S+40);
+    double Scoop1=0.,Brow=0.,Seat=0.;
+    for(int32 Par=0;Par<2;++Par)
+    {
+        double Unused;
+        const int32 K=ParityCut(Row,Par,Unused);
+        FLens L=Lens(W.U,Z,K,S,Calm);
+        L.Open*=1.-.85*Sat(NearF*1.5);
+        const double Hold=Sat(L.Open)*(1.-Sm(3.,4.2,Ab(L.Gap)));
+        const double Sc=Hold*(1.-Sm(.4,3.,-L.Gap))*Sm(-.6,.6,-L.Gap);
+        const double Br=Hold*Pulse(L.Gap+.5,.8,1.3,2.6);
+        Scoop1=Mx(Scoop1,Sc); Brow=Mx(Brow,Br);
+        Seat=Mx(Seat,Sat(L.Open)*(1.-Sm(.8,3.,Ab(L.Gap-.8))));
+        if(O.bSeams)Seam(O,Slot+2+Par,L.Gap,L.Open*ShowL,L.Key,L.Tone);
+    }
+    H+=.15*Brow-.26*Scoop1;
+
+    R[IxH]=H;
+    R[IxTone]=Eased(Bt,3.,S,4);
+    R[IxShade]=Sat(Mx(Cut*.85,Mx(Knot*.6,NearF*.4))+.3*(1.-Sm(0.,2.5,Ab(Bt.Gap))));
+    R[IxScoop]=Scoop1;
+    R[IxBrow]=Brow;
+    R[IxPerch]=Sat(Seat*.7+NearF*.6+Knot);
 }
 
-// Rubbed, paler stone along that chamfer: zero out on the face and down in the joint.
-inline double Rub(double Arris)
+inline void Build(const FRockFace& Face,FSculpt& Out)
 {
-    return Stone::Ease(.62,.8,Arris)*Stone::Ease(0.,.2,1.-Arris);
+    const FProbe P=Probe(Face,4.102,600);
+    const double Mass=N3(P.X,P.Y,P.Z,45.,13.);
+    const double Calm=Sm(.15,.6,N3(P.X,P.Y,P.Z,30.,14.));
+    FBlend<IxCount> B;
+    for(int32 A=0;A<2;++A)
+    {
+        if(P.Wall[A].Share<=0.)continue;
+        double R[IxCount]={};
+        Chalk(P,P.Wall[A],Calm,Out,R);
+        B.Add(R,P.Wall[A].Share);
+    }
+    const double Chalky=N3(P.X,P.Y,P.Z,6.,15.);
+    Out.Depth=Sat(B[IxH]+.08*Mass+.06*P.Crown+.03*Chalky);
+    // Gorse likes the shoulders just under the downs.
+    Out.Perch=Sat(B[IxPerch]*.8+.3*Sat(P.Crown+.2));
+
+    const FLinearColor Ivory=Ink(0xDCCBAE),Cream=Ink(0xF0E4CA),Honey=Ink(0xC9A878),Taupe=Ink(0x8C7E6C);
+    FLinearColor C=Mix(Ivory,Face.Base,.25);
+    C=Mix(C,Ink(0xCDBFA8),Sat(.4+.5*B[IxTone]+.4*Mass)*.6);
+    C=Mul(C,1.+.035*Chalky);
+    C=Mix(C,Honey,.65*Sat(B[IxScoop]));
+    C=Mix(C,Cream,.65*Sat(B[IxBrow])+.25*Sm(.75,.95,Out.Depth));
+    C=Mix(C,Taupe,Sat(.72*B[IxShade]+.32*(1.-Sm(.15,.45,Out.Depth))));
+    Out.Pigment=C;
+
+    FNestLook L;
+    L.Shadow=0x7E6E5A; L.Soil=0x8C8A48; L.Lip=0xF4EAD2; L.Stain=.45; L.Weep=.3; L.Fissure=.85; L.Slant=.3; L.Bed=.7;
+    Settle(Face,Out,L);
+    Out.Depth=Sat(Out.Depth);
 }
 
-// Leaves a bed parting steeply, rounds over at Rise metres and relaxes to nothing by Fade.
-inline double Swing(double Distance,double Rise,double Fade)
+inline FSeamStyle Style(int32 Slot)
 {
-    const double T=Stone::Unit(Distance/Rise);
-    return T*(2.-T)*(1.-Stone::Ease(Rise,Fade,Distance));
+    const uint32 Taupe=0x85745E,Cream=0xFBF3E0,Honey=0xB8925F;
+    if(Slot>=NestHollowSlot)return NestStyle(Slot,Taupe,Cream,0x8E8C4A,.5f);
+    if(Slot>=SharedSlot)return FSeamStyle();
+    switch(Slot%5)
+    {
+    case 0: return FissureStyle(Taupe,Cream,1.05f,.85f,.8f,2.f,true);
+    case 1: return FissureStyle(Taupe,Cream,.9f,.8f,.7f,1.9f);
+    case 2: case 3: return BrowStyle(Honey,Cream,.55f,1.6f,.6f,.9f,1.f,true);
+    default: { FSeamStyle S=JointStyle(Taupe,Cream,.4f,.65f,0.f,1.6f); S.FarGate=.4f; return S; }
+    }
+}
 }
 }
 
+void GoldSculpt(const FRockFace& Face,FSculpt& Out){Kit::GoldRock::Build(Face,Out);}
+FSeamStyle GoldStyle(int32 Slot){return Kit::GoldRock::Style(Slot);}
 FCarving GoldFace(const FRockFace& Face)
 {
-    const FVector& P=Face.P;
-    const FVector& N=Face.N;
-
-    // 38m masses choose which stretches stay calm and which the weather has opened. A shorter
-    // swell bends beds and joints together, so nothing runs ruler straight.
-    const double Mass=Stone::Noise(P.X*.026+P.Z*.009+3.7,P.Y*.026-P.Z*.012-8.2);
-    const double Swell=Stone::Noise(P.X*.068-P.Z*.031-5.4,P.Y*.068+P.Z*.037+19.6);
-    const double Worn=Stone::Unit(.5-.8*Mass-.25*Face.Crown);
-    const double Steep=1.-Stone::Ease(.62,.92,N.Z);
-
-    // Hard beds dip across the whole region and wrap every orientation. Each begins at a lip,
-    // and the softer rock directly beneath that lip is scooped away.
-    const double Level=P.Z+.058*P.X-.034*P.Y+1.4*Swell;
-    const double Layer=Stone::Noise(Level*.58,(P.X-P.Y)*.013+41.);
-    const GoldRock::FSpan Bed=GoldRock::Span(Level,9.5,409);
-    const double Bench=GoldRock::Edge(Bed.Low,.6)*GoldRock::Edge(Bed.High,.6);
-    const double Nose=Steep*Stone::Ease(.3,.85,Bed.LowCut+.6*Worn-.2)
-        *GoldRock::Swing(Bed.Low,.6,FMath::Min(.9*Bed.Width,5.5));
-    const double Hollow=Steep*Stone::Ease(.3,.85,Bed.HighCut+.6*Worn-.2)
-        *GoldRock::Swing(Bed.High,.75,FMath::Min(.8*Bed.Width,6.5));
-
-    // Three vertical joint sets, sixty degrees apart. A wall shows only the one or two that truly
-    // cut across it, so any orientation gets upright structure from the same fixed planes.
-    static constexpr double Sets[3][3]={{.956,.292,.050},{.225,.974,-.043},{-.731,.682,.028}};
-    double Cross[3],Power=0.;
-    for(int32 K=0;K<3;++K)
-    {
-        const double Side=N.X*Sets[K][1]-N.Y*Sets[K][0];
-        Cross[K]=Steep*Stone::Ease(.25,.75,Side*Side/(N.X*N.X+N.Y*N.Y+.02));
-        Power+=Cross[K]*Cross[K];
-    }
-    const double Even=1./FMath::Sqrt(FMath::Max(1.,Power));
-
-    double Body=0.,Solid=1.,Block=0.,Grain=0.,Rim=0.;
-    for(int32 K=0;K<3;++K)
-    {
-        const double Share=Cross[K]*Even;
-        if(Share<=0.) { continue; }
-        const int32 Key=17+32*K;
-        const double U=P.X*Sets[K][0]+P.Y*Sets[K][1]+P.Z*Sets[K][2]+2.3*Swell+.5*Layer;
-        const GoldRock::FSpan Joint=GoldRock::Span(U,7.8,Key);
-        const double Left=GoldRock::Edge(Joint.Low,.55+.4*Joint.LowCut);
-        const double Right=GoldRock::Edge(Joint.High,.55+.4*Joint.HighCut);
-        const double Inside=Share*Left*Right;
-
-        // Joints gape in the hollows and are bridged by the lips; shared walls keep the strongest.
-        const double Slack=.6*Worn+.3*Swell+.15*Hollow-.2*Nose-.35-.8*(1.-Share);
-        const double LowGap=.18+.82*Stone::Ease(.2,.85,Joint.LowCut+Slack);
-        const double HighGap=.18+.82*Stone::Ease(.2,.85,Joint.HighCut+Slack);
-        const double Reach=Stone::Ease(0.,.3,Share);
-        Solid*=1.-Reach*(LowGap*(1.-Left)+HighGap*(1.-Right));
-        Rim+=Reach*(LowGap*GoldRock::Rub(Left)+HighGap*GoldRock::Rub(Right));
-
-        // Each buttress is its own softly folded pair of planes, mostly a prow, sometimes a
-        // shallow trough. Faint facets and rain flutes keep it alive up close.
-        const double Own=Stone::Hash(Joint.Id,Key+1),Fold=Stone::Hash(Joint.Id,Key+2)-.35;
-        const double Off=(Joint.Low-Joint.High)/Joint.Width-.35*Own;
-        const double Plane=FMath::Max(.09*Own+.32*Fold*(FMath::Sqrt(Off*Off+.015)-.72),-.13);
-        const double Facet=FMath::Abs(Stone::Noise(U*.24+Joint.Id*7.31,Level*.16+K*13.))-.34;
-        const double Flute=Stone::Noise(U*.55+Joint.Id*3.77,Level*.085+K*29.);
-        Body+=Inside*(Plane+(.1+.1*Worn)*Facet+(.03+.05*Worn)*Flute);
-        Block+=Inside*Stone::Hash(Joint.Id,Key+96*Bed.Id+3);
-        Grain+=Inside*(Facet+.6*Flute);
-    }
-
-    // Proud blocks keep a heavy lip; set-back ones are scooped out beneath the bed above.
-    const double Lip=Nose*(1.+.7*Block),Cave=Hollow*(1.-.7*Block);
-    const double Rise=.64+.07*Mass+.06*Face.Crown+Body+.14*Stone::Unit(Block)*Bench
-        +.13*Lip-.36*Cave+Layer*(.035+.07*Hollow)-.62*(1.-Solid);
-    const double Depth=Stone::Ease(-.12,1.08,Rise);
-
-    // Pigment follows the carving: cream on lips, rubbed edges and proud shoulders, a honey wash
-    // in the soft rock below a lip, warm gray only where the stone is really recessed.
-    const double Recess=1.-Stone::Ease(.1,.66,Depth);
-    const double Bleach=.5*Lip+.3*Rim+.3*Stone::Ease(.8,.98,Depth)+.3*Stone::Unit(Face.Crown)+.45*(1.-Steep);
-    FLinearColor Tone=Stone::Mix(Face.Base,Stone::Ink(0xDCCDB0),.6);
-    Tone=Stone::Mix(Tone,Stone::Ink(0xBFB29D),.35*Worn);
-    Tone=Stone::Mix(Tone,Stone::Ink(0xD2B989),.35*Cave-.12*Layer);
-    Tone=Stone::Mix(Tone,Stone::Ink(0xE9DBBD),Bleach);
-    Tone=Stone::Mix(Tone,Stone::Ink(0x90867B),.78*Recess);
-    Tone*=float(1.+.07*Grain+.03*Layer);
-    Tone.A=Face.Base.A;
-    return {Depth,Tone};
+    FSculpt Out;
+    GoldSculpt(Face,Out);
+    return Kit::Finish(Face,Out);
 }
 }

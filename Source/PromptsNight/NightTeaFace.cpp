@@ -1,135 +1,249 @@
 #include "NightRockFace.h"
+#include "NightScarpKit.inl"
 
-// Tea Terraces: one mass of warm gray-green karst limestone, cut by steep
-// joints into leaning slabs and stepped by tilted bedding breaks. Some blocks
-// have fallen out and left hollows under a brow. Joints open into fissures in
-// a few tall belts and recessed joins; elsewhere the slabs simply overlap.
+// Tea Terraces: uplifted seabed limestone dissolved by monsoon rain. Deep
+// clefts wander down from above and fork like roots, moss packed in their
+// throats. Between them lie tilted slabs crossed here and there by short,
+// worn calcite veins, belts of rounded rain flutes, and the odd shallow
+// solution scoop.
 namespace ShoalArt
+{
+namespace Kit
 {
 namespace TeaRock
 {
-struct FRoot
+enum { Relief,Tone,Shade,Moss,Flute,Perch,Gleam,Count };
+
+constexpr double CleftPitch=27.,CleftEvery=64.;
+
+// One length of cleft with the root that forks from it.
+struct FCleft
 {
-    int32 Id;
-    double LX,LY;  // lean of this slab's face, -1..1
-    double DX,DY;  // offset of the sample from the root, in slab pitches
-    double Range;  // squared length of that offset
+    double Gap=64.,Open=0.;
+    double FGap=64.,FOpen=0.;
+    double Knot=0.;
+    int32 Key=0;
 };
 
-struct FSlab
+inline FCleft Cleft(int32 Cut,double G,double V,int32 S)
 {
-    double Rise=0.;   // face height before the joints are cut
-    double Lip=0.;    // worn brow just above a break
-    double Shelf=0.;  // weathered ledge just below one
-    double Tone=0.;   // mineral tone, -1..1
-};
+    FCleft C;
+    const FStretch St=Stretch(Cut,V,CleftEvery,.82,.92,9.,S+10,3.);
+    C.Key=KeyOf(Cut,St.Id,S+11);
+    C.Gap=C.FGap=G;
+    if(!St.bLive)return C;
+    const int32 Sd=int32(St.H&0xffffU);
+    // Each length leans its own way and steps as it descends.
+    const double Lean=.07*PickS(St.H,7);
+    const double Shift=Lean*St.Off+Wander(V,9.,1.2,Sd);
+    C.Gap=(G-Shift)/Rt(1.+Lean*Lean);
+    // Heavier above, thinning as it runs down.
+    const double Body=(.55+.6*Sm(.05,.75,St.T))*(.8+.35*St.R);
+    C.Open=St.Open*Body*Swell(V,8.,.28,Sd);
 
-// Face height of one block. About one in five has fallen out, fewer on firm rock.
-inline double Level(double Cast,double Firm)
-{
-    return FMath::Lerp(.2,.71+.15*Cast,Stone::Ease(-.72,-.48,Cast+Firm));
+    // The fork.
+    const double Way=Pick(St.H,8)<.5?-1.:1.;
+    const double Split=St.Half*(.05+.5*Pick(St.H,9));
+    const double Down=Split-St.Off;                 // metres below the fork
+    const double Len=Mn(St.Half+Split-3.,14.+10.*Pick(St.H,10));
+    const double Splay=Mn((4.+2.5*Pick(St.H,11))/Mx(Len,6.),.5);
+    const double Q=Cl(Down/Mx(Len,6.),-.15,1.2);
+    const double Out=Splay*Len*(1.5*Q-.5*Q*Q);
+    const double Slope=Splay*(1.5-Q);
+    C.FGap=(C.Gap-Way*Out-Way*.5*N1(Down/6.,Sd+3)*Sat(Q*2.))/Rt(1.+Slope*Slope);
+    if(Pick(St.H,12)<.8 && Len>6.)
+        C.FOpen=Sm(-.5,2.5,Down)*(1.-Sm(.45,1.,Q))*(.75+.3*St.R2)*Swell(V,6.,.25,Sd+5)*St.Open;
+    C.Knot=St.Open*Dell(Down-1.,5.)*Dell(C.Gap,4.);
+    return C;
 }
 
-inline FSlab Slab(const FRoot& Root,double Z,double Firm)
+inline void Carve(const FProbe& P,const FWall& W,double Flutes,double Calm,FSculpt& O,double* R)
 {
-    constexpr double Storey=14.;
-    const double Phase=Stone::Hash(Root.Id,-905);
-    const double Course=Z/Storey+.3*(Root.LY*Root.DX-Root.LX*Root.DY)+.5*Phase;
-    const int32 K=int32(FMath::FloorToInt(Course+.5));
-    // Metres above the nearest break. K never changes within 3 m of it, so
-    // every profile of S has to close inside 3 m to stay continuous.
-    const double S=(Course-K-.28*Stone::Hash(Root.Id,K))*Storey;
-    const double Under=Stone::Hash(Root.Id,K+300),Over=Stone::Hash(Root.Id,K+301);
-    const double Low=Level(Under,Firm),High=Level(Over,Firm);
-    const double Bite=Stone::Ease(-.3,.85,Stone::Hash(Root.Id,K+600));
-    const double Cross=Stone::Ease(-.4,.4,S);
-    // Undercut: a short brow above the break, a long worn slope below it.
-    const double Notch=S>0. ? 1.-Stone::Ease(0.,.7,S) : 1.-Stone::Ease(0.,2.6,-S);
-    FSlab Out;
-    Out.Rise=(FMath::Lerp(Low,High,Cross)+.08*Phase
-        +.55*(Root.LX*Root.DX+Root.LY*Root.DY))*(1.-.7*Bite*Notch);
-    Out.Lip=Stone::Unit(.6*Bite+1.2*(High-Low))*Stone::Ease(.1,.7,S)*(1.-Stone::Ease(.8,2.2,S));
-    Out.Shelf=Stone::Unit(.6*Bite+1.2*(Low-High))*Stone::Ease(0.,.7,-S)*(1.-Stone::Ease(1.,2.6,-S));
-    Out.Tone=FMath::Lerp(Under,Over,Cross);
-    return Out;
+    const int32 S=W.Salt,Slot=W.Axis*5;
+    const double Show=Lies(W,1.,.15)*P.Steep;
+
+    // Broad leaning slabs.
+    const double U=W.U-.18*W.V+2.*N1(W.V/23.,S+1);
+    const FRun Slab=Run(U,13.,.25,S+2);
+    const double R1=R11(Slab.Cell,S,3),R2=R11(Slab.Cell,S,4);
+    const double Edge=Ab(Slab.Gap);
+    double H=.62+.11*R1+.2*R2*(Slab.T-.5);
+    H=Lerp(.46,H,.25+.75*Roll(Edge,2.2));
+
+    // Rain flutes: rounded ribs between soft grooves, gathered in belts.
+    const double FU=W.U+.10*W.V+1.4*N1(W.V/15.+W.U*.02,S+5);
+    const FRun Rib=Run(FU,3.6,.22,S+6);
+    const double Arch=Sn(Rib.T*3.14159265);
+    const double Fluted=Flutes*(.55+.45*(.5+.5*Eased(Rib,1.2,S,7)))*(.65+.35*Sm(-.6,.3,N1(W.V/11.+W.U*.05,S+13)));
+    H=Lerp(H,.34+.48*Arch*Arch*(2.-Arch)*(.85+.12*Eased(Rib,1.5,S,8)),Fluted);
+
+    // Clefts.
+    const double CU=W.U-.10*W.V+3.*N1(W.V/31.,S+14)+1.2*N1(W.V/13.+W.U*.03,S+15);
+    const FRun Fam=Run(CU,CleftPitch,.16,S+16);
+    const FCleft C=Cleft(Fam.Near,Fam.Gap,W.V,S);
+    const double Keep=1.-.55*Flutes;
+    const double Room=Clear(Fam.Room,1.,2.5);
+    const double GA=C.Open*Keep,GB=C.FOpen*Keep*Room;
+    const double Cut=Mx(Sat(GA)*Dell(C.Gap,1.3+1.5*Sat(GA)),Sat(GB)*Dell(C.FGap,1.1+1.1*Sat(GB)));
+    const double Throat=Mx(Sat(GA)*Dell(C.Gap,4.2),Sat(GB)*Dell(C.FGap,3.2));
+    H=Lerp(H,Mn(H,.16),Cut*.85);
+    H-=.08*Throat;
+    // A rounded, paler shoulder beside the cleft.
+    const double Cheek=Sat(GA)*Pulse(-C.Gap-1.,1.2,2.,4.5);
+    H+=.06*Cheek;
+
+    // A lone, shorter joint on some slab edges, well away from clefts.
+    double JOpen=0.,JGap=Slab.Gap;
+    const FStretch J=Stretch(Slab.Near,W.V,30.,.5,.5,5.,S+9,3.);
+    if(J.bLive)
+    {
+        JGap=Slab.Gap-.5*Wander(W.V,6.,.8,int32(J.H&0xffffU));
+        JOpen=J.Open*(.6+.4*J.R)*(1.-Flutes)*(1.-.6*Calm)*Sm(4.,8.,Ab(C.Gap))*Clear(Slab.Room,.8);
+    }
+    H-=.16*JOpen*Dell(JGap,1.3);
+
+    // Shallow solution scoop, soft all round.
+    double Cave=0.;
+    const FPlot D=Plot(W.U+11.,W.V+7.,41.,37.,S+20);
+    if(PlotR(D,0)<.3)
+    {
+        const double RX=3.+1.6*PlotR(D,1),RY=2.4+1.2*PlotR(D,2);
+        const double X=D.X-(D.HX-RX-6.)*PlotS(D,3),Y=D.Y-(D.HY-RY-6.)*PlotS(D,4);
+        if(Ab(X)<RX*1.8 && Ab(Y)<RY*1.8)
+        {
+            Cave=Scoop(X,Y+.15*X,RX,RY,D.Key&4095)*(1.-Flutes)*Sm(3.,7.,Ab(C.Gap));
+            H=Lerp(H,.30+.12*Sat(-Y/RY),Cave*.8);
+        }
+    }
+
+    if(O.bSeams)
+    {
+        const double Lit=.35+.65*Sm(-.5,.5,N1(W.V/7.,C.Key&1023));
+        Seam(O,Slot+0,C.Gap,1.15*GA*Show,C.Key,Lit);
+        Seam(O,Slot+1,C.FGap,1.1*GB*Show,C.Key,Lit);
+        Seam(O,Slot+2,JGap,.9*JOpen*Show*(1.-Cave),KeyOf(Slab.Near,J.Id,S+3),J.R2);
+        if(O.bFine && GA>.3)
+        {
+            const FShoot Sh=Shoot(C.Key&0xfffff,C.Gap,W.V,17.,3.6,.4,-1.,S+50);
+            Seam(O,Slot+3,Sh,Sat(GA*1.6-.5)*Show*(1.-.7*Calm));
+        }
+    }
+
+    R[Relief]=H;
+    R[Tone]=Eased(Slab,2.,S,3);
+    R[Shade]=Mx(Mx(Sat(Cut*.8+.45*Throat),.45*JOpen*Dell(JGap,1.8)),Cave*.6);
+    R[Moss]=Sat(Throat*1.25-.15+C.Knot*.5)*(.6+.4*N1(W.V/5.+W.U/6.,S+40));
+    R[Flute]=Fluted*(1.-Arch);
+    R[Gleam]=Cheek;
+    R[Perch]=Sat(Mx(Sat(GA*1.3)*(1.-Sm(1.5,6.,Ab(C.Gap))),.9*Sat(GB*1.3)*(1.-Sm(1.,5.,Ab(C.FGap))))+C.Knot+.35*JOpen*Dell(JGap,4.)+.3*Cave);
+}
+
+inline void Build(const FRockFace& Face,FSculpt& Out)
+{
+    const FProbe P=Probe(Face,1.166,100);
+    const double Mass=N3(P.X,P.Y,P.Z,50.,1.);
+    const double Flutes=Sm(.12,.42,N2(P.X/38.+P.Z/160.,P.Y/38.-P.Z/190.+5.));
+    const double Calm=Sm(.0,.5,N3(P.X,P.Y,P.Z,30.,2.));
+    FBlend<Count> B;
+    for(int32 A=0;A<2;++A)
+    {
+        if(P.Wall[A].Share<=0.)continue;
+        double R[Count]={};
+        Carve(P,P.Wall[A],Flutes,Calm,Out,R);
+        B.Add(R,P.Wall[A].Share);
+    }
+
+    // Tilted beds. Only some partings hold calcite, in short worn lengths
+    // that step and swell.
+    const double Run1=P.X*.92-P.Y*.39;
+    const double Dip=P.Z+.36*(P.X*.39+P.Y*.92)+1.6*N3(P.X,P.Y,P.Z,25.,6.)+.5*N3(P.X,P.Y,P.Z,9.,7.);
+    const FRun Bed=Run(Bunch(Dip,30.,176),7.6,.3,177);
+    const double Along=.8*Run1+1.1*(P.X*.39+P.Y*.92);
+    const bool bVein=R01(Bed.Near,179)<.62;
+    double Vein=0.,Gap=Bed.Gap*.94,VTone=1.;
+    int32 VKey=KeyOf(Bed.Near,0,181);
+    if(bVein)
+    {
+        const FStretch St=Stretch(Bed.Near,Along,26.,.62,.7,5.,178,2.5);
+        VKey=KeyOf(Bed.Near,St.Id,181);
+        if(St.bLive)
+        {
+            Gap+=.45*(St.R-.5)+.35*Stagger(Along/6.,int32(St.H&0xffffU),.6);
+            Vein=St.Open*(.55+.5*St.Lens)*(.7+.4*St.R2)*(1.-Flutes)*(1.-Sat(B[Shade]*1.6))*(1.-.5*Calm)*Clear(Bed.Room,.3,1.);
+            VTone=.4+.6*St.Lens;
+        }
+    }
+    // Each bed stands a touch proud at its foot.
+    const double Step=(Eased(Bed,1.5,180,0)*.08+.10*(.5-Bed.T)*Sm(0.,1.5,Bed.FromLo)*Sm(0.,1.5,Bed.ToHi))*(1.-Flutes);
+    const double Lip=Sm(0.,1.2,Bed.FromLo)*Sm(0.,1.2,Bed.ToHi);
+
+    Out.Depth=Sat(B[Relief]+(Step-.05*(1.-Lip))*(1.-Sat(B[Shade]))+.07*Mass+.06*P.Crown);
+    Out.Perch=Sat(B[Perch]+.3*Sat(Vein)*Dell(Bed.Gap,3.));
+    if(Out.bSeams)Seam(Out,SharedSlot,Gap,Vein*(.35+.65*P.Steep),VKey,VTone);
+
+    const FLinearColor Grey=Ink(0x98A29E),Cool=Ink(0x87949A),Warm=Ink(0xaaa898),Ivory=Ink(0xD9D2BA),
+        Deep=Ink(0x55604F),MossC=Ink(0x6F8F34);
+    const double Grain=N3(P.X,P.Y,P.Z,7.,9.);
+    FLinearColor C=Ramp(Cool,Grey,Warm,Sat(.5+.45*B[Tone]+.35*Mass+.15*Grain));
+    C=Mix(C,Face.Base,.22);
+    C=Mul(C,1.-.13*B[Flute]+.04*Grain);
+    C=Mix(C,Ivory,.3*Sm(.72,.95,Out.Depth)+.3*B[Gleam]+.22*Sat(Vein)*Dell(Gap,1.6)+.2*Sat(P.Crown));
+    C=Mix(C,Deep,.62*Sat(B[Shade]+.3*(1.-Sm(.1,.4,Out.Depth))));
+    const double Ledge=Sm(.45,.75,P.N.Z)*Sm(-.2,.4,Grain+Mass);
+    C=Mix(C,MossC,Sat(.8*B[Moss]+.6*Ledge));
+    Out.Pigment=C;
+
+    FNestLook L;
+    L.Shadow=0x3E4A38; L.Soil=0x62852E; L.Lip=0xD9D2BA; L.Stain=.6; L.Weep=.7; L.Fissure=1.; L.Slant=.6; L.Bed=1.;
+    Settle(Face,Out,L);
+    Out.Depth=Sat(Out.Depth);
+}
+
+inline FSeamStyle Style(int32 Slot)
+{
+    const uint32 Dark=0x3F4A38,Lit=0xD6D0BA,Mossy=0x5F7F2C;
+    if(Slot>=NestHollowSlot)return NestStyle(Slot,Dark,Lit,Mossy,.7f);
+    if(Slot==SharedSlot)
+    {
+        // Worn calcite: a chalky breath in the stone, no dark selvage.
+        FSeamStyle S=WashStyle(0xE0DAC4,.42f,.5f,.6f,1.12f,.45f,.5f,1.f);
+        S.Fray=.55f; S.FarGrow=1.5f; S.FarGate=.1f; S.Taper=.5f;
+        return S;
+    }
+    if(Slot>SharedSlot)return FSeamStyle();
+    switch(Slot%5)
+    {
+    case 0: case 1:
+    {
+        // Mossy-throated cleft with one weathered, paler cheek.
+        const float Wd=Slot%5==0?1.35f:1.05f;
+        FSeamStyle S;
+        S.Order=Slot%5==0?2.f:1.8f; S.FarGrow=1.25f; S.Taper=.45f; S.Fray=.35f; S.FrayScale=8.f;
+        AddStop(S,RimAt(-Wd));
+        AddStop(S,StopAt(-Wd*.58f,Lit,.4f,1.2f,.2f,.3f,.75f,.12f));
+        AddStop(S,StopAt(-Wd*.05f,0x46582A,.65f,.58f,0.f,.85f,.55f));
+        AddStop(S,StopAt(Wd*.4f,Mossy,.5f,.82f,-.15f,.7f,.5f));
+        AddStop(S,RimAt(Wd*.95f));
+        AddFarStop(S,RimAt(-Wd*.75f));
+        AddFarStop(S,StopAt(0.f,0x4A5E2C,.7f,.58f,0.f,.85f,.5f));
+        AddFarStop(S,StopAt(Wd*.45f,Mossy,.55f,.85f,-.1f,.7f,.5f));
+        AddFarStop(S,RimAt(Wd*1.05f));
+        return S;
+    }
+    case 2: return JointStyle(Dark,Lit,.6f,.7f,.6f,1.4f);
+    case 3: return HairStyle(Dark,.2f,.75f);
+    default: return FSeamStyle();
+    }
+}
 }
 }
 
+void TeaSculpt(const FRockFace& Face,FSculpt& Out){Kit::TeaRock::Build(Face,Out);}
+FSeamStyle TeaStyle(int32 Slot){return Kit::TeaRock::Style(Slot);}
 FCarving TeaFace(const FRockFace& Face)
 {
-    constexpr double Pitch=8.5;
-    const double X=Face.P.X,Y=Face.P.Y,Z=Face.P.Z;
-
-    // Long swells bend the joint planes and gather slabs into buttresses.
-    const double Swell=Stone::Noise(X*.055+Z*.016,Y*.055-Z*.021);
-    const double Drift=Stone::Noise(Y*.049-Z*.018+41.7,X*.049+Z*.013+17.9);
-    const double U=.88*X+.47*Y+.15*Z+3.4*Swell;
-    const double V=.88*Y-.47*X-.2*Z+3.4*Drift;
-
-    // Tall belts where joints have weathered open and more blocks fall out.
-    const double Belt=Stone::Noise(U*.085+7.3,V*.085+Z*.012+23.1);
-    const double Open=Stone::Ease(0.,.55,Belt-.35*Face.Crown);
-    const double Firm=.35*Face.Crown-.2*Belt;
-
-    // The four roots around the sample. A jitter of .18 keeps every other root
-    // at least .28 farther than the nearest, in squared pitches, so any profile
-    // of that difference has to close by .28 to stay continuous between cells.
-    const double QX=U/Pitch,QY=V/Pitch;
-    const int32 I=int32(FMath::FloorToInt(QX)),J=int32(FMath::FloorToInt(QY));
-    TeaRock::FRoot Roots[4];
-    double Near=1.e9,Next=1.e9,Sum=0.;
-    for(int32 C=0;C<4;++C)
-    {
-        const int32 CI=I+(C&1),CJ=J+(C>>1);
-        TeaRock::FRoot& Root=Roots[C];
-        Root.Id=CI*71+CJ*1013;
-        Root.LX=Stone::Hash(CI,CJ); Root.LY=Stone::Hash(CI+4099,CJ);
-        Root.DX=QX-CI-.18*Root.LX; Root.DY=QY-CJ-.18*Root.LY;
-        Root.Range=Root.DX*Root.DX+Root.DY*Root.DY;
-        Next=FMath::Min(Next,FMath::Max(Near,Root.Range));
-        Near=FMath::Min(Near,Root.Range);
-    }
-
-    // Overlap neighbouring slabs across a bevel of about a metre.
-    TeaRock::FSlab Rock;
-    for(const TeaRock::FRoot& Root:Roots)
-    {
-        const double T=Stone::Unit(1.-(Root.Range-Near)/.12),W=T*T;
-        if(W<=0.) continue;
-        const TeaRock::FSlab One=TeaRock::Slab(Root,Z,Firm);
-        Rock.Rise+=W*One.Rise; Rock.Tone+=W*One.Tone;
-        Rock.Lip+=W*One.Lip; Rock.Shelf+=W*One.Shelf;
-        Sum+=W;
-    }
-    const double Fit=1./Sum;  // the nearest root always weighs 1
-
-    // Joints run from about .9 m wide where closed to 2.2 m as open fissures.
-    const double Gap=Next-Near;
-    const double Joint=1.-Stone::Ease(0.,FMath::Lerp(.11,.26,Open),Gap);
-
-    // Broad planes meet in shallow creases. These gather near the belts and
-    // leave calm faces between them.
-    const double Patch=Stone::Noise(X*.11+Z*.06+2.8,Y*.11-Z*.08+13.5);
-    const double Cleave=Stone::Noise(U*.22+Z*.02+3.1,V*.22+Z*.1+8.6);
-    const double Crease=(1.-FMath::Min(4.5*FMath::Abs(Cleave),1.))*Stone::Ease(-.6,.5,.7*Belt+.6*Patch);
-    const double Dress=FMath::Abs(Stone::Noise(U*.5+Z*.12+5.2,V*.5-Z*.17+9.4));
-
-    double Depth=Rock.Rise*Fit+.08*Swell+.06*Face.Crown-.2*Crease+.09*Dress;
-    Depth=Stone::Unit(Depth*(1.-FMath::Lerp(.14,.97,Open)*Joint));
-
-    // Unlit pigment, driven by the same relief: pale worn edges, olive recesses.
-    FLinearColor Pigment=Stone::Mix(Stone::Mix(Stone::Ink(0xA9AB9E),Face.Base,.35),
-        Stone::Ink(0xBDB49C),.5+.24*Rock.Tone*Fit+.22*Drift+.16*Cleave);
-    const double Rim=(1.-Stone::Ease(.1,.27,Gap))*Stone::Ease(-.5,.5,Patch);
-    const double Wear=Stone::Ease(.5,.95,Depth)*Stone::Unit(Rim+.7*Rock.Lip*Fit+.3*Stone::Unit(Face.Crown));
-    Pigment=Stone::Mix(Pigment,Stone::Ink(0xD6CEB6),.5*Wear);
-    const double Damp=1.-Stone::Ease(0.,.34,Depth)+.3*Joint*Joint+.2*Crease*Crease;
-    Pigment=Stone::Mix(Pigment,Stone::Ink(0x5C6259),.8*Stone::Unit(Damp));
-
-    // Moss settles on shoulders, ledges and fissures, thicker on one side.
-    const double Moss=Stone::Ease(.4,1.05,Stone::Ease(.42,.82,Face.N.Z)+.6*Rock.Shelf*Fit
-        +.2*Open*Joint+.42*Patch+.14*Face.N.Y);
-    Pigment=Stone::Mix(Pigment,Stone::Ink(0x86A042),.7*Moss);
-    return {Depth,Pigment};
+    FSculpt Out;
+    TeaSculpt(Face,Out);
+    return Kit::Finish(Face,Out);
 }
 }

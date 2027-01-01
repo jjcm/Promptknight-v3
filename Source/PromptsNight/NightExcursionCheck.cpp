@@ -120,6 +120,202 @@ struct FFieldTrip
         Pilot.SetViewTarget(Camera.Get());
     }
 };
+// Sample the usable floor around each terminal, including uphill approaches,
+// the edge of the boarding prompt and diagonal approaches behind a mast.
+static bool CheckBoarding(FFieldTrip& QA,ANightFighter& Hero,int Frame)
+{
+    static int Offered,Missed;
+    if(!Frame)Offered=Missed=0;
+    const bool Down=Frame%2!=0;
+    const int Id=Frame/2;
+    auto* Line=QA.Find(K::Cable,Id);
+    if(!Line){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
+    const V Anchor=Down?Line->End:Line->Origin;
+    const auto* Capsule=Hero.GetCapsuleComponent();
+    auto* Walk=Hero.GetCharacterMovement();
+    auto* World=Hero.GetWorld();
+    const auto Shape=Capsule->GetCollisionShape();
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(BoardFloor),false,&Hero);
+    int Starts=0;
+    for(double Radius:{55.,90.,120.,145.,162.,185.,207.,224.,239.,255.,266.,272.})
+    for(int Slot=0;Slot<48;Slot++)
+    {
+        const V XY=Anchor+FRotator(0.,Slot*7.5,0.).Vector()*Radius;
+        FHitResult Floor;
+        if(!World->SweepSingleByChannel(Floor,XY+V(0,0,320),XY-V(0,0,170),FQuat::Identity,ECC_Pawn,Shape,Params) ||
+           !Floor.IsValidBlockingHit() || !Walk->IsWalkable(Floor))continue;
+        const V Start=Floor.Location+V(0,0,2);
+        Hero.SetActorLocation(Start,false,nullptr,ETeleportType::TeleportPhysics);
+        if(!Line->Allows(Hero))continue;
+        ++Offered;++Starts;
+        Hero.StartCable(*Line,Down);
+        if(Hero.Zipline())Hero.SlideCable(0.f);
+        if(Hero.Cable!=Line)
+        {
+            ++Missed;
+            const V Offset=Start-Anchor;
+            UE_LOG(LogTemp,Warning,TEXT("Board missed %d descending %d offset %.0f %.0f %.0f"),Id,int(Down),Offset.X,Offset.Y,Offset.Z);
+        }
+        if(Hero.Zipline())Hero.EndCable();
+    }
+    if(!Starts)++Missed;
+    UE_LOG(LogTemp,Display,TEXT("Board check %d descending %d offers %d"),Id,int(Down),Starts);
+    if(Frame+1<NightLines::Total*2)return false;
+    UE_LOG(LogTemp,Display,TEXT("Board result %d offers, %d failed"),Offered,Missed);
+    if(Missed || !Offered){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
+    return true;
+}
+// Exercise the actual E binding, falling movement and jump on the long
+// Lookout line, then test both velocity signs on every physical span.
+struct FCatchCheck
+{
+    enum class EStep : uint8 {Drop,Wait,Release,Rejoin,Ride,Approach,Finish};
+    EStep Step=EStep::Drop;
+    int Sample=0;
+    float Start=0.f,JumpTime=0.f;
+    double Z=0.,Peak=0.;
+    int InitialHP=0;
+    bool Run(FFieldTrip& QA,ANightPilot& Pilot,ANightFighter& Hero)
+    {
+        auto* Move=Hero.GetCharacterMovement();
+        const V Half(0,0,Hero.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+        const V P=Hero.GetActorLocation();
+        const double Time=Hero.Now();
+        auto Fail=[&](const TCHAR* What)
+        {
+            UE_LOG(LogTemp,Error,TEXT("Cable grip failed %s state %d sample %d at %.2f %.2f %.2f"),What,int(Step),Sample,P.X,P.Y,P.Z);
+            FPlatformMisc::RequestExitWithStatus(false,41);
+            return false;
+        };
+        auto Key=[&](FKey K,bool Down)
+        {
+            FInputKeyEventArgs Input{};
+            Input.Key=K;Input.Event=Down?IE_Pressed:IE_Released;Input.AmountDepressed=Down?1.f:0.f;
+            Pilot.InputKey(Input);
+        };
+        auto Fall=[&](V At,V Velocity)
+        {
+            Hero.SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
+            Move->SetMovementMode(MOVE_Falling);
+            Hero.SetActorLocation(At,false,nullptr,ETeleportType::TeleportPhysics);
+            Move->Velocity=Velocity;
+        };
+        const int Lookout=NightLines::Stations+8;
+        auto* Line=QA.Find(K::Cable,Lookout);
+        if(!Line || !Hero.Standing())return Fail(TEXT("initial rider"));
+        const V Axis=(Line->End-Line->Origin).GetSafeNormal2D();
+        const double Span=V::Dist2D(Line->Origin,Line->End);
+        const double Along=((P-Line->Origin)|Axis)/Span;
+        auto View=[&](double Pitch)
+        {
+            auto R=Axis.Rotation();
+            R.Yaw+=169.;R.Pitch=Pitch;
+            Pilot.SetControlRotation(R);
+        };
+        if(Step==EStep::Drop)
+        {
+            InitialHP=Hero.Health;
+            Start=float(Time);
+            // Falling nearly at terminal velocity with no horizontal input.
+            Fall(Line->CablePoint(.64)+Half+V(0,0,1730),V(0,0,-3660));
+            View(-61.);
+            Key(EKeys::E,true);
+            if(!Hero.WantsCable)return Fail(TEXT("held E"));
+            Step=EStep::Wait;
+            return false;
+        }
+        if(Time-Start>16.)return Fail(TEXT("timeout"));
+        if(Step==EStep::Wait)
+        {
+            if(!Hero.Zipline())return Time-Start>1.?Fail(TEXT("missed fall")):false;
+            if(Hero.Cable!=Line || !Hero.FromHigh || FMath::Abs(Along-.64)>.06)return Fail(TEXT("wrong first catch"));
+            Key(EKeys::E,false);
+            if(Hero.WantsCable)return Fail(TEXT("key up"));
+            UE_LOG(LogTemp,Display,TEXT("Cable grip first contact %.4f downhill"),Along);
+            Step=EStep::Release;
+        }
+        if(Step==EStep::Release)
+        {
+            View(-17.);
+            if(Along>.48)return false;
+            Z=Peak=P.Z;
+            JumpTime=float(Time);
+            Key(EKeys::SpaceBar,true);
+            Key(EKeys::SpaceBar,false);
+            if(!Hero.CableJump || Hero.Zipline())return Fail(TEXT("jump off"));
+            Step=EStep::Rejoin;
+            return false;
+        }
+        if(Step==EStep::Rejoin)
+        {
+            View(-31.);
+            Peak=FMath::Max(Peak,P.Z);
+            if(!Hero.WantsCable && Time-JumpTime>.30)Key(EKeys::E,true);
+            if(!Hero.Zipline())return Time-JumpTime>2.5?Fail(TEXT("missed rejoin")):false;
+            if(Along>.47 || Along<.16 || !Hero.FromHigh || Hero.Cable!=Line || Hero.CableJump || Peak-Z<115.)return Fail(TEXT("second catch"));
+            UE_LOG(LogTemp,Display,TEXT("Cable grip rejoined %.4f after %.1f cm lift"),Along,Peak-Z);
+            Step=EStep::Ride;
+        }
+        if(Step==EStep::Ride)
+        {
+            View(-15.);
+            if(Hero.Zipline())return false;
+            if(!Move->IsMovingOnGround())return false;
+            if(Hero.Health!=InitialHP || Hero.CableJump || V::Dist2D(P,Line->Origin)>300.)return Fail(TEXT("touchdown"));
+            // Keep E down through the landing. Run back into reach of
+            // the trolley without sending another interact or jumping.
+            Step=EStep::Approach;
+            Start=float(Time);
+            UE_LOG(LogTemp,Display,TEXT("Cable grip two catches, launch, landing HP %d"),Hero.Health);
+            return false;
+        }
+        if(Step==EStep::Approach)
+        {
+            if(Hero.Zipline())
+            {
+                if(Hero.Cable!=Line || Hero.FromHigh)return Fail(TEXT("ground direction"));
+                Key(EKeys::E,false);
+                Hero.EndCable();
+                Step=EStep::Finish;
+                UE_LOG(LogTemp,Display,TEXT("Cable grip reboarded on foot, E held"));
+            }
+            else
+            {
+                if(Time-Start>2.0)return Fail(TEXT("ran past"));
+                if(Time-Start>.35)Hero.AddMovementInput(Axis,1.f,true);
+            }
+            return false;
+        }
+        if(Time-Start<.70)return false;
+        // Alternate the line on every test, so that no forced cooldown expires
+        // between pairs. Projected velocity rather than camera determines travel.
+        for(int I=0;I<12;++I)
+        {
+            const int Id=Sample%NightLines::Total,Test=Sample/NightLines::Total;
+            const bool Down=Test%2!=0;
+            const double T=.20+.30*(Test/2);
+            auto* Wire=QA.Find(K::Cable,Id);
+            const V At=Wire->CablePoint(T)+Half;
+            const V Forward=(Wire->End-Wire->Origin).GetSafeNormal();
+            const V Vel=Forward*(Down?-865.:865.);
+            Fall(At,Vel);
+            Hero.WantsCable=false;
+            if(Hero.CatchCable(At-Vel*.02))return Fail(TEXT("released"));
+            Hero.WantsCable=true;
+            if(!Hero.CatchCable(At-Vel*.02) || Hero.Cable!=Wire || Hero.FromHigh!=Down)return Fail(TEXT("velocity"));
+            Hero.SlideCable(0.f);
+            if(!Hero.Zipline() || V::Dist(At,Hero.GetActorLocation())>35.)return Fail(TEXT("along span"));
+            Hero.EndCable();
+            if(++Sample==6*NightLines::Total)
+            {
+                Hero.WantsCable=false;
+                UE_LOG(LogTemp,Display,TEXT("Cable grip passed %d direction and release checks"),Sample);
+                return true;
+            }
+        }
+        return false;
+    }
+};
 // -NightExercise=sights -NightExcursion -NightCliffRide. Start each leg on
 // foot, use the actual interaction selection and let movement carry the
 // rider. A bare capsule sweep cannot catch an inaccessible E prompt.
@@ -312,6 +508,16 @@ bool Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(co
         for(auto Group:{K::Coach,K::Station,K::Cable,K::Caravan,K::Airdrop,K::Garage,K::Cavern,K::Pad,K::Bridge,K::Barrel,K::Door,K::Window})
             if(!QA.Find(Group)){FPlatformMisc::RequestExitWithStatus(false,41);return false;}
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightGripCheck")))
+    {
+        static FCatchCheck Grip;
+        if(!Frame){Grip=FCatchCheck{};Mode->Match->Tempo=.03f;}
+        const bool Done=Grip.Run(QA,Pilot,Hero);
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightGripMovie")) && Grip.Step!=FCatchCheck::EStep::Finish)
+            Capture(*FString::Printf(TEXT("f%04d"),Frame));
+        return Done;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightBoardChecks")))return CheckBoarding(QA,Hero,Frame);
     if(FParse::Param(FCommandLine::Get(),TEXT("NightCliffRide")))
     {
         static FAscentCheck Ascent;

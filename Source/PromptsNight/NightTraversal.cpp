@@ -33,7 +33,7 @@ namespace
             // Combining winds the capsule back to the first move. Only do so
             // during ordinary movement when no step has changed a timer.
             const auto& M=Travel->Motion;
-            if(Wishes || Travel->bWantsToCrouch || M.Energy<100 || M.Lockout>0 ||
+            if(Hero->Zipline() || Hero->CableJump || Wishes || Travel->bWantsToCrouch || M.Energy<100 || M.Lockout>0 ||
                M.SlideQueued || M.WasLow || M.Pulling() || M.Slide>0 || M.Running)bForceNoCombine=true;
         }
         virtual uint8 GetCompressedFlags() const override
@@ -77,6 +77,42 @@ bool UNightMovement::HandlePendingLaunch()
     if(!Super::HandlePendingLaunch())return false;
     Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=false;
     return true;
+}
+// Keep a held interact live when running under a low section. The normal
+// tap at a post is handled first by the authority, including other uses
+// like reviving. Don't race its choice with a predicted ground pickup.
+void UNightMovement::PhysWalking(float Dt,int32 Iterations)
+{
+    auto* Hero=Cast<ANightFighter>(CharacterOwner);
+    if(!Hero || !Hero->WantsCable || !Hero->HasAuthority())
+    {
+        Super::PhysWalking(Dt,Iterations);
+        return;
+    }
+    const FVector From=Hero->GetActorLocation();
+    Super::PhysWalking(Dt,Iterations);
+    if(IsMovingOnGround())Hero->CatchCable(From);
+}
+// Test each actual falling move on both sides. A fast fall can cross
+// the entire catch zone between two rendered frames or before Landed().
+void UNightMovement::PhysFalling(float Dt,int32 Iterations)
+{
+    auto* Hero=Cast<ANightFighter>(CharacterOwner);
+    if(!Hero || !Hero->WantsCable || Hero->Gliding || Hero->HandsBusy() ||
+        (!Hero->HasAuthority() && (!Hero->IsLocallyControlled() || Hero->bClientUpdating)))
+    {
+        Super::PhysFalling(Dt,Iterations);
+        return;
+    }
+    TGuardValue<TOptional<FVector>> Guard(CableFrom,TOptional<FVector>(Hero->GetActorLocation()));
+    Super::PhysFalling(Dt,Iterations);
+    if(IsFalling())Hero->CatchCable(CableFrom.GetValue());
+}
+void UNightMovement::ProcessLanded(const FHitResult& Hit,float Remaining,int32 Iterations)
+{
+    if(CableFrom.IsSet())
+        if(auto* Hero=Cast<ANightFighter>(CharacterOwner);Hero && Hero->CatchCable(CableFrom.GetValue()))return;
+    Super::ProcessLanded(Hit,Remaining,Iterations);
 }
 void UNightMovement::OnMovementModeChanged(EMovementMode Previous,uint8 Custom)
 {
@@ -186,6 +222,18 @@ void UNightMovement::MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FVect
 
 void UNightMovement::ClientHandleMoveResponse(const FCharacterMoveResponseDataContainer& Response)
 {
+    // While the trolley drives the rider, CharacterMovement reports
+    // MOVE_None. Late replies from those frames can otherwise freeze a
+    // predicted jump and pull the rider back down onto the moving cable.
+    if(Response.IsCorrection() && Response.ClientAdjustment.MovementMode==MOVE_None)
+    {
+        const auto* Hero=Cast<ANightFighter>(CharacterOwner);
+        if(Hero && (Hero->Zipline() || (Hero->CableJump && IsFalling())))
+        {
+            ClientAckGoodMove_Implementation(Response.ClientAdjustment.TimeStamp);
+            return;
+        }
+    }
     Super::ClientHandleMoveResponse(Response);
     if(Response.IsCorrection() && ClientPredictionData && ClientPredictionData->bUpdatePosition &&
        ClientPredictionData->LastAckedMove.IsValid() &&

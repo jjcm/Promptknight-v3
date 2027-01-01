@@ -11,6 +11,7 @@ static int SurveyIsland()
     {
         TMap<FIntPoint,V> Shared;
         int NearCount=0,FarCount=0,Flipped=0,Invalid=0;
+        int NearFlora=0,FarFlora=0;
         double Reach=0.;
     };
     TArray<FEdge> Tiles;
@@ -25,18 +26,32 @@ static int SurveyIsland()
             for(bool Coarse:{false,true})
             {
                 FSurvey Test;
-                const auto Mesh=Build(Key,Coarse,&Test);
+                FReefMesh Leaves;
+                const auto Mesh=Build(Key,Coarse,&Test,&Leaves);
+                (Coarse?Edge.FarFlora:Edge.NearFlora)=Leaves.I.Num()/3;
                 (Coarse?Edge.FarCount:Edge.NearCount)=Mesh->I.Num()/3;
                 Edge.Flipped+=Test.Inverted;
                 Edge.Reach=FMath::Max(Edge.Reach,Test.Furthest);
-                if(Test.Furthest>60.01 || Mesh->I.Num()%3)++Edge.Invalid;
+                if(Test.Furthest>60.01)++Edge.Invalid;
                 auto Finite=[](FLinearColor A)
                 {
                     return FMath::IsFinite(A.R) && FMath::IsFinite(A.G) && FMath::IsFinite(A.B) && FMath::IsFinite(A.A);
                 };
-                for(int I=0;I<Mesh->P.Num();++I)
-                    if(Mesh->P[I].ContainsNaN() || !Mesh->N[I].IsNormalized() || !Finite(Mesh->Colors[I]) ||
-                       Mesh->UV[I].ContainsNaN())++Edge.Invalid;
+                auto Validate=[&](const FReefMesh& Part)
+                {
+                    const int Count=Part.P.Num();
+                    if(Part.I.Num()%3 || Part.N.Num()!=Count || Part.UV.Num()!=Count || Part.Colors.Num()!=Count)
+                    {
+                        ++Edge.Invalid;
+                        return;
+                    }
+                    for(int I:Part.I)if(!Part.P.IsValidIndex(I))++Edge.Invalid;
+                    for(int I=0;I<Count;++I)
+                        if(Part.P[I].ContainsNaN() || !Part.N[I].IsNormalized() || !Finite(Part.Colors[I]) ||
+                           Part.UV[I].ContainsNaN())++Edge.Invalid;
+                };
+                Validate(*Mesh);
+                Validate(Leaves);
                 if(!Coarse)Edge.Shared=MoveTemp(Test.Rim);
                 else
                 {
@@ -52,11 +67,16 @@ static int SurveyIsland()
     });
     int NearTotal=0,FarTotal=0,Touched=0,Folds=0,Pairs=0,Seams=0,Problems=0;
     double Reach=0.;
+    int NearLeaves=0,FarLeaves=0,Planted=0,MaxTile=0;
     for(int I=0;I<Tiles.Num();++I)
     {
         const FEdge& Edge=Tiles[I];
         NearTotal+=Edge.NearCount;
         FarTotal+=Edge.FarCount;
+        NearLeaves+=Edge.NearFlora;
+        FarLeaves+=Edge.FarFlora;
+        Planted+=Edge.NearFlora>0;
+        MaxTile=FMath::Max(MaxTile,Edge.NearCount+Edge.NearFlora);
         Touched+=Edge.NearCount>0;
         Folds+=Edge.Flipped;
         Problems+=Edge.Invalid;
@@ -81,6 +101,8 @@ static int SurveyIsland()
     }
     UE_LOG(LogTemp,Display,TEXT("Island relief %d of %d tiles near %d far %d pairs %d seams %d inverted %d invalid %d reach %.2f cm"),
         Touched,Tiles.Num(),NearTotal,FarTotal,Pairs,Seams,Folds,Problems,Reach);
-    return Seams+Folds+Problems+int(NearTotal<=FarTotal || Pairs==0);
+    UE_LOG(LogTemp,Display,TEXT("Cliff plants %d tiles, near %d far %d, peak tile with rock %d triangles"),
+        Planted,NearLeaves,FarLeaves,MaxTile);
+    return Seams+Folds+Problems+int(NearTotal<=FarTotal || Pairs==0 || !Planted);
 }
 }

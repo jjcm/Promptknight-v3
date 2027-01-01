@@ -62,6 +62,7 @@ void NightExcursionCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRe
     if(Time>Start+51.)return Fail(TEXT("took too long"));
     auto* Rider=Server?Remote:Local;
     if(!Rider || (!Server && Match.Phase!=ENightPhase::Battle))return;
+    const bool Rejoin=FParse::Param(FCommandLine::Get(),TEXT("NightCrewRejoin"));
     const bool Ravine=FParse::Param(FCommandLine::Get(),TEXT("NightCrewRavine"));
     ANightEvent *Shutter=nullptr,*Cable=nullptr,*Coach=nullptr;
     for(TActorIterator<ANightEvent> It(World);It;++It)
@@ -140,7 +141,8 @@ void NightExcursionCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRe
         UE_LOG(LogTemp,Display,TEXT("Island crew saw ride %.3f"),T);
     }
     static bool PressedJump=false,Detached=false;
-    static double ReleaseZ=0.;
+    static double ReleaseZ=0.,ReleaseTime=0.,HighPoint=0.;
+    static bool Holding=false,Caught=false;
     static int StartHP=0;
     if(Ravine && !Server && Rider->Zipline() && !PressedJump && V::Dist2D(P,From)>.30*V::Dist2D(From,To))
     {
@@ -155,23 +157,51 @@ void NightExcursionCheck::Crew(ANightPilot& Pilot,ANightState& Match,TFunctionRe
     {
         if(!Rider->CableJump || (!Server && !PressedJump))return Fail(TEXT("jump not accepted"));
         Detached=true;
-        ReleaseZ=P.Z;
+        HighPoint=ReleaseZ=P.Z;
+        ReleaseTime=Time;
         StartHP=Rider->Health;
+    }
+    if(Rejoin && Detached && !Caught)
+    {
+        HighPoint=FMath::Max(HighPoint,P.Z);
+        if(FParse::Param(FCommandLine::Get(),TEXT("NightCatchTrace")))
+            UE_LOG(LogTemp,Display,TEXT("Grab track %.3f lift %.1f v %.1f ahead %.0f movement %d seated %d grip %d"),
+                    Time-ReleaseTime,P.Z-ReleaseZ,Rider->GetVelocity().Z,V::Dist2D(P,From),
+                    int(Rider->GetCharacterMovement()->MovementMode),int(Rider->Zipline()),int(Rider->WantsCable));
+        auto Hold=[&](bool Down)
+        {
+            FInputKeyEventArgs Key{};
+            Key.Key=EKeys::E;Key.Event=Down?IE_Pressed:IE_Released;
+            Key.AmountDepressed=Down?1.f:0.f;
+            Pilot.InputKey(Key);
+            Holding=Down;
+        };
+        if(Rider->Zipline())
+        {
+            if(!Rider->FromHigh || Rider->Cable!=Cable || Rider->CableJump ||
+                V::Dist2D(P,To)<800. || (!Server && !Holding))return Fail(TEXT("rejoin direction"));
+            if(!Server)Hold(false);
+            Caught=true;
+            UE_LOG(LogTemp,Display,TEXT("Island crew rejoined lift %.1f remaining %.1f"),HighPoint-ReleaseZ,V::Dist2D(P,To));
+        }
+        else if(Time-ReleaseTime>2.65)return Fail(TEXT("missed rejoin"));
+        else if(!Server && !Holding && Time-ReleaseTime>.28)Hold(true);
     }
     const double Carry=(P-To)|(To-From).GetSafeNormal2D();
     const bool BackOnFoot=Rider->GetCharacterMovement()->IsMovingOnGround() &&
-                          (Ravine?(Detached && P.Z<ReleaseZ-1500.):(Carry>90. && V::Dist2D(P,To)<300.));
+                          (Ravine && !Rejoin ? (Detached && P.Z<ReleaseZ-1500.) :
+                           ((!Rejoin || Caught) && Carry>90. && V::Dist2D(P,To)<300.));
     if(Zipped && !Rider->Zipline() && BackOnFoot && Arrived<0.)
     {
         Arrived=Time;
-        if(Ravine)
+        if(Ravine && !Rejoin)
         {
             if(Rider->CableJump || !Rider->Standing() || Rider->Health!=StartHP)return Fail(TEXT("jump landing"));
             UE_LOG(LogTemp,Display,TEXT("Island crew dismount fall %.1f hp %d"),(ReleaseZ-P.Z)*.01,Rider->Health);
         }
         else
         {
-            if(Rider->CableJump || !Rider->Standing())return Fail(TEXT("station landing"));
+            if(Rider->CableJump || !Rider->Standing() || (Rejoin && Rider->Health!=StartHP))return Fail(TEXT("station landing"));
             UE_LOG(LogTemp,Display,TEXT("Island crew landed on station %.3f carry %.0f cm"),T,Carry);
         }
         if(!Server)Capture(TEXT("Landing"));

@@ -115,6 +115,10 @@ public:
     bool Passenger() const;
     bool Zipline() const {return Cable!=nullptr;}
     void StartCable(ANightEvent& Line,bool FromTop);
+    bool CatchCable(const FVector& Previous);
+    bool WantsCable=false;
+    int32 CableMark() const;
+    void JumpFromCable(int32 Mark);
     void EndCable(ECableExit Exit=ECableExit::Stop);
     void SlideCable(float Dt);
     UFUNCTION() void OnRep_Cable();
@@ -282,6 +286,14 @@ public:
     bool ScoreIssued=false;
 
 private:
+    void AttachCable(ANightEvent& Line,bool Down,double Progress);
+    TWeakObjectPtr<ANightEvent> LastCable;
+    float CableLeftAt=-1.f,CableSeatAt=0.f;
+    // Only the owning client predicts a grip. The replicated cable is
+    // the receipt. If it never arrives, resume the interrupted fall.
+    TWeakObjectPtr<ANightEvent> PendingCable;
+    FVector BeforeGrip=FVector::ZeroVector;
+    bool HadJump=false;
     TSharedPtr<NightBots::FNotes> BotNotes;
     NightBots::FNotes& RecallPlans();
 #if !UE_BUILD_SHIPPING

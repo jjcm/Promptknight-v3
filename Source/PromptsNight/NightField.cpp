@@ -1055,9 +1055,12 @@ void FUI::InGame()
     }
     if(Who->Zipline())
     {
-        Cut(656,Y1-157,290,50,Tint(Night,.86),7,8);
-        Key(TEXT("Space"),714,Y1-132,78,29);
-        Text(TEXT("Jump off cable"),767,Y1-132,21,Paper,Bold,Left,157);
+        Cut(530,Y1-157,540,50,Tint(Night,.86),7,8);
+        Key(TEXT("Space"),590,Y1-132,78,29);
+        Text(TEXT("Jump off"),643,Y1-132,20,Paper,Bold);
+        Text(TEXT("Hold"),761,Y1-132,19,Paper,Bold);
+        Key(TEXT("E"),828,Y1-132,35,29);
+        Text(TEXT("to catch in midair"),858,Y1-132,20,Who->WantsCable?Lime:Paper,Bold);
         return;
     }
     if(Who->Gliding && Book.ShowHints)

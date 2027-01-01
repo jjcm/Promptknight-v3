@@ -1,5 +1,8 @@
 #include "NightScarps.h"
 #include "NightRockFace.h"
+#include "NightScarpKit.inl"
+#include "NightScarpFlora.inl"
+#include "NightMountainLines.h"
 #include "NightBeds.h"
 #include "NightAtlas.h"
 #include "NightIsland.h"
@@ -23,7 +26,13 @@ using Artist=FCarving(*)(const FRockFace&);
 static constexpr Artist Artists[]={
     TeaFace,SnowFace,BloomFace,MapleFace,DuneFace,GoldFace,MirrorFace,MarshFace};
 
-static FCarving Carve(V At,V Normal,double Crown,const NightReach::FClimate& Climate)
+static constexpr FSculptor Sculptors[]={
+    TeaSculpt,SnowSculpt,BloomSculpt,MapleSculpt,DuneSculpt,GoldSculpt,MirrorSculpt,MarshSculpt};
+static_assert(UE_ARRAY_COUNT(Sculptors)==UE_ARRAY_COUNT(Artists));
+
+// Lead, when given, receives the seams of the region that rules this spot.
+static FCarving Carve(V At,V Normal,double Crown,const NightReach::FClimate& Climate,
+                      const FNest* Nests=nullptr,int NestCount=0,FSculpt* Lead=nullptr,int LeadRegion=-1)
 {
     static_assert(UE_ARRAY_COUNT(Artists)==UE_ARRAY_COUNT(Climate.Weight));
     FCarving Rock{0.,C(0,0,0,0)};
@@ -32,7 +41,12 @@ static FCarving Carve(V At,V Normal,double Crown,const NightReach::FClimate& Cli
     {
         const double W=FMath::Max(0.,double(Climate.Weight[I])-.003);
         if(W<=0.)continue;
-        const auto Sample=Artists[I]({At*.01,Normal,Crown,NightBeds::Pigment(I)});
+        const FRockFace Face{At*.01,Normal,Crown,NightBeds::Pigment(I)};
+        FSculpt Local;
+        FSculpt& Into=(Lead && I==LeadRegion)?*Lead:Local;
+        Into.Nests=Nests; Into.NestCount=NestCount;
+        Sculptors[I](Face,Into);
+        const FCarving Sample=ShoalArt::Kit::Finish(Face,Into);
         Rock.Pigment+=Sample.Pigment*float(W);
         Rock.Depth+=Sample.Depth*W;
         Total+=W;
@@ -42,6 +56,9 @@ static FCarving Carve(V At,V Normal,double Crown,const NightReach::FClimate& Cli
     Rock.Depth=Stone::Unit(Rock.Depth/Total);
     return Rock;
 }
+
+#include "NightScarpInlay.inl"
+#include "NightScarpGrowth.inl"
 
 // Start on the exact two collision triangles of every atlas square. Refining
 // an edge is a function only of its endpoints. Every shared tile boundary
@@ -83,6 +100,8 @@ struct FCut
     TArray<V> Normals,Roots;
     TBitArray<> Border;
     TArray<float> Weight;
+    TArray<FNest> Nests;
+    FInlaySource Inlay;
 #if !UE_BUILD_SHIPPING
     FSurvey* Survey=nullptr;
 #endif
@@ -97,7 +116,16 @@ struct FCut
         const V N=P.Normal.GetSafeNormal();
         const double Rock=1.-Stone::Ease(.46,.79,N.Z);
         const auto Climate=NightReach::Climate(FP(P.At));
-        const FCarving Shape=Carve(P.At,N,P.Crown,Climate);
+        FSculpt Lead;
+        const int Region=Climate.Region();
+        const double Fade=Stone::Ease(.3,.85,Rock)*Stone::Ease(.5,.8,double(Climate.Weight[Region]));
+        Lead.bSeams=Fade>0.;
+        Lead.bFine=!Distant;
+        const FCarving Shape=Carve(P.At,N,P.Crown,Climate,Nests.GetData(),Nests.Num(),&Lead,Region);
+        Inlay.Region.Add(uint8(Region));
+        Inlay.Fade.Add(float(Fade));
+        Inlay.Seams.Append(Lead.Seams,SeamSlots);
+        if(Lead.bSeams)for(int S=0;S<SeamSlots;++S)if(Lead.Seams[S].Open>.01f)Inlay.Used|=1u<<S;
         // Tuck the hem under the lawn instead of drawing an open border.
         // Horizontal treads and ledge tops stay at the physical height.
         const V Out=P.At+N*((9.+51.*Shape.Depth)*Rock-19.*(1.-Rock));
@@ -186,6 +214,27 @@ struct FCut
             }
             if(Clear)return;
         }
+        // Sharp relief in a tight crease can outlast the smoothing above.
+        // Draw such stragglers back toward the surface they came from.
+        for(int Pass=0;Pass<12;++Pass)
+        {
+            bool Clear=true;
+            for(int I=0;I<Mesh.I.Num();I+=3)
+            {
+                const int A=Mesh.I[I],B=Mesh.I[I+1],D=Mesh.I[I+2];
+                const V Flat=(Roots[D]-Roots[A])^(Roots[B]-Roots[A]);
+                const V Lifted=(Mesh.P[D]-Mesh.P[A])^(Mesh.P[B]-Mesh.P[A]);
+                if((Flat|Lifted)>.05*Flat.SizeSquared())continue;
+                Clear=false;
+                V Mean=V::ZeroVector;
+                int Held=0;
+                for(int K:{A,B,D})if(Border[K]){Mean+=Mesh.P[K]-Roots[K];++Held;}
+                if(Held)Mean/=Held;
+                else if(Pass<6)Mean=((Mesh.P[A]-Roots[A])+(Mesh.P[B]-Roots[B])+(Mesh.P[D]-Roots[D]))/3.;
+                for(int K:{A,B,D})if(!Border[K])Mesh.P[K]=Roots[K]+Mean;
+            }
+            if(Clear)return;
+        }
     }
 
     void Polish()
@@ -217,10 +266,13 @@ struct FCut
     }
 };
 
+// Shrubs grown on a tile travel beside its rock when Leaves is given, so
+// they can take a finish of their own; otherwise they share the one mesh.
 static Piece Build(FIntPoint Tile,bool Distant
 #if !UE_BUILD_SHIPPING
                   ,FSurvey* Survey=nullptr
 #endif
+                  ,FReefMesh* Leaves=nullptr
 )
 {
     Piece M=MakeShared<FReefMesh,ESPMode::ThreadSafe>();
@@ -243,6 +295,9 @@ static Piece Build(FIntPoint Tile,bool Distant
         const double Bow=FMath::Clamp((4.*Z-H[K-1]-H[K+1]-H[K-Pitch]-H[K+Pitch])/(Cell*2.),-1.,1.);
         Sites[X+Y*Row]={{X*Units,Y*Units},{Left+Cell*X,Top+Cell*Y,Z},N,Bow,NightBeds::Shelf(H+K,Pitch)};
     }
+    bool bSteep=false;
+    for(const FSite& S:Sites)if(S.Normal.Z<.79){bSteep=true;break;}
+    if(bSteep)GatherNests(Tile,Cut.Nests);
     for(int Y=0;Y<Side;++Y)for(int X=0;X<Side;++X)
     {
         const FSite* P=Sites+X+Y*Row;
@@ -258,7 +313,29 @@ static Piece Build(FIntPoint Tile,bool Distant
         }
     }
     Cut.Polish();
+    // Seams and shrubs ride on the finished rock; the rock itself, its
+    // borders and its reach are settled before either is added.
+    if(!M->I.IsEmpty())LayInlay(*M,Cut.Roots,Cut.Inlay,Distant);
+    if(!M->I.IsEmpty() && !Cut.Nests.IsEmpty())
+    {
+        TArray<FSeat> Seats;
+        SeatNests(Tile,Cut.Nests,Seats);
+        if(!Seats.IsEmpty())
+        {
+            LayPerches(*M,Seats,Distant);
+            GrowNests(Leaves?*Leaves:*M,Seats,Distant);
+        }
+    }
     return M;
+}
+
+static Piece BuildGrown(FIntPoint Tile,bool Distant,FReefMesh& Leaves)
+{
+#if !UE_BUILD_SHIPPING
+    return Build(Tile,Distant,nullptr,&Leaves);
+#else
+    return Build(Tile,Distant,&Leaves);
+#endif
 }
 
 struct FCell
@@ -271,6 +348,7 @@ struct FJob
     FIntPoint Index;
     bool Distant;
     TFuture<Piece> Geometry;
+    Piece Leaves;
 };
 }
 
@@ -285,7 +363,7 @@ struct FNightScarps
     V Previous=V(0.,0.,1.e9);
     bool Ready=false;
 
-    void Place(ANightIsland& Island,FIntPoint Where,bool Distant,const NightScarps::Piece& Built)
+    void Place(ANightIsland& Island,FIntPoint Where,bool Distant,const NightScarps::Piece& Built,const NightScarps::Piece& Leaves)
     {
         auto& Cell=Present.FindOrAdd(Where);
         Cell.Distant=Distant;
@@ -307,6 +385,8 @@ struct FNightScarps
         }
         Mesh->SetCastShadow(!Distant);
         Built->Section(Mesh,0,TEXT("Scarp"));
+        if(Leaves.IsValid() && !Leaves->I.IsEmpty())Leaves->Section(Mesh,1,TEXT("Enamel"));
+        else if(Mesh->GetNumSections()>1)Mesh->ClearMeshSection(1);
         Cell.Mesh=Mesh;
     }
 
@@ -338,7 +418,7 @@ struct FNightScarps
             const auto M=Task.Geometry.Get();
             if(Distance(Task.Index)<FMath::Square(Far+Span))
             {
-                Place(Island,Task.Index,Task.Distant,M);
+                Place(Island,Task.Index,Task.Distant,M,Task.Leaves);
                 if(!M->P.IsEmpty())--Slots;
             }
             Active.RemoveAtSwap(J,1,EAllowShrinking::No);
@@ -363,10 +443,16 @@ struct FNightScarps
         Needs.Sort([](const FNeed& A,const FNeed& B){return A.Range<B.Range;});
         for(const auto& Need:Needs)
         {
-            if(!Stream){Place(Island,Need.Key,Need.Distant,Build(Need.Key,Need.Distant));continue;}
-            if(Active.Num()>=7)break;
+            if(Stream && Active.Num()>=7)break;
+            Piece Leaves=MakeShared<FReefMesh,ESPMode::ThreadSafe>();
+            if(!Stream)
+            {
+                const Piece Made=BuildGrown(Need.Key,Need.Distant,*Leaves);
+                Place(Island,Need.Key,Need.Distant,Made,Leaves);
+                continue;
+            }
             Active.Add(FJob{Need.Key,Need.Distant,Async(EAsyncExecution::ThreadPool,
-                [Need](){return NightScarps::Build(Need.Key,Need.Distant);})});
+                [Need,Leaves](){return NightScarps::BuildGrown(Need.Key,Need.Distant,*Leaves);}),Leaves});
         }
     }
 };

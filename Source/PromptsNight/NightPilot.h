@@ -197,6 +197,7 @@ public:
     void SetCursorMode(bool Free);
     void Interact();
     void UpdateTradeInput();
+    void UpdateCableGrip();
     void UpdateAid();
     void ReleaseAid(bool LetGo=false);
     TWeakObjectPtr<AActor> AidSubject;
@@ -363,5 +364,5 @@ private:
 namespace NightKeys
 {
     enum { Take, Reload, Cycle, Restore, Mallet, Swing, ExitRide, LeaveCable, Forage, DropGun, DropAmmo,
-           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo };
+           PackFruit, EatFruit, DropSupply, BagGun, BagAmmo, CableGrip };
 }

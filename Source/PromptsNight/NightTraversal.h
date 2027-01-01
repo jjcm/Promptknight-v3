@@ -82,10 +82,14 @@ public:
     virtual void UpdateCharacterStateAfterMovement(float Dt) override;
     virtual void CalcVelocity(float Dt,float Friction,bool Fluid,float Braking) override;
     virtual void PhysCustom(float Dt,int32 Iterations) override;
+    virtual void PhysWalking(float Dt,int32 Iterations) override;
+    virtual void PhysFalling(float Dt,int32 Iterations) override;
+    virtual void ProcessLanded(const FHitResult& Hit,float Remaining,int32 Iterations) override;
     void ResetMotion();
     uint16 Hint() const;
 private:
     FNightMoveReply Reply;
+    TOptional<FVector> CableFrom;
     void TryLedge(const ANightFighter& Hero);
     bool LipIsSolid() const;
     void EndPull(bool Complete);

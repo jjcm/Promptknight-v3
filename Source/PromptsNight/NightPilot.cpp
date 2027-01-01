@@ -211,6 +211,7 @@ void ANightPilot::PlayerTick(float Dt)
     }
     UpdateTradeInput();
     UpdateAid();
+    UpdateCableGrip();
     Service->Pump(*this);
     if(Screen==ENightScreen::Studio && !CanUseMotionLab())
         Menu(Match->InRoom()?ENightScreen::Room:ENightScreen::Play);
