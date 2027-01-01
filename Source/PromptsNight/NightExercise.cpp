@@ -1316,6 +1316,7 @@ void ANightPilot::Exercise(float Dt)
         Lens->SetFieldOfView(L.Lens);
         Lens->PostProcessSettings.AutoExposureBias=-.65f;
         Lens->PostProcessSettings.VignetteIntensity=.28;
+        NightWeather::Grade(Lens->PostProcessSettings,Stage->Camera->GetActorLocation(),DisplayOptions.Current.BiomeColor);
         if(TestStep>=22 && (TestStep-22)%Settle==Settle-1)
         {
             if(Objects)StillLife.Study(L.Label);
@@ -1696,6 +1697,8 @@ void ANightPilot::Exercise(float Dt)
                 Invoke(TEXT("video.shafts"));
                 Invoke(TEXT("video.lamps"));
                 Invoke(TEXT("video.flecks"));
+                Invoke(TEXT("video.trails"));
+                Invoke(TEXT("video.biome"));
                 Invoke(TEXT("video.quality.prev"));
                 Invoke(TEXT("video.counter"));
                 Invoke(TEXT("video.sync"));

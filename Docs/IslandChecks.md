@@ -112,9 +112,12 @@ The first three launches start in the same part of Goldwind Downs. Compare the l
 
 For matched lighting checks, use the same view, seed and front. Compare Quality with and without `-NightClearAir` in Development. Try `-NightFront=1` for sun, `2` for sunset and `7` for a fog bank. Check sky transitions above the island and keep the same sight lines on Balanced and Performance. Those two presets retain height fog with the volume disabled. The regional tint and shafts alone do not change what bots can see.
 
-In Video settings, try changing the four atmosphere switches with a display mode change. Revert should undo all four. Apply them on their own and check they survive a restart outside the sandbox.
+In Video settings, try changing the six atmosphere switches with a display mode change. Revert should undo all six. Apply them on their own and check they survive a restart outside the sandbox.
 
 - Disable volumetric fog on Quality. Check the low mist in Moonlit Marsh and the distant mountain silhouettes. Switch to Balanced and back to confirm the saved preference returns.
 - Face the setting sun between trees. Switch sun shafts off and check that the glare disappears while the sky keeps its colour.
 - Approach a tea house at dusk. Disable lantern light while a nearby lantern lights the ground. Check that the spill vanishes, the paper panes stay lit and the light returns when enabled.
-- Turn off airborne detail among petals, then visit Goldwind Downs. Petals should clear immediately. The wind ribbons and storm edge should remain visible.
+- Turn off airborne detail among petals, then visit Goldwind Downs. Petals should clear immediately. The gold wind ribbons and storm edge should remain visible. With detail on, stand still and look for low waves of chaff between gusts.
+- Check a rooftop kettle at a tea mill and a chimney at a ski chalet. Break the supporting panel and check that the steam or smoke disappears.
+- Turn in place, sprint, slide, ride a cable, drive and launch with a Bounceberry. Speed trails should respond to movement, leave the reticle clear and stay hidden while aiming and zooming out. Turn off speed trails and repeat with airborne detail on, then reverse the switches.
+- Cross a region boundary at ground level. Check that the colour changes gradually and stays stable when turning in place or aiming. Compare with biome color off and check that high flyovers stay neutral.

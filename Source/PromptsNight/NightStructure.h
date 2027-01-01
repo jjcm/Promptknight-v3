@@ -81,6 +81,13 @@ struct FNightPavilion
 
 struct FNightArchitecture
 {
+    struct FVent
+    {
+        int Panel;
+        FVector Mouth;
+        float Size;
+    };
+    TArray<FVent> Vents;
     TArray<FNightLantern> Lamps;
     TMap<FIntPoint,TArray<int>> LampCells;
     static FIntPoint LampCell(const FVector& At)
@@ -133,6 +140,7 @@ struct FNightBuild
     // One water surface per basin, in place of a ribbon. Half widths
     // follow the local axes. Round pools use a 48-sided rim.
     void PoolSurface(int Id,V Center,FVector2D Half,bool Round=false);
+    void Vent(int Id,V LocalMouth,float Size);
     void Kindle(int Id,V WorldCenter,double Radius,uint32 Hue=0xff8629);
     void Coals(int Id,V Bed,double Radius,bool Compact=false);
     // A world-space hearth volume. Spill is zero for a satellite tongue.

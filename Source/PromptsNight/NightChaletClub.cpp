@@ -1409,6 +1409,7 @@ struct FClub
         Drift(Pot,V(-402,165,1082),V(-250,165,1082),66,24,2);
         for(double X:{-364.,-288.})
         {
+            Kit.Vent(Pot,V(X,165,1146),1.f);
             // A clay pot draws in towards its head, under a rolled collar of stone. Its mouth is open,
             // and black with soot.
             Turned(Pot,V(X,165,1082),Rise,16,{{0.,18.,Tint(Red,.8)},{26.,15.4,Red},{54.,14.,Tint(Red,.84)},{54.,14.,Tint(Gneiss,.7)},{57.4,17.4,Gneiss},{61.6,18.3,Gneiss},

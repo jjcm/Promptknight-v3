@@ -243,6 +243,8 @@ namespace
                 Move->SetMovementMode(MOVE_Walking);
                 // A crosswind never adds lateral drift. A full headwind
                 // should leave a protected vertical jump with zero carry.
+                if(NightWind::Rush(NightRules::RunSpeed)!=0. || NightWind::Rush(NightRules::SprintSpeed)<=0. ||
+                   NightWind::Rush(2700.)!=1. || NightWind::Rush(3400.)!=1.)return Fail(TEXT("speed trail bounds"));
                 const NightWind::FGust Strong{FVector2D(1.,0.),1.};
                 if(Strong.Carry(-FVector::ForwardVector)!=0. || Strong.Carry(FVector::RightVector)!=1. ||
                    Strong.Carry(FVector::ZeroVector)!=1. || Strong.Carry(FVector::ForwardVector)>1.70 ||

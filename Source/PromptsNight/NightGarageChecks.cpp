@@ -15,6 +15,7 @@
 #include "Performer.h"
 #include "NightAtlas.h"
 #include "NightSkyDrive.h"
+#include "NightWind.h"
 #include "NightDestinations.h"
 #include "NightMode.h"
 #include "NightRules.h"
@@ -1371,6 +1372,19 @@ struct FNightMotorCourse
             auto* Wall=Box(V(0,-138,114),V(80,4,114));
             Check(!Car->Board(*Hero),TEXT("through wall"));
             Wall->DestroyComponent();
+            FPostProcessSettings Air;
+            const V Snow=ANightIsland::At(-56000,51900,223);
+            const V Wheat=ANightIsland::At(128100,36625,230);
+            NightWeather::Grade(Air,Snow,true);
+            Check(Air.bOverride_ColorGain && Air.ColorGain.Z>Air.ColorGain.X,TEXT("cool mountain"));
+            NightWeather::Grade(Air,Wheat,true);
+            const auto Warm=Air.ColorGain;
+            NightWeather::Grade(Air,Wheat,true);
+            Check(Warm.X>Warm.Z && Warm==Air.ColorGain,TEXT("stable downs grade"));
+            NightWeather::Grade(Air,Wheat+V(0.,0.,12000.),true);
+            Check(Air.ColorGain==FVector4(1.,1.,1.,1.),TEXT("neutral above cloud"));
+            NightWeather::Grade(Air,Snow,false);
+            Check(!Air.bOverride_ColorGain && !Air.bOverride_ColorGamma,TEXT("ungraded camera"));
             FMinimalViewInfo Foot,Seat;
             Hero->CalcCamera(Dt,Foot);
             Check(ANightBuggy::Nearby(*Hero)==Car && Car->Board(*Hero),TEXT("enter"));
@@ -1386,6 +1400,15 @@ struct FNightMotorCourse
             Check(!Car->Board(*Rival),TEXT("exclusive"));
             Rival->Destroy();
             Step(Hz*3,Motor::Gas);
+            Check(NightWind::Travel(*Hero).X>2160.,TEXT("driver feels road speed"));
+            {
+                TGuardValue<bool> HoldAim(Hero->IsAiming,true);
+                Check(NightWind::Travel(*Hero).IsZero(),TEXT("no streaks during aim"));
+            }
+            {
+                TGuardValue<float> HoldLens(Hero->LocalZoom,.3f);
+                Check(NightWind::Travel(*Hero).IsZero(),TEXT("no streaks during zoom out"));
+            }
             const double Straight=Car->Hub.X;
             Check(Straight>=3550. && Straight<=4400. && Car->Speed()>2160.f && FMath::Abs(Car->Hub.Z-Origin.Z-2.)<1.,TEXT("accelerate"));
             Step(Hz*2,Motor::Gas);
@@ -1393,6 +1416,7 @@ struct FNightMotorCourse
             // barrier with a few metres of suspension recoil.
             Check(Car->Hub.X<7178. && Car->Hub.X>6680. && Car->HP<Motor::MaxHP && Car->HP>0 && Car->FirstBlock.IsSet(),TEXT("barrier"));
             Step(Hz,Motor::Back);
+            Check(NightWind::Travel(*Hero).X<-755.,TEXT("reverse airflow"));
             Check(Car->Pace<-755. && Car->Hub.X<6900.,TEXT("reverse"));
             Step(Hz,Motor::Brake);
             Check(FMath::Abs(Car->Pace)<1.f,TEXT("brake"));

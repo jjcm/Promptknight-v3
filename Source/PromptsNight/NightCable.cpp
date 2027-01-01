@@ -186,6 +186,15 @@ void ANightFighter::OnRep_CableJump()
     if(CableJump && GetNetMode()!=NM_DedicatedServer && FApp::CanEverRender())
         GetWorld()->GetSubsystem<UNightFX>()->SafeFall(*this);
 }
+FVector ANightFighter::CableVelocity() const
+{
+    if(!IsValid(Cable) || CableT<0.f)return FVector::ZeroVector;
+    const double Duration=RideDuration(*Cable,FromHigh);
+    const double T=FMath::Clamp(CableT/Duration,0.,1.);
+    const auto Point=[&](double U){return Cable->CablePoint(FromHigh?1.-U:U);};
+    const double A=FMath::Max(0.,T-.002),B=FMath::Min(1.,T+.002);
+    return (Point(B)-Point(A))/((B-A)*Duration);
+}
 int32 ANightFighter::CableMark() const
 {
     if(!IsValid(Cable))return 0;

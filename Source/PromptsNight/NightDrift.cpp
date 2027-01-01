@@ -384,7 +384,7 @@ public:
     ~FAir(){if(auto* Mesh=Canvas.Get())Mesh->DestroyComponent();}
     UE_NONCOPYABLE(FAir)
 
-    void Step(USceneComponent* Root,V Eye,V Look,double Time,float Dt,bool OnIsland,bool Detail)
+    void Step(USceneComponent* Root,V Eye,V Look,double Time,float Dt,bool OnIsland,bool Detail,V Travel)
     {
         FSight View;
         double Sweep=0.;
@@ -398,13 +398,20 @@ public:
             if(Rise<2300. && NightReach::Climate(XY(Eye)).Weight[int(ENightRegion::Windward)]>.01f)
                 Sweep=1.-FMath::SmoothStep(1300.,2300.,Rise);
         }
-        if((View.Presence>0. || Sweep>0.) && Raise(Root))
+        const double Rush=OnIsland?NightWind::Rush(Travel.Size()):0.;
+        if((View.Presence>0. || Sweep>0. || Rush>0.) && Raise(Root))
         {
             View.Aim(Eye,Look,View.Presence>0.?Daylight(*Root->GetOwner(),Dt):V::UpVector);
             if(Sweep>0.)
                 if(const auto* Match=Root->GetWorld()->GetGameState<ANightState>())
-                    Streamers(View,Match->Seed,Match->BattleSeconds(),Sweep);
-            if(View.Presence>0.)Gather(View,Time);
+                    Streamers(View,Match->Seed,Match->BattleSeconds(),Sweep,Detail);
+            if(Rush>0.)Slipstream(View,Travel,Rush,Time);
+            if(View.Presence>0.)
+            {
+                if(const auto* Island=Cast<ANightIsland>(Root->GetOwner()))
+                    Plumes(View,Island->Architecture,Time);
+                Gather(View,Time);
+            }
         }
         Publish();
     }
@@ -414,10 +421,13 @@ private:
     TWeakObjectPtr<UDirectionalLightComponent> Sun;
     float Wait=0.f;
     TArray<FFleck> Field;
-    // At most 1896 triangles in two draws: solid flecks, then light. With the
+    double LastTime=-1.,Distance=0.;
+    // Two draws for solid flecks and light. Keep eight extra ribbons for
+    // travel, two for warm vents and four low sweeps of chaff. With the
     // odds above, the busiest air over the whole view needs about 80 flecks, 40
     // halos and 12 veils. A flight without a slot is left out for that frame.
-    FBank Banks[3]={{0,Corners,90},{1,1+Spokes,48},{1,Ribs*Strands,12}};
+    static constexpr int GroundRibbons=12,TrailCount=8,Wakes=4;
+    FBank Banks[3]={{0,Corners,90},{1,1+Spokes,48},{1,Ribs*Strands,GroundRibbons+TrailCount+Wakes+2}};
     Reef::FReefMesh Sheets[2];
     bool Shown[2]={};
 
@@ -567,8 +577,11 @@ private:
         double Glow=0.;
         if(Lit)
         {
-            const double Pulse=.5+.5*FMath::Sin(Round*U*F.Period*Kind.Share/3.4+F.Phase);
-            Glow=.12+.5*Pulse*Pulse;
+            // Marsh lights answer their neighbours, a loose wave across
+            // each stand of reeds. A little individual phase breaks lockstep.
+            const double Choir=1.84*((F.Turn+Kind.Share*U)*F.Period-F.Offset)+(.004*F.Mid.X-.002*F.Mid.Y);
+            const double Pulse=.5+.5*FMath::Sin(Choir+.92*FMath::Sin(F.Phase));
+            Glow=.10+.66*Pulse*Pulse;
             // Only the nearer ones carry a halo. It is far wider than its light
             // and fades by strength, not size, so it is laid before the light is
             // measured. After that test it would blink, at up to half strength.
@@ -664,13 +677,82 @@ private:
         if(Most>.004)Ribbon(Spine,Sight,Girth,Alpha,F.Pale);
     }
 
+    // Wisps pass the camera in the direction opposite to actual travel.
+    // Pick their closest approach in camera space. The visible section is a
+    // short world-space arc, so a sideways slide reads differently to a dive.
+    void Slipstream(const FSight& View,V Travel,double Rush,double Time)
+    {
+        const V Direction=Travel.GetSafeNormal();
+        const double Rate=.86+1.37*Rush;
+        // Integrate distance, so acceleration doesn't skip through a cycle.
+        if(LastTime!=Time)
+        {
+            const double Step=Time-LastTime;
+            if(Step>0. && Step<.2)Distance+=Rate*Step;
+            LastTime=Time;
+        }
+        for(int I=0;I<TrailCount;++I)
+        {
+            const double Phase=Distance+I*.381966;
+            const double U=FMath::Frac(Phase);
+            const uint32 Pick=Mix(uint32(I)+8*uint32(FMath::FloorToInt(Phase)));
+            const double Lane=(I%2?1.:-1.)*(.585+.20*(Pick&255)/255.);
+            const double High=.34*((int((Pick>>8)&255)-128)/128.);
+            const V Point=View.Eye+(View.Look+Lane*View.Right+High*View.Up)*270.;
+            const double Fade=FMath::Square(FMath::Sin(UE_DOUBLE_PI*U))*Rush;
+            if(Fade<.03)continue;
+            V Spine[Ribs],Sight[Ribs];
+            double Girth[Ribs],Alpha[Ribs];
+            for(int J=0;J<Ribs;++J)
+            {
+                const double T=double(J)/(Ribs-1),Tip=FMath::Sin(UE_DOUBLE_PI*T);
+                const double Along=(U-.5)*210.+(T-.5)*(46.+84.*Rush);
+                Spine[J]=Point-Direction*Along+View.Up*(4.*Tip*FMath::Sin(Phase*5.));
+                const V Ray=Spine[J]-View.Eye;
+                Sight[J]=Ray.GetSafeNormal();
+                const double Edge=FMath::Abs(Ray|View.Right)/FMath::Max(1.,Ray|View.Look);
+                Girth[J]=(.7+1.15*Rush)*Tip;
+                Alpha[J]=.44*Fade*Tip*FMath::SmoothStep(.37,.60,Edge);
+            }
+            Ribbon(Spine,Sight,Girth,Alpha,C(.78,.93,1.));
+        }
+    }
+
+    // Vents belong to breakable panels. No emitters or timers survive a
+    // collapse, and wind displacement grows as the warm air rises.
+    void Plumes(const FSight& View,const FNightArchitecture& Buildings,double Time)
+    {
+        for(const auto& Vent:Buildings.Vents)
+        {
+            const V Base=Vent.Mouth,Delta=Base-View.Eye;
+            const double Range=Delta.SizeSquared();
+            if(Range>FMath::Square(5700.) || (Delta|View.Look)<90. || !Buildings.IsLive(Vent.Panel))continue;
+            const double Fade=1.-FMath::SmoothStep(2850.,5700.,FMath::Sqrt(Range));
+            const double Phase=Time*1.6+Base.X*.043+Base.Y*.021;
+            const XY Flow=Heading(XY(Base)),Side(-Flow.Y,Flow.X);
+            V Spine[Ribs],Sight[Ribs];
+            double Girth[Ribs],Alpha[Ribs];
+            for(int J=0;J<Ribs;++J)
+            {
+                const double T=double(J)/(Ribs-1),Wave=Phase-T*7.;
+                const XY Drift=Flow*((145.+32.*FMath::Sin(Wave))*T*T)+Side*(27.*T*FMath::Cos(Wave));
+                Spine[J]=Base+V(Drift,298.*T)*double(Vent.Size);
+                Sight[J]=(Spine[J]-View.Eye).GetSafeNormal();
+                Girth[J]=Vent.Size*(6.+48.*T)*(.91+.18*FMath::Cos(Wave+1.));
+                Alpha[J]=.33*Fade*(1.-T)*(.78+.22*FMath::Sin(Wave));
+            }
+            Ribbon(Spine,Sight,Girth,Alpha,C(1.f,.94f,.86f));
+        }
+    }
+
     // Long tapered strokes follow the ground and the local grain. Reuse
     // the dust ribbon budget and leave the player's aim lane clear.
-    void Streamers(const FSight& View,int Seed,double Clock,double Sweep)
+    void Streamers(const FSight& View,int Seed,double Clock,double Sweep,bool Detail)
     {
         constexpr double Spacing=1190.,Range=4150.;
         const XY Eye(View.Eye);
         const int X=FMath::FloorToInt32(Eye.X/Spacing),Y=FMath::FloorToInt32(Eye.Y/Spacing);
+        int Dust=0,Gold=0;
         for(int J=Y-4;J<=Y+4;++J)for(int I=X-4;I<=X+4;++I)
         {
             const XY Home=XY(I+.5,J+.5)*Spacing,Delta=Home-Eye;
@@ -680,8 +762,16 @@ private:
             const double Fade=FMath::SmoothStep(0.,.20,U)*(1.-FMath::SmoothStep(.66,1.,U));
             const XY Flow=Heading(Home),Side(-Flow.Y,Flow.X);
             const XY Centre=Home+Flow*(1480.*(U-.5))+Side*((int(Pick>>24)-128)*3.);
-            const double Power=NightWind::Sample(Seed,Clock,Centre).Strength*Sweep*Fade;
-            if(Power<.04)continue;
+            // A faint, low sweep of grass seed marks a breeze between bands.
+            // Only the actual launch field produces the high gold strokes.
+            const auto Gust=NightWind::Sample(Seed,Clock,Centre);
+            const double Power=Gust.Strength*Sweep*Fade;
+            if(Detail && Dust<Wakes && Fade>.04 && !Gust.Along.IsNearlyZero())
+            {
+                const double Lift=Sweep*Fade*(1.-.65*Gust.Strength);
+                if(SeedWake(View,Centre,Gust.Along,U,Lift,Pick))++Dust;
+            }
+            if(Gold>=GroundRibbons || Power<.04)continue;
             const double Z=NightReach::Height(Centre.X,Centre.Y);
             const double Reach=View.Clear(V(Centre,Z+130.),420.,Range);
             if(Reach<.03)continue;
@@ -701,7 +791,37 @@ private:
                 Alpha[R]=.84*Tip*Power*Reach*(1.-FMath::SmoothStep(180.,400.,FMath::Abs(Floor-Z)));
             }
             Ribbon(Spine,Sight,Girth,Alpha,C(1.,.91,.62));
+            ++Gold;
         }
+    }
+
+    bool SeedWake(const FSight& View,XY Centre,XY Along,double U,double Lift,uint32 Pick)
+    {
+        const double Z=NightReach::Height(Centre.X,Centre.Y);
+        const double Visible=View.Clear(V(Centre,Z+65.),370.,3100.)*Lift;
+        if(Z<85. || Visible<.04)return false;
+        const double Plains=NightReach::Climate(Centre).Weight[int(ENightRegion::Windward)];
+        const double Air=Visible*Plains*FMath::SmoothStep(250.,710.,double(NightReach::Clearance(Centre)));
+        if(Air<.03)return false;
+        const XY Side(-Along.Y,Along.X);
+        V Spine[Ribs],Sight[Ribs];
+        double Girth[Ribs],Alpha[Ribs];
+        for(int J=0;J<Ribs;++J)
+        {
+            const double T=double(J)/(Ribs-1),Tip=FMath::Sin(UE_DOUBLE_PI*T);
+            const double Angle=5.*T-Round*U+(Pick%37);
+            const XY P=Centre+Along*(440.*(T-.5))+Side*(52.*FMath::Sin(Angle));
+            const double Floor=NightReach::Height(P.X,P.Y);
+            const double Soft=Air*Tip*(1.-FMath::SmoothStep(70.,155.,FMath::Abs(Floor-Z)));
+            Spine[J]=V(P,Floor+56.+22.*FMath::Cos(Angle));
+            Sight[J]=(Spine[J]-View.Eye).GetSafeNormal();
+            Girth[J]=(11.+12.*T)*Tip;
+            Alpha[J]=.29*Soft;
+            const V Seed=Spine[J]+V(Side*(38.*FMath::Cos(J*2.4+U)),29.+25.*FMath::Sin(Angle+J));
+            Kindle(Seed,8.+J,C(1.,.95,.73),.86*Soft,View);
+        }
+        Ribbon(Spine,Sight,Girth,Alpha,C(.90,.94,.84));
+        return true;
     }
 
     void Ribbon(const V* Spine,const V* Sight,const double* Girth,const double* Alpha,C Color)
@@ -762,12 +882,12 @@ struct FDrift::FState:DriftArt::FAir{};
 FDrift::FDrift()=default;
 FDrift::~FDrift()=default;
 
-void FDrift::Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland,bool Detail)
+void FDrift::Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland,bool Detail,FVector Travel)
 {
     if(!FApp::CanEverRender() || (!State && !OnIsland))return;
     const bool Ready=OnIsland && IsValid(IslandRoot) && IslandRoot->GetOwner() && !(Eye+Look).ContainsNaN();
     if(!State)State=MakeUnique<FState>();
     State->Step(IslandRoot,Eye,Look.GetSafeNormal(UE_SMALL_NUMBER,FVector::ForwardVector),
-                Clock,FMath::Max(0.f,Dt),Ready,Detail);
+                Clock,FMath::Max(0.f,Dt),Ready,Detail,Travel);
 }
 }

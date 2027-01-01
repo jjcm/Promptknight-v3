@@ -2173,6 +2173,7 @@ struct FAbbey
         Trim(HallWest[3],V(-2055.,197.,WalkZ+8.),V(-2000.,283.,WalkZ+20.),Coping);
         Trim(HallWest[3],V(-2058.,194.,738.),V(-1992.,286.,752.),Amber);
         Trim(HallWest[3],V(-2060.,192.,752.),V(-1990.,288.,771.),Coping);
+        Kit.Vent(HallWest[3],V(-2025.,222.,821.),.86f);
         for(double Y:{222.,258.})
             Thrown(HallWest[3],V(-2025.,Y,0.),{{769.,14.6,Lit(Plinth,.7)},{774.,14.8,Plinth},{777.,12.9,Lit(Plinth,.8)},{801.,10.4,Plinth},{808.,10.2,Lit(Plinth,.7)},
                 {810.5,13.8,Amber},{817.,14.4,Lit(Amber,1.08)},{821.,12.6,Amber},{818.5,10.6,Smoke},{800.,9.4,Lit(Smoke,.4)},{800.,0.,Lit(Smoke,.3)}},14);

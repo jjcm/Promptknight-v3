@@ -725,7 +725,9 @@ void ANightIsland::PlantNear(FVector Camera,FVector Look,float Dt,bool Stream)
     const auto& Video=FNightVideo::ForController(PC);
     if(Video.LampGlow)LightNear(Camera,Look,Dt);
     else if(!Spill.IsEmpty())Douse();
-    AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true,Video.Flecks);
+    const auto* Rider=PC && Video.SpeedTrails?Cast<ANightFighter>(PC->GetViewTarget()):nullptr;
+    const FVector Travel=Rider?NightWind::Travel(*Rider):FVector::ZeroVector;
+    AirborneLeaves.Step(GetRootComponent(),Camera,Look,GetWorld()->GetTimeSeconds(),Dt,true,Video.Flecks,Travel);
     if(!Meadow)Meadow=MakeShared<FNightMeadow>();
     Meadow->Tick(*this,Stream && PracticeGrass.IsSet()?PracticeGrass.GetValue():Camera,Stream);
     NightUpdateScarps(Meadow->Faces,*this,Camera,Stream);

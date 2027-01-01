@@ -846,6 +846,7 @@ static void RoofKettle(const FJoiner& J,int Id,Vec At,FGlaze Copper,FGlaze Brass
     for(int K=0;K<8;++K)
         Spout.Add(FGirth{At+Curve(Vec(28,0,-9),Vec(54,0,-8),Vec(55,0,14),Vec(74,0,26),K/7.),Bore[K],Bore[K],Shade(Copper,float(.82+.04*K))});
     Wrought(J,Id,Spout,Vec::RightVector,9);
+    J.Kit.Vent(Id,J.Mirror(At+Vec(76,0,28)),.49f);
     Spun(J,Id,At+Vec(37.6,0,-7.6),{{8.6,-1.6,Shade(Copper,.74f)},{10.7,.2,Shade(Copper,1.04f)},{10.5,1.8,Shade(Copper,1.14f)},{7.7,3.2,Shade(Copper,.86f)}},10,
          Facing(Vec::ForwardVector));
     Spun(J,Id,At+Vec(74,0,26),{{4.,-1.4,Copper},{5.3,.6,Shade(Copper,1.12f)},{4.8,2.2,Shade(Copper,1.18f)},{3.5,1.5,Shade(Copper,.3f)},{0.,1.3,Shade(Copper,.2f)}},8,

@@ -7,6 +7,7 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/World.h"
+#include "Engine/Scene.h"
 #include "Engine/SkyLight.h"
 #include "Engine/TextureCube.h"
 #include "EngineUtils.h"
@@ -37,6 +38,37 @@ USkyLightComponent* SharedSkylight(UWorld* World)
     Sky->SetCubemap(LoadObject<UTextureCube>(nullptr,TEXT("/Game/Sky.Sky")));
     Sky->SetIntensity(LobbyIntensity);
     return Sky;
+}
+
+// Work in the existing tonemapper. Keep exposure and neutral whites close
+// across the island. The atlas blends each region into its neighbours.
+void Grade(FPostProcessSettings& FX,FVector Where,bool Enabled)
+{
+    FX.bOverride_ColorGain=FX.bOverride_ColorGamma=Enabled;
+    FX.ColorGain=FX.ColorGamma=FVector4(1,1,1,1);
+    if(!Enabled)return;
+    const double Rise=Where.Z-NightReach::Height(Where.X,Where.Y);
+    const double Amount=1.-FMath::SmoothStep(3400.,11500.,Rise);
+    if(Amount<=0.)return;
+    const auto Zone=NightReach::Climate(FVector2D(Where));
+    struct FGrade {FVector Gain,Gamma;};
+    static const FGrade Palette[]={
+        {{ .028, .010,-.025},{-.009, .012, .002}}, // tea and jade
+        {{-.039, .006, .061},{-.026, .006, .042}}, // blue snow shadows
+        {{ .042,-.009, .032},{-.012, .023, .007}}, // rose over green
+        {{ .062,-.013,-.034},{ .015,-.009,-.012}}, // red maple
+        {{ .072, .012,-.070},{ .009, .001,-.018}}, // sun-baked sandstone
+        {{ .050, .025,-.058},{ .007, .011,-.018}}, // wheat
+        {{-.036, .043, .049},{-.020, .017, .021}}, // turquoise salt
+        {{-.025,-.019, .068},{ .011,-.009, .048}}, // violet marsh
+    };
+    static_assert(UE_ARRAY_COUNT(Palette)==UE_ARRAY_COUNT(Zone.Weight));
+    for(int I=0;I<UE_ARRAY_COUNT(Palette);++I)
+    {
+        const double W=Amount*Zone.Weight[I];
+        FX.ColorGain+=FVector4(Palette[I].Gain*W,0.);
+        FX.ColorGamma+=FVector4(Palette[I].Gamma*W,0.);
+    }
 }
 
 FNightSky Sample(int32 Seed,float Seconds,FVector Where)

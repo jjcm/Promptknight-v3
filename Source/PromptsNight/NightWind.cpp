@@ -3,8 +3,18 @@
 #include "NightEcology.h"
 #include "NightRules.h"
 #include "NightFighter.h"
+#include "NightBuggy.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
+
+FVector NightWind::Travel(const ANightFighter& Who)
+{
+    if(!Who.Standing() || Who.IsAiming || Who.LocalZoom>0.f || Who.Winner || Who.OnPodium)
+        return FVector::ZeroVector;
+    if(IsValid(Who.Ride))return Who.Ride->TravelVelocity();
+    if(Who.Zipline())return Who.CableVelocity();
+    return Who.GetVelocity();
+}
 
 FVector NightWind::Steering(const ANightFighter& Who)
 {

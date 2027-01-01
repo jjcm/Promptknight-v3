@@ -1962,7 +1962,7 @@ void ANightBuggy::Crash_Implementation(FVector_NetQuantize Where,bool Total)
         FX->Burst(Where,V::UpVector,Total?48:11,0xffad37,Total?634:246,Total?6.7f:2.6f,Total?.61f:.31f);
         if(Total)
         {
-            const V Motion=FRotator(0,Angle.Yaw+Slip,0).Vector()*Pace+V(0,0,Fall);
+            const V Motion=TravelVelocity();
             FX->Burst(Where,V::UpVector,27,0x1f3142,312,9.5f,.75f);
             FX->Combat.Smoke(Where,Motion,true);
             FX->Wreck(Paint,Wheels,Motion);

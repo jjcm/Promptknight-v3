@@ -22,6 +22,8 @@ constexpr FAtmosphereOption AtmosphereOptions[]={
     {TEXT("video.shafts"),TEXT("SunShafts"),&FNightDisplay::Shafts},
     {TEXT("video.lamps"),TEXT("LampLight"),&FNightDisplay::LampGlow},
     {TEXT("video.flecks"),TEXT("AirborneDetail"),&FNightDisplay::Flecks},
+    {TEXT("video.trails"),TEXT("SpeedTrails"),&FNightDisplay::SpeedTrails},
+    {TEXT("video.biome"),TEXT("BiomeColor"),&FNightDisplay::BiomeColor},
 };
 }
 

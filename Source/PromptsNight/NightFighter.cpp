@@ -6,6 +6,7 @@
 #include "NightEvents.h"
 #include "NightSlide.h"
 #include "NightView.h"
+#include "NightVideo.h"
 #include "NightBoom.h"
 #include "Wardrobe.h"
 #include "NightGround.h"
@@ -1574,6 +1575,8 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     FX.ColorContrast=FVector4(1,1,1,1.045);
     FX.ColorSaturation=FVector4(1.03,1,1.02,1.1);
     FX.VignetteIntensity=.28f+(IsValid(Ride)?0.f:LocalZoom*.21f);
+    // Anchor to the player, so swinging the camera or zooming across a
+    // boundary cannot change the grade. Keep the victory replay independent.
     View.bUseFirstPersonParameters=false;
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State && State->ReplayAge()>=0.f)
     {
@@ -1581,6 +1584,8 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
         NightFinale::Camera(GetWorld(),State->FinalShot,State->ReplayAge(),View);
         return;
     }
+    const auto* PC=GetWorld()->GetFirstPlayerController();
+    NightWeather::Grade(FX,GetActorLocation(),!OnPodium && FNightVideo::ForController(PC).BiomeColor);
     if(IsValid(Ride) && (!Passenger() || UsingTool()))
     {
         if(Body)Body->FrameForScope(false);
@@ -1635,7 +1640,6 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     View.FirstPersonFOV=WearerFov(View.Location,Face,TravelFov,CameraFov);
     View.FirstPersonScale=1.f;
     View.bUseFirstPersonParameters=View.FirstPersonFOV>CameraFov;
-    const auto* PC=GetWorld()->GetFirstPlayerController();
     if(Body && PC && PC->IsLocalController() && PC->GetViewTarget()==this)
         Body->FrameForScope(View.bUseFirstPersonParameters);
     View.bConstrainAspectRatio=false;

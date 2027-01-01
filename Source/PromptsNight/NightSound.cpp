@@ -506,7 +506,12 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     // Use a quiet swell of the existing wind loop as each band sweeps
     // the grass. Keep the glider mix intact and duck it under gunfire.
     const float Breeze=Coast && !Flying?float(NightWind::At(*GetWorld(),FVector2D(Ear)).Strength):0.f;
-    Bed("Aloft",Wind,Flying?.296f*EffectsGain:.112f*Breeze*Atmosphere*(1.f-Shelter)*(1.f-Weather),4.3f,Dt);
+    // Cars, cables and gliders already have a dedicated rush. Let sprints,
+    // slides and berry launches swell the same outdoor bed without stacking it.
+    const float Pass=Coast && !Flying && IsValid(Watching) && !Watching->Ride && !Watching->Zipline()?
+        float(NightWind::Rush(NightWind::Travel(*Watching).Size())):0.f;
+    const float Airflow=FMath::Max(.112f*Breeze,.165f*Pass);
+    Bed("Aloft",Wind,Flying?.296f*EffectsGain:Airflow*Atmosphere*(1.f-Shelter)*(1.f-Weather),4.3f,Dt);
     Landscape(Match,Dt,Roaming,Wall);
     Bed("Shoreline",Ocean,Surf*Atmosphere*(1.f-.38f*Weather),Coast?2.4f:36.f,Dt);
 #if !UE_BUILD_SHIPPING

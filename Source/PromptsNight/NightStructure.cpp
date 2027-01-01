@@ -78,6 +78,10 @@ void FNightBuild::PoolSurface(int Id,V Center,FVector2D Half,bool Round)
         Sheet.Tri(0,2,1);Sheet.Tri(0,3,2);
     }
 }
+void FNightBuild::Vent(int Id,V LocalMouth,float Size)
+{
+    if(FApp::CanEverRender())Site.Architecture.Vents.Add({Id,At(LocalMouth),Size});
+}
 void FNightBuild::Kindle(int Id,V WorldCenter,double Radius,uint32 Hue)
 {
     auto& A=Site.Architecture;
