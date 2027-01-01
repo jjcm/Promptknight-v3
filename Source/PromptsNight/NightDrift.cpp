@@ -4,6 +4,7 @@
 #include "Performer.h"
 #include "GameFramework/PlayerController.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "NightEcology.h"
 #include "NightWind.h"
 #include "NightRules.h"
@@ -418,6 +419,7 @@ public:
             if(Trim)
             {
                 Street.Alarm(CrownAt,Time-FlushAt);
+                Street.Current(Time);
                 if(PC)Exhale(View,Cast<ANightFighter>(PC->GetViewTarget()),Time);
             }
             if(Sweep>0.)

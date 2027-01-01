@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 #include "NightFighter.h"
 #include "NightWind.h"
+#include "NightSound.h"
 #include "NightBuggy.h"
 #include "NightIsland.h"
 #include "NightMode.h"
@@ -470,6 +471,22 @@ void NightUtilityChecks(ANightPilot& Pilot,ANightFighter& Hero,ANightMode& Mode,
             if(Tick==114)Input(Pilot,EKeys::W,IE_Released);
         }
         if(Scene==2 && Tick==47)Hero.Fire();
+        if(Scene==3 && FParse::Param(FCommandLine::Get(),TEXT("NightRadioGate")) &&
+           FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")) &&
+           !FString(FCommandLine::Get()).Contains(TEXT("NightBounce=")))
+        {
+            auto* Mix=Hero.GetWorld()->GetSubsystem<UNightSound>();
+            if(!Mix || !Hero.Ride)return Fail(TEXT("missing radio"));
+            if((Tick==41 || Tick==86) && !Hero.Ride->ToggleRadio(Hero,Hero.DriveTicket))
+                return Fail(TEXT("radio toggle"));
+            if(Tick==27 || Tick==72 || Tick==113)
+            {
+                const bool Radio=Tick==72;
+                if(Mix->PlayingRadio()!=Radio || Mix->PlayingScore()==Radio)
+                    return Fail(TEXT("score / radio handoff"));
+                UE_LOG(LogTemp,Display,TEXT("Seasons radio %d score %d"),int(Radio),int(!Radio));
+            }
+        }
         if(Tick==133)
         {
             const double Meters=FVector::Dist2D(Place,Hero.GetActorLocation())*.01;

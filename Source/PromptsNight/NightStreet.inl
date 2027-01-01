@@ -55,6 +55,34 @@ struct FStreet
         Face(A-Half,A+Half,B+Half,B-Half,Tone,Tone);
     }
 
+    // Advect short crests along the baked channel. Reuse the local cloth
+    // budget and let the scenery switch silence the extra movement.
+    void Current(double Time)
+    {
+        for(int K=0;K<4;++K)
+        {
+            const auto& Run=NightBrooks::Runs()[K];
+            if(!Run.Box.ExpandBy(4100.).IsInside(XY(Eye)))continue;
+            const auto& Rows=Run.Rows;
+            for(int I=2;I+6<Rows.Num();I+=4)
+            {
+                if((Rows[I].P-XY(Eye)).SizeSquared()>FMath::Square(4200.))continue;
+                const double Beat=Time*(Run.Kind==NightBrooks::Reed?.39:1.13)+I*.633;
+                const double U=Beat-FMath::FloorToDouble(Beat);
+                const double D=I+4.*U;
+                const int J=int(D);
+                const double Lane=.64*FMath::Sin(I*13.);
+                const XY P=FMath::Lerp(Rows[J].Across(Lane),Rows[J+1].Across(Lane),D-J);
+                const double Scale=FMath::Sin(UE_DOUBLE_PI*U);
+                const V Tip(P,ANightIsland::Height(P.X,P.Y)+20.);
+                const V Along(Rows[J].Tangent,0.);
+                const V Side=(V::UpVector^Along)*(Scale*26.);
+                const C White=Dye(Run.Kind==NightBrooks::Reed?0x8adbaa:0xc4ffff,.26f);
+                Face(Tip-Side,Tip-Along*(6.*Scale),Tip+Side,Tip+Along*(6.*Scale),White,White);
+            }
+        }
+    }
+
     void Alarm(V Crown,double Age)
     {
         if(Age<0. || Age>4.)return;

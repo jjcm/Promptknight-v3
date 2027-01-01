@@ -10,6 +10,7 @@ class UNightBook;
 class ANightFighter;
 class ANightBuggy;
 struct FNightDriveSound;
+struct FNightCanopy;
 enum class ENightStrike : uint8;
 class ANightState;
 class UAudioComponent;
@@ -49,10 +50,11 @@ public:
     bool ReportSilent() const
     {
         return Active && ReportMuted && !Focus.IsValid() && !CameraEar && EffectsGain==0.f &&
-            !Broadcast && FieldVoices.IsEmpty() && Reports.IsEmpty() && Trails.IsEmpty() && Delayed.IsEmpty();
+            !Broadcast && !Melody && !Birdsong && FieldVoices.IsEmpty() && Reports.IsEmpty() && Trails.IsEmpty() && Delayed.IsEmpty();
     }
     bool ListeningToField() const {return Active && !ReportMuted && Focus.IsValid() && EffectsGain>0.f;}
     bool PlayingRadio(int Expected=INDEX_NONE) const;
+    bool PlayingScore() const;
     void FinishBounce();
     void AudioProof(ANightFighter& Hero);
 #endif
@@ -82,6 +84,7 @@ private:
         int32 Seed;
         int Kind,Variant;
         float Pitch;
+        bool Rival=false;
     };
     struct FDelayed
     {
@@ -126,7 +129,11 @@ private:
     float SlideLayers[NightFootfall::Count]={};
     bool Dragging=false;
     float NextSample=0.f;
-    float Pressure=0.f;
+    TSharedPtr<FNightCanopy> Orchestra;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Melody;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Birdsong;
+    void Soundscape(const ANightState& Match,bool Field,bool ScoreAllowed,float Windward,float Level,float Duck,float Dt);
+    float Pressure=0.f,Danger=0.f;
     float MusicGain=.54f,EffectsGain=.78f,Ocean=0,Stream=0,RainMix=0,Wind=0,Hook=0,Heat=0,Lantern[2]={};
     int32 LastStage=-1,LastCount=-1,LastPlace=0;
     bool HeardFinalShot=false;

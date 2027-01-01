@@ -207,6 +207,10 @@ Giving each seat [its own animation clock](../Proof/Validation/Island/Passengers
 
 ## Exploring Lantern Shoals
 
+Follow the meltwater from the snowline through the rapids, or look for lilies under the mushrooms in Moonlit Marsh. These are shallow crossings. You can walk or drive straight through them. Turn off **Scenery details** to stop the moving crests. The water stays visible.
+
+Listen for the surf and gulls by the coast, an occasional high call on the ridges, and insects and rustling grass on the downs. **Music** controls the new instrumental layer. Its phrases follow the region and your pace. Nearby rival footsteps and gunfire bring in a low pulse, and the melody recedes in a fight. A playing car radio takes over, even when you can hear it from outside. The final showdown keeps its own cues.
+
 [Follow the snowline](../Proof/Validation/Island/060/Snowline.mp4) from scattered drifts to continuous cover. Compare [the edge of the snow](../Proof/Validation/Island/060/Edge.jpg) with [the pines](../Proof/Validation/Island/060/Pine.jpg). In the warmer regions, look for [Maple Quarry](../Proof/Validation/Island/060/Quarry.jpg), [the trees on its rim](../Proof/Validation/Island/060/Crown.jpg) and [Wrung Arch](../Proof/Validation/Island/060/Arch.jpg). [The sandstone close-up](../Proof/Validation/Island/060/Sandstone.jpg) shows the mineral bands around the arch.
 
 [Look under the Citadel clock](../Proof/Details.html#hour_gear), [inside the Drowned Coil](../Proof/Details.html#coil_jaws) and [through the Playhouse mask](../Proof/Details.html#mask_face).

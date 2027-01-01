@@ -12,6 +12,7 @@
 #include "Components/CapsuleComponent.h"
 #include "NightLandscape.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "NightSkyDrive.h"
 #include "NightDrifts.h"
 #include "NightFelling.h"
@@ -569,6 +570,7 @@ struct FNightMeadow
             const double Bank=FMath::SmoothStep(-.45,.32,Wind);
             const double Pocket=FMath::SmoothStep(-.31,.44,double(Dapple(Bow+XY(832.,-91.),152.)));
             if(Draw.FRand()>Slender*Open*Lush*(.11+.78*Bank+.36*Pocket))continue;
+            if(NightBrooks::BankDistance(P)<-18.)continue;
             const V Up=Island.Normal(X,Y);
             if(Up.Z<.79)continue;
             const int Zone=NightNature::Stand(Palette,P,Whim);

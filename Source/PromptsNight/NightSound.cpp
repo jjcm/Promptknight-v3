@@ -3,6 +3,8 @@
 #include "Algo/AllOf.h"
 #include "NightSquall.h"
 #include "NightWind.h"
+#include "NightCanopy.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "NightEvents.h"
 #include "NightPilot.h"
 #include "Camera/CameraActor.h"
@@ -189,6 +191,104 @@ void UNightSound::Radio(const ANightState& Match,bool Listen,float Gain)
     }
 }
 
+namespace
+{
+// Keep about 1/8 second queued, capped even after a hitch. Each source owns
+// its own queue. A stopped radio takeover cannot leak a stale score tail.
+template<class T>
+void StreamCanopy(UNightSound* Owner,TObjectPtr<UAudioComponent>& Voice,T& Generator,
+                  const NightCanopy::FScene& Scene,float Volume)
+{
+    if(Volume<=.0005f)
+    {
+        if(IsValid(Voice))Voice->Stop();
+        Voice=nullptr;
+        return;
+    }
+    auto* Wave=IsValid(Voice) && Voice->IsPlaying()?Cast<USoundWaveProcedural>(Voice->Sound):nullptr;
+    const bool Fresh=!Wave;
+    if(Fresh)
+    {
+        Wave=NewObject<USoundWaveProcedural>(Owner);
+        Wave->SetSampleRate(NightCanopy::Rate);
+        Wave->NumChannels=1;
+        Wave->Duration=INDEFINITELY_LOOPING_DURATION;
+        Wave->bLooping=false;
+    }
+    constexpr int Block=NightCanopy::Rate/20;
+    int Queued=Wave->GetAvailableAudioByteCount()/int(sizeof(int16));
+    if(Queued<2*Block)
+    {
+        int16 Samples[Block];
+        for(;Queued<3*Block;Queued+=Block)
+        {
+            Generator.Fill(Scene,Samples,Block);
+            Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples),sizeof(Samples));
+        }
+    }
+    if(Fresh)Voice=UGameplayStatics::SpawnSound2D(Owner,Wave,Volume);
+    else Voice->SetVolumeMultiplier(Volume);
+}
+}
+
+struct FNightCanopy
+{
+    NightCanopy::FScore Score;
+    NightCanopy::FCalls Wildlife;
+    int32 Seed=0;
+    float Heat=0;
+};
+
+void UNightSound::Soundscape(const ANightState& Match,bool Field,bool ScoreAllowed,float Windward,float Level,float Duck,float Dt)
+{
+    if(!Field)
+    {
+        if(IsValid(Melody))Melody->Stop();
+        if(IsValid(Birdsong))Birdsong->Stop();
+        Birdsong=nullptr;Melody=nullptr;
+        Orchestra.Reset();
+        Danger=0.f;
+        return;
+    }
+    if(!Orchestra || Orchestra->Seed!=Match.Seed)
+    {
+        Orchestra=MakeShared<FNightCanopy>();
+        Orchestra->Seed=Match.Seed;
+        Orchestra->Score.Draw.State=uint32(Match.Seed)^0xd10be39b;
+        Orchestra->Wildlife.Draw.State=uint32(Match.Seed)^0xbba32981;
+    }
+    auto& O=*Orchestra;
+    O.Heat=FMath::Max(Pressure,O.Heat*FMath::Exp(-.56f*Dt));
+    Danger*=FMath::Exp(-.22f*Dt);
+    NightCanopy::FScene Scene;
+    for(int I=0;I<8;++I)Scene.Region[I]=FMath::Clamp(Habitat.Gain[I]/.138f,0.f,1.f);
+    Scene.Surf=FMath::SmoothStep(.012f,.071f,Habitat.Ocean);
+    Scene.Light=Sky.Daylight;
+    Scene.Breeze=Windward;
+    Scene.Speed=Focus.IsValid()?float(FMath::Clamp(NightWind::Travel(*Focus.Get()).Size()/1500.,0.,1.)):0.f;
+    Scene.Threat=Danger;
+    Scene.Heat=O.Heat;
+    const bool RadioActive=Station.IsValid() || (IsValid(Broadcast) && Broadcast->IsPlaying());
+    const bool PlayScore=NightCanopy::Accompany(ScoreAllowed,RadioActive,MusicGain);
+    if(!PlayScore && Melody)
+    {
+        const auto Draw=O.Score.Draw;
+        O.Score={};
+        O.Score.Draw=Draw;
+    }
+    StreamCanopy(this,Melody,O.Score,Scene,PlayScore?.30f*MusicGain*Duck:0.f);
+    StreamCanopy(this,Birdsong,O.Wildlife,Scene,.33f*Level);
+#if !UE_BUILD_SHIPPING
+    if(SilentDevice && FParse::Param(FCommandLine::Get(),TEXT("NightHear")) &&
+       FMath::FloorToInt(Clock+Dt)!=FMath::FloorToInt(Clock))
+    {
+        UE_LOG(LogTemp,Display,TEXT("Island mix %.2f melody %d birds %d radio %d travel %.2f threat %.2f heat %.2f surf %.2f stream %.3f"),
+            Clock,int(IsValid(Melody) && Melody->IsPlaying()),int(IsValid(Birdsong) && Birdsong->IsPlaying()),
+            int(RadioActive),Scene.Speed,Scene.Threat,Scene.Heat,Scene.Surf,Habitat.Ripples);
+    }
+#endif
+}
+
 void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt)
 {
     NIGHT_TIMED_SCOPE(Sound);
@@ -340,6 +440,7 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     }
     auto* Watching=Pilot.HostingOnly || Report?nullptr:Pilot.Viewing();
     const bool Switched=Focus.Get()!=Watching;
+    if(Switched)Danger=0.f;
     Focus=Watching;
     // A free spectator camera still has a position in the world. Keep
     // nearby breaks spatial, including a collapse with no instigator.
@@ -372,7 +473,14 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
     const float Listen=Pilot.Modal!=ENightPopup::None?.72f:1.f;
     const float Main=InPlay || Counting || Results?0.f:Stage?.153f:.414f;
     const bool Flying=InPlay && IsValid(Watching) && Watching->Gliding;
-    Lobby(*Pilot.Book,Main*MusicGain*Listen,Dt);
+    // A dedicated capture of the island should start in silence during loading.
+#if !UE_BUILD_SHIPPING
+    const bool PreviewIsland=SilentDevice && FParse::Param(FCommandLine::Get(),TEXT("NightHear")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightSandbox"));
+#else
+    constexpr bool PreviewIsland=false;
+#endif
+    Lobby(*Pilot.Book,PreviewIsland?0.f:Main*MusicGain*Listen,Dt);
     Radio(Match,InPlay && !Results && !Report && !Pilot.HostingOnly && (Watching || CameraEar)
         && (Match.Phase==ENightPhase::Battle || Match.Phase==ENightPhase::Drop),MusicGain*Listen);
     Bed("LastFerry",Heat,High?.31f*MusicGain*Listen:0.f,High?1.8f:5.f,Dt);
@@ -528,6 +636,8 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
         if(Level>.0008f || Countryside[I]>0.f)
             Bed(Air[I],Countryside[I],Level>.0008f?Level:0.f,3.15f,Dt);
     }
+    Soundscape(Match,Coast && !Report && !Results,!High && Take==INDEX_NONE && Heat<.001f &&
+        Lantern[0]+Lantern[1]+Hook<.002f,Breeze,Atmosphere*(1.f-.77f*Weather),Listen,Dt);
     if(Results && !Pilot.ShowingBurst() && LastPlace!=Pilot.Position)
     {
         LastPlace=Pilot.Position;
@@ -561,6 +671,10 @@ void UNightSound::Mix(const ANightPilot& Pilot,const ANightState& Match,float Dt
 }
 
 #if !UE_BUILD_SHIPPING
+bool UNightSound::PlayingScore() const
+{
+    return IsValid(Melody) && Melody->IsPlaying();
+}
 bool UNightSound::PlayingRadio(int Expected) const
 {
     return IsValid(Broadcast) && Broadcast->IsPlaying() && (Expected==INDEX_NONE || Expected==StationTrack);
@@ -685,6 +799,10 @@ void UNightSound::Footstep(const ANightFighter* Source,FName Voice,FVector Point
     if(!Active || (!CameraEar && !Focus.IsValid()) || EffectsGain<=.0005f || !Source)return;
     const bool Own=Source==Focus.Get();
     if(!Own && FVector::DistSquared(Point,Ear)>2380.*2380.)return;
+    // Respond only to an audible contact, never to a roster distance query.
+    if(!Own && Focus.IsValid() && Gain>.01f)
+        if(const auto* State=GetWorld()->GetGameState<ANightState>();State && !State->Squad(Source->User,Focus->User))
+            Danger=FMath::Max(Danger,.76f*(1.f-float(FMath::SmoothStep(400.,2380.,FVector::Dist(Point,Ear)))));
     const auto Ground=Feet.Read(*Source,Point,Source->GetCharacterMovement()->CurrentFloor.HitResult);
     // Five rolls of a foot, never the same one twice running. Every layer of a
     // step shares the roll and the pitch, so heel, ball and toe land once even
@@ -813,6 +931,10 @@ void UNightSound::Deinitialize()
     Loops.Reset();
     if(IsValid(Broadcast))Broadcast->Stop();
     Broadcast=nullptr;
+    if(IsValid(Melody))Melody->Stop();
+    if(IsValid(Birdsong))Birdsong->Stop();
+    Birdsong=nullptr;Melody=nullptr;
+    Orchestra.Reset();
     Radios.Reset();
     Warmup.Reset();
     Sounds.Reset();

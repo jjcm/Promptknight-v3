@@ -1,5 +1,6 @@
 #include "NightFootfall.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "NightBalance.h"
 #include "NightCourt.h"
 #include "NightChest.h"
@@ -228,7 +229,8 @@ static FContact Country(const V& Sole,const FHitResult& Hit)
     }
 
     // The lagoon is drawn at -2 and covers anything lower.
-    const float Under=float(FMath::SmoothStep(1.,8.,-2.-Floor));
+    const float Under=float(FMath::Max(FMath::SmoothStep(1.,8.,-2.-Floor),
+        1.-FMath::SmoothStep(-44.,0.,NightBrooks::BankDistance(At))));
     for(float& Each:Weight)Each*=1.f-Under;
     Weight[Wade]=Under;
 

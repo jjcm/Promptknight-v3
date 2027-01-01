@@ -32,11 +32,13 @@
 #include "NightNocturne.h"
 #include "NightSledge.h"
 #include "NightAtlas.h"
+#include "NightBrooks.h"
 #include "ReefGeometry.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "NightWeather.h"
+#include "NightBrooks.inl"
 
 namespace NightThreshold { void Dress(FNightLandscape& Site,const NightReach::FSite& Lot); }
 namespace NightWayside { void Place(FNightLandscape& Site); }
@@ -617,6 +619,7 @@ bool ANightIsland::Background()
         Fleet.Skiff(Site,A+1.16,Wind.FRandRange(.73,1.7),Hues[K%8]);
     }
     Fleet.Render(Landscape);
+    NightBrooks::DrawWaters(Landscape);
     Flocks.Begin(Landscape);
     return true;
 }

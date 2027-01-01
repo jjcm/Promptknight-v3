@@ -123,3 +123,27 @@ In Video settings, try changing the eight atmosphere switches with a display mod
 - Compare **Scenery details** on and off at a tea house in the evening. Look for the windows warming independently, the swinging sign, flags, laundry and fallen petals. Break the supporting walls and check the decorations disappear with them.
 - For breath, tracks, startled birds and a drive on sand, run the offscreen sights exercise with `-NightSandbox -NightUtilityCheck -NightExercise=sights -NightSeasons -NightHz=30`. Check the log for `Seasons flock over` on the shot with scenery enabled and its absence with scenery disabled. Add `-NightCloseDetails` for a close camera or `-NightPlain` to disable scenery details and deep tracks. Short-lived ordinary tracks should remain. Use `-NightFront=8` in the sandbox survey for accelerated dusk.
 - Cross a region boundary at ground level. Check that the colour changes gradually and stays stable when turning in place or aiming. Compare with biome color off and check that high flyovers stay neutral.
+
+## Water and sound
+
+On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require zero wet chest sockets. This checks all room locations before the random draw matters. Check the dry banks on foot and the shallow wade inside each channel. Listen for the brook dying out on approach to a house. The land, collision and deep ocean rules are unchanged.
+
+| Survey | X | Y | Look for |
+|---|---:|---:|---|
+| Snowline | -132000 | 40125 | Ice shelves and whitewater |
+| Blossom Wood | -132750 | -21000 | Wider reach below the bend |
+| Goldwind Downs | 127875 | 91500 | Reeds and grass clearance |
+| Moonlit Marsh | -14250 | 150375 | Green tidal creek |
+| Mushroom flats | -80960 | 134695 | Lily pool |
+| Outer flats | -79720 | 142750 | Second pool |
+
+Turn **Scenery details** off. Moving crests should disappear, leaving the water and bank geometry. This avoids changing where players think they can cross.
+
+Run the same sights exercise described above with `NIGHT_MIXDOWN=1` and `-NightRadioGate` without any recording flag. Observe score, radio, score in that order. For a separate survey recording, use `NIGHT_MIXDOWN=1`, `-NightHear`, `-NightBounce=Brook` and `-NightListen=20`. Use a fresh alphanumeric bounce name. The log gives voice states and input levels once per recorded second. Check that callers are sparser on the mountain than in the grass, and that the sea swells at the shoreline.
+
+Run the generator test from the root with assertions enabled. An optional output path writes a 45-second mono 24 kHz signed 16-bit raw score test. Listen for changes at 8, 16, 24 and 32 seconds as speed rises, a rival approaches, combat intensifies and the music settles in the marsh.
+
+```sh
+c++ -std=c++20 -O2 -I Source/PromptsNight Tools/Sound/check_canopy.cpp -o Saved/check_canopy
+Saved/check_canopy
+```

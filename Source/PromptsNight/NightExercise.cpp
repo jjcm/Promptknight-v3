@@ -36,6 +36,7 @@
 #include "Misc/App.h"
 #include "HAL/IConsoleManager.h"
 #include "NightSurvey.h"
+#include "NightBrooks.h"
 #include "NightFrames.h"
 #include "NightLineup.h"
 #include "NightCombatCheck.h"
@@ -1244,6 +1245,18 @@ void ANightPilot::Exercise(float Dt)
                 Board.BattleStart=Board.Started=NightRules::Now(GetWorld());
                 SurveyGround=Board.Prepare(true);
                 if(SurveyGround.IsValid())ANightChest::Place(*Game,*SurveyGround.Get(),Seed);
+                if(SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightBanks")))
+                {
+                    int Wet=0;
+                    for(const auto& Room:SurveyGround->Architecture.Rooms)
+                    {
+                        const double Gap=NightBrooks::BankDistance(FVector2D(Room.Foot),350.);
+                        if(Gap<0.)++Wet;
+                        if(Gap<288.)UE_LOG(LogTemp,Display,TEXT("Bank socket %.1f %.1f gap %.1f"),Room.Foot.X,Room.Foot.Y,Gap);
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("Bank survey %d wet of %d sockets"),Wet,SurveyGround->Architecture.Rooms.Num());
+                    if(Wet)FPlatformMisc::RequestExitWithStatus(false,12);
+                }
             }
             else SurveyGround=GetWorld()->SpawnActor<ANightIsland>();
             if(Game && SurveyGround.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("NightLifts")) &&
