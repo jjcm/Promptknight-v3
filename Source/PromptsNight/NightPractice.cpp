@@ -305,7 +305,7 @@ bool ANightMode::Visit(ANightPilot* Pilot,int Destination)
     if(Match->PracticeRain)Weather(Pilot,true);
     if(Pilot->TravelTip)Pilot->Toast(FString(),0.f);
     if(Wall)Pilot->Toast(TEXT("E   Drive     •     Hold W straight through the wall"));
-    else if(Jump)Pilot->Toast(TEXT("E   Drive     •     W + Shift   Launch through the roof"));
+    else if(Jump)Pilot->Toast(FString::Printf(TEXT("E   Drive     •     W + Shift   Hit the ramp at %d+ km/h"),ANightBuggy::RampKmh));
     else if(Course)Pilot->Toast(Up?TEXT("E   Get in     •     Hold W to drive up the pass"):TEXT("Hold W to run     •     Tap C on the slope to slide"));
     if(Capacity>0)Pilot->Toast(TEXT("E   Drive     •     Space   Brake     •     E   Exit"));
     Pilot->TravelTip=Course || Capacity>0;

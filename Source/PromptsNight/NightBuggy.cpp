@@ -1382,7 +1382,12 @@ void ANightBuggy::Advance(float Dt)
                 return;
             }
         }
-        const V Motion=Heading*Pace+V(0,0,WasAir?InFall:Fall);
+        // A hull can brush a steep bank for several steps before the
+        // tyres find ground. Reusing InFall on each blocked step erases
+        // gravity and lets the car hang against the face indefinitely.
+        const bool HitBank=WasAir && Cast<UNightTile>(Hit.GetComponent());
+        const float Vertical=HitBank?FMath::Max(-3100.f,InFall-Gravity*Dt):(WasAir?InFall:Fall);
+        const V Motion=Heading*Pace+V(0,0,Vertical);
         const V Fallback=FMath::Abs(Pace)>1.f?-Heading*FMath::Sign(Pace):V::UpVector;
         const V Normal=(Hit.bStartPenetrating?Hit.Normal:Hit.ImpactNormal).GetSafeNormal(SMALL_NUMBER,Fallback);
         if(Hit.bStartPenetrating)

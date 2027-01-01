@@ -1134,10 +1134,10 @@ void FUI::InGame()
         const bool Short=Driver && Car->Motor.Ramp<0;
         const bool Jump=Driver && Car->Motor.Ramp>0 && !Car->Airborne();
         Text(Short?TEXT("SHORT"):Jump?TEXT("JUMP"):Surface,At+98,Top+22,15,
-             Short?Sun:(Jump || Car->Airborne())?Lime:Sea,Bold,Left,62);
-        Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,152);
-        Cut(At+170,Top+47,126,10,Tint(Paper,.19),3,3);
-        if(Car->HP>0)Cut(At+170,Top+47,126.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
+             Short?Sun:(Jump || Car->Airborne())?Lime:Sea,Bold,Left,54);
+        Text(FString::Printf(TEXT("%s  %d/%d"),Car->ModelName(),Car->Aboard(),Car->Seats()),At+296,Top+25,23,Paper,Tall,Right,132);
+        Cut(At+164,Top+47,132,10,Tint(Paper,.19),3,3);
+        if(Car->HP>0)Cut(At+164,Top+47,132.*Car->HP/Car->MaxHP,10,Car->HP<134?Red:Lime,3,3);
         if(Driver)
         {
             const auto Power=Car->Resting()?Sun:Car->Boosting()?Lime:Sea;
@@ -1145,16 +1145,9 @@ void FUI::InGame()
             Text(Car->Resting()?TEXT("Rest"):TEXT("Boost"),At+106,Top+125,18,Power,Bold);
             Cut(At+174,Top+118,122,14,Tint(Paper,.19),3,4);
             if(Car->Fuel()>.005f)Cut(At+174,Top+118,122*Car->Fuel(),14,Power,3,4);
-            if(Short && FMath::Abs(Car->Speed())<100.f)
-            {
-                Key(TEXT("S"),At+55,Top+86,38,28);
-                Text(FString::Printf(TEXT("Back up for %d km/h"),Car->RampKmh),At+106,Top+86,18,Paper,Bold,Left,193);
-            }
-            else
-            {
-                Key(TEXT("Space"),At+55,Top+86,78,28);
-                Text(TEXT("Brake"),At+106,Top+86,18,Paper,Bold);
-            }
+            const bool Retry=Short && FMath::Abs(Car->Speed())<100.f;
+            Key(Retry?TEXT("S"):TEXT("Space"),At+55,Top+86,Retry?38:78,28);
+            Text(Retry?TEXT("Back up"):TEXT("Brake"),At+106,Top+86,18,Paper,Bold,Left,80);
             Key(TEXT("R"),At+55,Top+164,38,28);
             Text(TEXT("Slop Radio"),At+106,Top+164,18,Paper,Bold);
             Text(Car->RadioOn()?TEXT("ON"):TEXT("OFF"),At+296,Top+164,22,
