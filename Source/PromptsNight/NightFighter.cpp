@@ -1634,6 +1634,40 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
         Face=(Target-View.Location).Rotation();
         CameraFov=57.f;
     }
+    static const bool Portrait=FParse::Param(FCommandLine::Get(),TEXT("NightCloseDetails")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("NightSeasons")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen"));
+    if(Portrait && !Ride)
+    {
+        const FVector Front=FRotator(0.,GetActorRotation().Yaw,0.).Vector();
+        const FVector Side=FVector::UpVector^Front;
+        const FVector Foot=GetCharacterMovement()->GetActorFeetLocation();
+        if(Face.Pitch<-26.)
+        {
+            View.Location=Foot-Front*220.+Side*122.+FVector(0,0,205);
+            Face=(Foot-Front*169.-View.Location).Rotation();
+            CameraFov=69.f;
+        }
+        else if(Face.Pitch<0. && Body && Body->Rig)
+        {
+            const auto& Rig=*Body->Rig;
+            const int Bone=Rig.Eyes?Rig.Eyes->Head:Rig.Bone(TEXT("head"));
+            if(Rig.Names.IsValidIndex(Bone))
+            {
+                const FVector Head=Body->Center(Rig.Names[Bone]);
+                View.Location=Head+Front*78.+Side*131.+FVector(0,0,14);
+                Face=(Head+Front*21.-View.Location).Rotation();
+                CameraFov=52.f;
+            }
+        }
+        else
+        {
+            const FVector Axis=FRotator(0.,Face.Yaw,0.).Vector();
+            View.Location=Foot-Axis*1050.+FVector(0,0,1370);
+            Face.Pitch=12.+(LastShot>0.?17.*FMath::SmoothStep(0.,2.,double(Now()-LastShot)):0.);
+            CameraFov=78.f;
+        }
+    }
 #endif
     View.Rotation=Face;
     View.FOV=CameraFov;
@@ -1975,7 +2009,7 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
         const bool First=Remaining==New;
         if(First)Contact=Pressed;
         const int Side=((Pressed-Root)|Across)>=0.?1:-1;
-        if(FX)FX->Step(Pressed,Heading,Pace,Rig.Kind,Side,FootScale,First && Accent);
+        if(FX)FX->Step(*this,Pressed,Heading,Pace,Rig.Kind,Side,FootScale,First && Accent);
         Remaining&=Remaining-1;
     }while(Remaining);
     if(Accent)

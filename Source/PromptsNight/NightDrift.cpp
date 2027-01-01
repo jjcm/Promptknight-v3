@@ -1,4 +1,8 @@
 #include "NightDrift.h"
+#include "NightFighter.h"
+#include "NightVideo.h"
+#include "Performer.h"
+#include "GameFramework/PlayerController.h"
 #include "NightAtlas.h"
 #include "NightEcology.h"
 #include "NightWind.h"
@@ -351,6 +355,8 @@ enum{Flecks,Halos,Veils};
 constexpr int Spokes=8;               // of a halo
 constexpr int Ribs=7,Strands=4;       // of a veil
 
+#include "NightStreet.inl"
+
 class FAir
 {
 public:
@@ -383,6 +389,8 @@ public:
     }
     ~FAir(){if(auto* Mesh=Canvas.Get())Mesh->DestroyComponent();}
     UE_NONCOPYABLE(FAir)
+    V CrownAt=V::ZeroVector;
+    double FlushAt=-25.;
 
     void Step(USceneComponent* Root,V Eye,V Look,double Time,float Dt,bool OnIsland,bool Detail,V Travel)
     {
@@ -399,9 +407,19 @@ public:
                 Sweep=1.-FMath::SmoothStep(1300.,2300.,Rise);
         }
         const double Rush=OnIsland?NightWind::Rush(Travel.Size()):0.;
-        if((View.Presence>0. || Sweep>0. || Rush>0.) && Raise(Root))
+        const auto* PC=OnIsland?Root->GetWorld()->GetFirstPlayerController():nullptr;
+        const bool Trim=OnIsland && FNightVideo::ForController(PC).Scenery &&
+            Eye.Z-ANightIsland::Height(Eye.X,Eye.Y)<3200.;
+        if((View.Presence>0. || Sweep>0. || Rush>0. || Trim) && Raise(Root))
         {
             View.Aim(Eye,Look,View.Presence>0.?Daylight(*Root->GetOwner(),Dt):V::UpVector);
+            Street.Eye=Eye;
+            if(Trim)if(const auto* Island=Cast<ANightIsland>(Root->GetOwner()))Street.Visit(View,*Island,Time);
+            if(Trim)
+            {
+                Street.Alarm(CrownAt,Time-FlushAt);
+                if(PC)Exhale(View,Cast<ANightFighter>(PC->GetViewTarget()),Time);
+            }
             if(Sweep>0.)
                 if(const auto* Match=Root->GetWorld()->GetGameState<ANightState>())
                     Streamers(View,Match->Seed,Match->BattleSeconds(),Sweep,Detail);
@@ -413,10 +431,12 @@ public:
                 Gather(View,Time);
             }
         }
+        Street.Publish(Canvas.Get());
         Publish();
     }
 
 private:
+    FStreet Street;
     TWeakObjectPtr<UProceduralMeshComponent> Canvas;
     TWeakObjectPtr<UDirectionalLightComponent> Sun;
     float Wait=0.f;
@@ -459,6 +479,7 @@ private:
         Shoal.Section(Mesh,2,TEXT("Lacquer"));
         for(int J=0;J<3;++J)Mesh->SetMeshSectionVisible(J,false);
         Shown[0]=Shown[1]=false;
+        Street.Begin(*Mesh);
         Canvas=Mesh;
         return true;
     }
@@ -477,6 +498,33 @@ private:
             Sun=Lamp;
         }
         return Lamp?-Lamp->GetForwardVector():V(.637,-.516,.574);
+    }
+
+    void Exhale(const FSight& View,const ANightFighter* Hero,double Time)
+    {
+        if(!Hero || !Hero->Standing() || Hero->IsAiming || Hero->LocalZoom>0.f || Hero->Gliding ||
+           Hero->OnPodium || Hero->Ride || Hero->Zipline() || !Hero->Body || !Hero->Body->Rig ||
+           Hero->GetVelocity().SizeSquared()>FMath::Square(66.))return;
+        const auto& Rig=*Hero->Body->Rig;
+        const int Bone=Rig.Eyes?Rig.Eyes->Head:Rig.Bone(TEXT("head"));
+        if(!Rig.Names.IsValidIndex(Bone))return;
+        const V Head=Hero->Body->Center(Rig.Names[Bone]);
+        if((Head-View.Eye).SizeSquared()>FMath::Square(940.))return;
+        const double Cold=NightReach::Climate(XY(Head)).Weight[int(ENightRegion::Beacon)];
+        if(Cold<.25)return;
+        const V Front=Hero->Body->GetForwardVector();
+        const double Scale=FMath::Clamp(double(Rig.Dimensions.Z)/177.,.6,1.45);
+        const V Mouth=Head+(Front*12.-V::UpVector*4.)*Scale;
+        const double Cycle=FMath::Fmod(Time,2.78);
+        for(int J=0;J<5;++J)
+        {
+            const double T=Cycle-.075*J;
+            if(T<=0. || T>=1.)continue;
+            const V P=Mouth+(Front*(7.+T*38.)+V::UpVector*(7.*T+24.*T*T)+
+                V(Heading(XY(Mouth)),0.)*(12.*T*T))*Scale;
+            const double Fade=Cold*FMath::SmoothStep(0.,.16,T)*(1.-FMath::SmoothStep(.22,1.,T));
+            Kindle(P,(3.+14.*T)*Scale,C(.78,.91,1.),.29*Fade,View);
+        }
     }
 
     void Gather(const FSight& View,double Time)
@@ -881,6 +929,16 @@ struct FDrift::FState:DriftArt::FAir{};
 
 FDrift::FDrift()=default;
 FDrift::~FDrift()=default;
+void FDrift::Scatter(FVector Crown,double Time)
+{
+    if(!State)return;
+    State->CrownAt=Crown;
+    State->FlushAt=Time;
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("NightSeasons")))
+        UE_LOG(LogTemp,Display,TEXT("Seasons flock over %s"),*Crown.ToString());
+#endif
+}
 
 void FDrift::Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland,bool Detail,FVector Travel)
 {

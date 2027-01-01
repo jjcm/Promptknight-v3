@@ -16,6 +16,7 @@
 #include "NightAtlas.h"
 #include "NightSkyDrive.h"
 #include "NightWind.h"
+#include "NightVideo.h"
 #include "NightDestinations.h"
 #include "NightMode.h"
 #include "NightRules.h"
@@ -1372,6 +1373,15 @@ struct FNightMotorCourse
             auto* Wall=Box(V(0,-138,114),V(80,4,114));
             Check(!Car->Board(*Hero),TEXT("through wall"));
             Wall->DestroyComponent();
+            FNightVideo Details;
+            Details.Draft=Details.Current;
+            Details.Pick(TEXT("video.tracks"));
+            Check(!Details.Draft.Tracks && Details.Draft.Scenery && Details.Current.Tracks,TEXT("draft tracks only"));
+            Details.Pick(TEXT("video.scenery"));
+            Check(!Details.Draft.Scenery && Details.Draft.Flecks,TEXT("cloth independent of air"));
+            Details.Pick(TEXT("video.scenery"));
+            Details.Pick(TEXT("video.tracks"));
+            Check(!Details.Changed(),TEXT("reversible details"));
             FPostProcessSettings Air;
             const V Snow=ANightIsland::At(-56000,51900,223);
             const V Wheat=ANightIsland::At(128100,36625,230);

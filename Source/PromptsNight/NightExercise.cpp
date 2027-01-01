@@ -2306,6 +2306,15 @@ void ANightPilot::Exercise(float Dt)
         }
         if(FParse::Param(FCommandLine::Get(),TEXT("NightUtilityCheck")) && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
         {
+            // A single optional baseline for the development-only seasonal route.
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightSeasons")))
+            {
+                if(TestStep==4 && FParse::Param(FCommandLine::Get(),TEXT("NightPlain")))
+                    DisplayOptions.Current.Tracks=DisplayOptions.Current.Scenery=false;
+                if(Timing && (TestStep-4)%142==27)
+                    UE_LOG(LogTemp,Display,TEXT("Seasons timing scene %d row %d"),(TestStep-4)/142,TimingRow);
+                if(Timing && TestStep-4==4*142-1)NightFrameTimes(*Match,true);
+            }
             NightUtilityChecks(*this,*F,*GetWorld()->GetAuthGameMode<ANightMode>(),TestStep++-4,Capture);
             return;
         }

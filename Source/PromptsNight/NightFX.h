@@ -27,7 +27,7 @@ public:
     void Launch(int Gun,int Tier,int Variant,FVector From,FVector Aim,int Seed,float Cone=0.f,int Pellets=1);
     void Impact(FVector At,FVector Normal,int Seed,ENightStrike Contact,bool Pellet=false);
     void Land(FVector P);
-    void Step(FVector P,FVector Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent);
+    void Step(const AActor& Source,FVector P,FVector Heading,float Speed,const FString& Kind,int Side,float Scale,bool Accent);
     void Roll(AActor& Car,bool Right,FVector Point,FVector Axis,float Speed,bool Braking)
     {
         Imprints.Roll(Car,Right,Point,Axis,Speed,Braking);

@@ -318,29 +318,33 @@ void FUI::Dialog()
                 Text(TEXT("Quality only"),X+331,Y,17,Soft,Bold,Right,125);
                 return;
             }
-            Tap(Tag,X-5.,Y-28.,341,56);
+            Tap(Tag,X-5.,Y-23.,341,46);
             const bool Bright=Hot(Tag);
             Box(X+250.,Y-18.,81,36,On?(Bright?Paper:Lime):(Bright?Hue(0x49557d):Blue),18);
             Disk(X+269.+(On?43:0),Y,12,On?Night:Soft);
         };
         Option(TEXT("video.sync"),TEXT("Vertical sync"),435,490,Choice.Sync);
         Option(TEXT("video.counter"),TEXT("Show FPS"),832,490,Choice.Counter);
-        Rect(435,526,730,1,Tint(Paper,.16));
-        Text(TEXT("ATMOSPHERE"),435,557,23,Sea,Tall);
-        Option(TEXT("video.volume"),TEXT("Volumetric fog"),435,611,Choice.VolumeEnabled(),Choice.Quality==0);
-        Option(TEXT("video.shafts"),TEXT("Sun shafts"),832,611,Choice.Shafts);
-        Option(TEXT("video.lamps"),TEXT("Lantern light"),435,670,Choice.LampGlow);
-        Option(TEXT("video.flecks"),TEXT("Airborne detail"),832,670,Choice.Flecks);
-        Option(TEXT("video.trails"),TEXT("Speed trails"),435,729,Choice.SpeedTrails);
-        Option(TEXT("video.biome"),TEXT("Biome color"),832,729,Choice.BiomeColor);
+        Rect(435,521,730,1,Tint(Paper,.16));
+        Text(TEXT("ATMOSPHERE"),435,545,23,Sea,Tall);
+        Option(TEXT("video.volume"),TEXT("Volumetric fog"),435,586,Choice.VolumeEnabled(),Choice.Quality==0);
+        Option(TEXT("video.shafts"),TEXT("Sun shafts"),832,586,Choice.Shafts);
+        Option(TEXT("video.lamps"),TEXT("Lantern light"),435,634,Choice.LampGlow);
+        Option(TEXT("video.flecks"),TEXT("Airborne detail"),832,634,Choice.Flecks);
+        Option(TEXT("video.trails"),TEXT("Speed trails"),435,682,Choice.SpeedTrails);
+        Option(TEXT("video.biome"),TEXT("Biome color"),832,682,Choice.BiomeColor);
+        Option(TEXT("video.scenery"),TEXT("Scenery details"),435,730,Choice.Scenery);
+        Option(TEXT("video.tracks"),TEXT("Deep tracks"),832,730,Choice.Tracks);
         const TCHAR* Hint=Hot(TEXT("video.volume"))?TEXT("Light through mist in the mountains and woods"):
             Hot(TEXT("video.shafts"))?TEXT("Rays around the sun through trees and clouds"):
             Hot(TEXT("video.lamps"))?TEXT("Light cast by nearby lanterns and fires"):
-            Hot(TEXT("video.flecks"))?TEXT("Petals, drifting seeds, snow and chimney smoke"):
+            Hot(TEXT("video.flecks"))?TEXT("Petals, drifting seeds, snow and smoke"):
             Hot(TEXT("video.trails"))?TEXT("Wisps at the edges of the screen at high speed"):
             Hot(TEXT("video.biome"))?TEXT("Regional colors that blend as you travel"):
+            Hot(TEXT("video.scenery"))?TEXT("Cloth, signs, lit panes, fallen petals, birds and breath"):
+            Hot(TEXT("video.tracks"))?TEXT("Keep your prints longer in sand and snow"):
             TEXT("Wind and storm cues stay visible");
-        Text(Hint,1163,557,18,Soft,Bold,Right,535);
+        Text(Hint,1163,545,18,Soft,Bold,Right,535);
         Button(TEXT("back"),TEXT("Back"),435,777,333,70,false,Back);
         Button(TEXT("video.apply"),TEXT("APPLY"),833,777,332,70,true,Check,Video.Changed());
     }

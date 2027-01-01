@@ -111,6 +111,11 @@ FNightSky Sample(int32 Seed,float Seconds,FVector Where)
         if(Preview==5)R.Snow=1;
         if(Preview==6)R.Dust=1;
         if(Preview==7)R.Fog=1;
+        if(Preview==8 && FParse::Param(FCommandLine::Get(),TEXT("NightSandbox")))
+        {
+            R.Gold=float(FMath::SmoothStep(1.45,4.05,double(T)));
+            R.Elevation=27.f-15.f*R.Gold;
+        }
         R.Gust=.8f;
     }
 #endif
@@ -152,6 +157,8 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     const float Dark=1-R.Daylight;
     const float Veil=R.Cloud();
     LanternGain=1.f+.22f*R.Gold+.15f*Dark;
+    Wind=R.Gust;
+    Evening=FMath::Clamp(Dark+R.Gold,0.f,1.f);
     C Tint=Fade(C(1,.86,.70),C(1,.56,.27),R.Gold);
     Tint=Fade(Tint,C(.48,.63,1.),Dark);
     Tint=Fade(Tint,C(.70,.82,1.),R.Rain*.68f);

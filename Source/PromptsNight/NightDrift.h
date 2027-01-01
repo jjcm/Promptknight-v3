@@ -23,6 +23,7 @@ namespace ShoalAir
         // that it can hide. Eye and Look are the active camera in world space.
         // Travel is world velocity, independent of camera rotation. One mesh
         // component on the island carries all the local air.
+        void Scatter(FVector Crown,double Time);
         void Step(USceneComponent* IslandRoot,FVector Eye,FVector Look,float Clock,float Dt,bool OnIsland,
                   bool Detail=true,FVector Travel=FVector::ZeroVector);
     private:

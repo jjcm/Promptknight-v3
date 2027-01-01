@@ -11,7 +11,7 @@ struct FNightDisplay
     int Mode=1,Rate=120,Scale=100,Quality=0;
     bool Sync=false,Counter=false;
     bool Volume=true,Shafts=true,LampGlow=true,Flecks=true;
-    bool SpeedTrails=true,BiomeColor=true;
+    bool SpeedTrails=true,BiomeColor=true,Scenery=true,Tracks=true;
     bool VolumeEnabled() const {return Volume && Quality==0;}
     FIntPoint Size{1600,900};
     bool operator==(const FNightDisplay&)const=default;

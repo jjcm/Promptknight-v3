@@ -24,6 +24,8 @@ constexpr FAtmosphereOption AtmosphereOptions[]={
     {TEXT("video.flecks"),TEXT("AirborneDetail"),&FNightDisplay::Flecks},
     {TEXT("video.trails"),TEXT("SpeedTrails"),&FNightDisplay::SpeedTrails},
     {TEXT("video.biome"),TEXT("BiomeColor"),&FNightDisplay::BiomeColor},
+    {TEXT("video.scenery"),TEXT("Scenery"),&FNightDisplay::Scenery},
+    {TEXT("video.tracks"),TEXT("DeepTracks"),&FNightDisplay::Tracks},
 };
 }
 
