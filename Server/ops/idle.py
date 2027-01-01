@@ -1,5 +1,6 @@
 """Keep a relay in use up. Inspect only the local PromptKnight HTTP port."""
 import re
+import secrets
 import subprocess
 import time
 
@@ -48,16 +49,51 @@ def sockets():
     return {p:int(n) for p,n in zip(peers,totals)}
 
 
+def health_wave(count,pad):
+    # A small group of lobby polls can keep multiple HTTP channels warm.
+    # Require one successful local health response per channel. A channel
+    # upgraded to a game socket cannot answer another HTTP request.
+    data=subprocess.check_output(['curl','--fail','--silent','--noproxy','*','--max-time','4',
+          '--parallel','--parallel-max',str(count),'--resolve','promptknight.fun:443:127.0.0.1']+
+          ['https://promptknight.fun/v1/health?check='+'a'*pad]*count,timeout=6)
+    return data.count(b'"ok":true')==count
+
+
+def prove_http(before,active):
+    # Prove use of the exact same peer set twice. Random query lengths
+    # must show up byte-for-byte, with the same HTTP header overhead on
+    # every socket. Refuse pool growth, single-channel reuse or a racing
+    # lobby poll. No client addresses, bodies or headers are inspected.
+    if not 2<=len(active)<=4 or not active.issubset(before):return False
+    overhead=None
+    for base in (512,1536):
+        pad=base+secrets.randbelow(512)
+        if not health_wave(len(active),pad):return False
+        after=sockets()
+        if not after or after.keys()!=before.keys():return False
+        if {k for k in before if after[k]!=before[k]}!=active:return False
+        deltas={after[k]-before[k]-pad for k in active}
+        if len(deltas)!=1:return False
+        value=deltas.pop()
+        if not 100<=value<=500 or (overhead is not None and overhead!=value):return False
+        overhead=value
+        before=after
+    time.sleep(.25)
+    return sockets()==before
+
+
 def pool_quiet():
     # An open game relay sends a ping every 15 s, closes on an 8 s ping
     # timeout and allows 6 s for initial authentication (relay.go). Keep
     # watching every extra connection for 35 s of unchanged byte totals.
-    # Require the active HTTP connection to carry our own health request.
-    # No parallel probes: those can themselves grow Caddy's idle pool.
+    # Prove every active channel carries our own HTTP requests. Only
+    # probe a stable pool and never accept a changed set of connections.
     first=sockets()
     if not first or len(first)>12:return False
     idle={k:time.monotonic() for k in first}
-    until=time.monotonic()+110
+    start=time.monotonic()
+    probe_after=start+35
+    until=start+110
     previous=first
     while time.monotonic()<until:
         time.sleep(.4)
@@ -67,7 +103,12 @@ def pool_quiet():
         idle={k:(idle[k] if previous.get(k)==v else t) for k,v in now.items()}
         previous=now
         active={k for k in now if t-idle[k]<35}
-        if len(active)>1 or min(t-x for x in idle.values())<.35:continue
+        if min(t-x for x in idle.values())<.35:continue
+        if len(active)>1:
+            if t>=probe_after and 2<=len(active)<=4:
+                if prove_http(now,active):return True
+                probe_after=t+2
+            continue
         if not loopback():return False
         latest=sockets()
         if not latest or latest.keys()!=now.keys():return False

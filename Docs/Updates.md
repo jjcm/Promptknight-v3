@@ -25,6 +25,26 @@ The Shipping client launches the bundled `PromptKnightUpdate` helper. The helper
 3. The game saves and exits. The helper rechecks both trees. It swaps the folders atomically. The platform and filesystem have to support directory exchange.
 4. The new build acknowledges startup from its lobby using a unique receipt. The previous build remains in place as a hidden sibling until that happens. If the new executable fails to start or exits before confirming startup, the helper swaps the verified backup back and reopens it. A frozen game must exit before recovery can proceed. The helper records the failed patch to avoid downloading it again. It removes the failed copy only if its contents still match the signed release. If the helper itself is interrupted during restart, check the installed version before cleaning up any sibling folders.
 
+## Public 0.9.1 update
+
+**Update everyone before queuing.** [Protocol 15](Online.md#multiplayer-compatibility) keeps 0.9.1 separate from earlier matches. The new supply controls and midair boosts require a compatible host.
+
+Board moving cars from the roof, swap weapons during the draw, and drag the zoomed map with the left mouse button. Use the middle button to ping even after elimination. Escape closes the map. DJ Dipstick has six new intros. Distant gunfire sounds more muffled and its direction cues shrink with distance.
+
+All three [full downloads and 24 direct updates](../Proof/Validation/Online/Updates091.json) passed HTTPS checks. Each patch restored the old build after a simulated failed start. Archived Mac and [Linux](../Proof/Validation/Online/Linux091.json) updaters also installed the public patches and opened the lobby. The [Windows launch tests](../Proof/Validation/Online/Windows091.json) used signed copies of those patches in Wine with DXVK. If an older Windows install rolls back and offers **Update on the site**, extract the [full ZIP](https://promptknight.fun/download/windows) into a fresh folder and launch **PromptKnight.exe**.
+
+| Installed | Mac | Linux | Windows |
+|---|---:|---:|---:|
+| 0.8.2 | 81.62 MB | 64.82 MB | — |
+| 0.8.3 | 81.39 MB | 64.48 MB | 64.23 MB |
+| 0.8.4 | 81.77 MB | 65.84 MB | 63.47 MB |
+| 0.8.5 | 80.90 MB | 65.47 MB | 63.43 MB |
+| 0.8.6 | — | — | 63.42 MB |
+| 0.8.7 | 80.63 MB | 64.86 MB | 62.89 MB |
+| 0.8.8 | 74.39 MB | 59.40 MB | 57.86 MB |
+| 0.8.9 | 67.12 MB | 56.80 MB | 56.05 MB |
+| 0.9.0 | 53.57 MB | 46.98 MB | 47.74 MB |
+
 ## Public 0.9.0 update
 
 **Update everyone in the party before queuing.** [Protocol 14](Online.md#multiplayer-compatibility) keeps 0.9.0 matches separate from 0.8.9. If a connection drops during a match, keep the game open while it tries to reclaim your seat.

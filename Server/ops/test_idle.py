@@ -102,12 +102,41 @@ class Safety(unittest.TestCase):
                 if flow=='replaced' and probes:state['third']=state.pop('other')
                 return state
             with patch.object(idle.time,'monotonic',side_effect=lambda:clock[0]),patch.object(idle.time,'sleep',side_effect=advance),patch.object(idle,'sockets',side_effect=counters),patch.object(idle,'loopback',side_effect=lambda:probes.append(clock[0]) or True):
-                return idle.pool_quiet()
+                with patch.object(idle,'health_wave',return_value=True):
+                    return idle.pool_quiet()
         self.assertFalse(check('relay'))
         self.assertFalse(check('replaced'))
         self.assertTrue(check('http'))
         self.assertGreaterEqual(probes[0],35.)
         self.assertEqual(len(probes),1)
+
+    def test_distinct_http_channels(self):
+        def check(flow):
+            first={'a':1600,'b':2400,'idle':666}
+            state=first.copy()
+            def wave(count,pad):
+                self.assertEqual(count,2)
+                size=245+pad
+                state['a']+=size
+                state['b']+=size
+                if flow=='upgrade':state['b']-=size-1
+                if flow=='duplicate':
+                    state['b']-=size
+                    state['a']+=size
+                if flow=='new':state['new']=100
+                if flow=='other':state['idle']+=1
+                if flow=='background' and pad>=1536:
+                    state['a']+=37
+                    state['b']+=37
+                return flow!='unhealthy'
+            def finish(dt):
+                if flow=='racing':state['a']+=6
+            with (patch.object(idle,'sockets',side_effect=lambda:state.copy()),
+                 patch.object(idle,'health_wave',side_effect=wave),patch.object(idle.time,'sleep',side_effect=finish)):
+                return idle.prove_http(first,{'a','b'})
+        self.assertTrue(check('http'))
+        for flow in ('upgrade','duplicate','new','other','background','unhealthy','racing'):
+            self.assertFalse(check(flow),flow)
 
     def test_align_and_verify(self):
         probes,end=self.run_probe(lambda t,n:int((t+2.)/3.8)+100*n)
