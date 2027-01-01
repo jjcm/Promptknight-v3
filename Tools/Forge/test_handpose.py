@@ -33,6 +33,28 @@ def actor():
     return a
 
 
+def half_turn():
+    from scipy.spatial.transform import Rotation
+    mark=Rotation.from_euler('xyz',[.55,.31,-.46]).as_matrix()
+    for hz in (24,60,120):
+        x=np.linspace(-1.,2.,round(.277*hz)*3+1)
+        weights=pose.ease(x)
+        for side in (1.,-1.):
+            swivel=side*(np.pi+.32*(x-.48))
+            raw=Rotation.from_rotvec(swivel[:,None]*np.array([.6,0.,.8])).as_matrix()@mark
+            short=timing.interp(raw,mark,weights)
+            planted=handplant.settle(raw,mark,weights)
+            def step(series):
+                return np.linalg.norm(timing.vectors(series[1:]@series[:-1].swapaxes(1,2)),axis=1).max()
+            assert step(short)>2.
+            assert step(planted)*hz<20.
+            np.testing.assert_array_equal(planted[(x<=0.)|(x>=1.)],short[(x<=0.)|(x>=1.)])
+            normal=handplant.settle(raw,np.eye(3),weights*0.)
+            np.testing.assert_allclose(normal,raw,atol=1.e-10)
+            easy=Rotation.from_rotvec(.27*swivel[:,None]*np.array([.6,0.,.8])).as_matrix()@mark
+            np.testing.assert_array_equal(handplant.settle(easy,mark,weights),timing.interp(easy,mark,weights))
+
+
 def reversal():
     a=actor()
     for hz in [24,60,120]:
@@ -161,6 +183,7 @@ def tail():
 
 
 if __name__=='__main__':
+    half_turn()
     reversal()
     drop()
     fingers()

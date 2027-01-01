@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
 from pose import ease,unit,axis
-from timing import gaussian,interp
+from timing import gaussian,interp,matrices,vectors
 
 
 def bottom(a,p,r,ids):
@@ -123,6 +123,36 @@ def contact_shift(a,h,R,angles,ids):
     return delta[ids]
 
 
+def settle(wrist,mark,weight):
+    """Turn into a fixed hand plant without flipping axes at a half turn."""
+    fixed=interp(wrist,mark,weight)
+    blending=np.flatnonzero((weight>0.)&(weight<1.))
+    if len(blending)<2:return fixed
+    source=wrist[blending]
+    delta=vectors(mark@source.swapaxes(-2,-1))
+    # Independent shortest paths can disagree by nearly a full turn. At
+    # half weight that snaps the hand 180 degrees between adjacent frames.
+    cuts=np.linalg.norm(np.diff(delta,axis=0),axis=1)>np.pi
+    if not cuts.any():return fixed
+    angle=np.linalg.norm(delta,axis=1,keepdims=True)
+    opposite=delta*(1.-2.*np.pi/np.maximum(1.e-8,angle))
+    branch=np.r_[0,cuts.cumsum()]%2
+    window=slice(max(0,blending[0]-1),blending[-1]+2)
+    def peak(frames):
+        r=frames[window]
+        return np.linalg.norm(vectors(r[1:]@r[:-1].swapaxes(1,2)),axis=1).max()
+    # Compare both directions over the entire transition, including
+    # the joins. Preserve the filmed lead-in and the exact supported pose.
+    best=peak(fixed)
+    for direction in (0,1):
+        step=np.where((branch==direction)[:,None],delta,opposite)
+        candidate=fixed.copy()
+        candidate[blending]=matrices(step*weight[blending,None])@source
+        score=peak(candidate)
+        if score<best:fixed,best=candidate,score
+    return fixed
+
+
 def rest(clip,before,hz):
     """Anchor the palms in world space. Bend the elbow to take the weight."""
     from feet import two_links
@@ -158,7 +188,7 @@ def rest(clip,before,hz):
             if angles is not None:
                 shift=contact_shift(a,fan,mark,angles,ids)
                 clip.meta['hand_edit'][s]['press']=angles.round(6).tolist()
-        fixed=interp(r[:,w],mark,weight_r)
+        fixed=settle(r[:,w],mark,weight_r)
         def height_of(pp,rr):
             if shift is None:return bottom(a,pp,rr,[w,h])
             from inspect_motion import vertices

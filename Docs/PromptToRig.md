@@ -409,6 +409,12 @@ The boot test can tell us that a foot stays still. It misses the underside of a 
 
 We [measure the lowest surface points throughout the swing](../Tools/Forge/low_swing.py). For a swinging leg we lift the thigh and shin together while preserving the boot's orientation. For a free hand we turn the shoulder and let the whole arm follow. A point moving in that arc has a sinusoidal height curve. Two test rotations and its starting height let us try small angle changes without deforming the whole mesh on every guess. After smoothing, we recheck the full surface, stance and stretch. The [test puppet](../Tools/Forge/test_low_swing.py) also checks that a held arm stays still during the repair.
 
+### Why can a hand turn over in one frame?
+
+A character dropping to its knees passed the camera and tracking checks. At frame 31 its right wrist rotated 170.95° in a single frame. The hand was halfway between its filmed pose and the pose that holds the palm against the ground. The solver picked the shortest turn to that target independently in each frame. As the angle crossed 180°, the preferred direction reversed. Half of a turn clockwise and half of a turn counterclockwise put the hand on opposite sides of its arc.
+
+The [hand plant](../Tools/Forge/handplant.py) now detects that reversal, follows both continuous ways round the joint and measures the biggest step through each transition, including the frames immediately before and after. It takes a new path only if that peak falls. The first and last poses stay fixed. On the original take, the largest step fell to 16.13° and the character passed the full motion review with a normal grade. That is one recovered case. The [regression test](../Tools/Forge/test_handpose.py) drives both wrists through the half turn at 24, 60 and 120 frames per second.
+
 ## 5. Recover the earliest broken step
 
 | What we see | What to keep | What to try next | What still blocks release |

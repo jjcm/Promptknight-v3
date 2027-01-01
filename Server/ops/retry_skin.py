@@ -315,6 +315,30 @@ pc.write(Path('recording-reuse.json'),dict(**signature,takes=len(slate),faces=le
         **{f:original[f] for f in fields if f in original}))
 
 
+def motion_reference(work,r):
+    """Find the same job's private alternate sketch input, if it is still retained."""
+    if os.path.lexists(work/'reference.jpg'):return work
+    source=None
+    for profile in sorted(set(REPAIRS.values())):
+        alternate=work/'Repair'/profile
+        photo=alternate/'reference.jpg'
+        if not os.path.lexists(photo):continue
+        # A settled job loses its top-level upload. An alternate book can
+        # still contain the exact bytes used to bind the motion receipt.
+        for name in ('request.json','spec.json','reference.jpg'):
+            p=alternate/name
+            require(p.resolve()==p and p.is_file() and not p.is_symlink(),'Unsafe alternate input')
+        require(r.read(alternate/'request.json')==r.read(work/'request.json')
+                and (alternate/'spec.json').read_bytes()==(work/'spec.json').read_bytes(),
+                'Alternate does not match the original request')
+        require(0<photo.stat().st_size<=3<<20 and photo.read_bytes().startswith(b'\xff\xd8'),
+                'Invalid alternate reference')
+        require(source is None or (source/'reference.jpg').read_bytes()==photo.read_bytes(),
+                'Alternate references disagree')
+        source=alternate
+    return source
+
+
 def motion_source(work,original,r):
     repolish=(original.get('failure')=='tool' and original.get('failed_tool')=='fitcheck'
               and original.get('failed_step')=='finish')
@@ -464,8 +488,10 @@ def prepare(root,settings,data,r):
             origin(work,dict(revision=new),r)
             return dict(**base,prepared=True)
         original=assess(work,ticket,new,r)
-        base.update(old=original['revision'],source=not (work/r.CLEAN).exists(),
-                    photo=(work/'reference.jpg').is_file())
+        source=work if (work/'reference.jpg').is_file() else None
+        if motion and original.get('failure')=='motion' and not source:
+            source=motion_reference(work,r)
+        base.update(old=original['revision'],source=not (work/r.CLEAN).exists(),photo=source is not None)
         require(base['photo'] or r.read(work/'request.json')['prompt'].strip()!=
                 'Create an original playable character inspired by this reference.',
                 'The original reference is required')
@@ -487,8 +513,9 @@ def prepare(root,settings,data,r):
             try:
                 r.write(stage/'.first-outcome.json',origin(work,original,r))
                 copy_source(work,'request.json',stage,r)
-                if base['photo']:
-                    copy_source(work,'reference.jpg',stage,r)
+                # The old motion signature must match exactly before the
+                # existing poller can take ownership of this temporary copy.
+                if source is not None:copy_source(source,'reference.jpg',stage,r)
                 (stage/'distribution').write_text(release)
                 # Keep the original sealed asset receipts visible to the
                 # existing retention sweep even if this fresh attempt fails.

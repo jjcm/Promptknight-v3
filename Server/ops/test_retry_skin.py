@@ -284,6 +284,32 @@ class TestWorker(unittest.TestCase):
             self.assertEqual(keep.read(work/'Repair/Previous'/KEY/'state.json')['failure'],'motion')
             with self.assertRaisesRegex(ValueError,'Prepared request changed'):retrying(motion=False)
 
+    def test_motion_reference_requires_matching_private_book(self):
+        work=self.work
+        self.assertIsNone(retry.motion_reference(work,keep))
+        book=work/'Repair'/'clear_face'
+        book.mkdir(parents=True)
+        keep.write(work/'spec.json',{'model':'A'})
+        keep.write(book/'spec.json',{'model':'A'})
+        keep.write(book/'request.json',keep.read(work/'request.json'))
+        (book/'reference.jpg').write_bytes(b'\xff\xd8source')
+        self.assertEqual(retry.motion_reference(work,keep),book)
+        keep.write(book/'request.json',dict(id=OTHER,rig='auto',prompt=PROMPT))
+        with self.assertRaisesRegex(ValueError,'Alternate does not match'):
+            retry.motion_reference(work,keep)
+        keep.write(book/'request.json',keep.read(work/'request.json'))
+        second=work/'Repair'/'open_pose'
+        retry.shutil.copytree(book,second)
+        (second/'reference.jpg').write_bytes(b'\xff\xd8other')
+        with self.assertRaisesRegex(ValueError,'references disagree'):
+            retry.motion_reference(work,keep)
+        (second/'reference.jpg').unlink()
+        (second/'reference.jpg').symlink_to(book/'reference.jpg')
+        with self.assertRaisesRegex(ValueError,'Unsafe alternate'):
+            retry.motion_reference(work,keep)
+        (work/'reference.jpg').write_bytes(b'\xff\xd8source')
+        self.assertEqual(retry.motion_reference(work,keep),work)
+
     def test_restore_loads_pose_with_the_rigging_interpreter(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path,'home',return_value=Path(tmp)):
             self.assertEqual(retry.motion_python(False),sys.executable)

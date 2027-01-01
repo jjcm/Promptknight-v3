@@ -115,7 +115,7 @@ The [queue retention policy](Online.md) keeps the sources for three successes an
 
 ### Replay a motion failure from saved work
 
-Run `.venv/bin/python -B Server/ops/retry_skin.py SEQUENCE --motion` first. When the inspection succeeds and both queues are idle, add `--apply`. The operator tool prepares a separate copy and asks the service to requeue the same failed free request. A newly arriving player takes priority. The motion path requires complete matching pose evidence and never asks for replacement videos.
+Run `.venv/bin/python -B Server/ops/retry_skin.py SEQUENCE --motion` first. When the inspection succeeds and both queues are idle, add `--apply`. The operator tool prepares a separate copy and asks the service to requeue the same failed free request. A newly arriving player takes priority. The motion path requires complete matching pose evidence and never asks for replacement videos. If the original top-level reference has expired, a retained alternate sketch may still have the same input. The operator checks the job, specification and agreement between copies. The worker must reproduce the original motion receipt exactly before using the private staging copy. A different image or an unsafe file path stops the replay.
 
 A surface stretch failure can appear after an earlier repair changed the weights. In that case the worker reconstructs the original bind from the saved anchors, verifies it, cuts every recorded take again and reruns the checks before delivery. Missing evidence, unexpected skeleton changes or an inconsistent capture list stop the replay. No previous grade is copied forward.
 
