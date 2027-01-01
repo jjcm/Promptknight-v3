@@ -519,6 +519,8 @@ void UPerformer::Present(const FNightFrame& Frame,int Weapon,float Exchange,cons
         }
         return;
     }
+    // Keep the empty-hand follow-through even after the last berry.
+    if(Carry && Prop->IsVisible()==Action->ReleasedUtility)Prop->SetVisibility(!Action->ReleasedUtility);
     if(Refinish && !Changed && !Hammer && !Carry)
     {
         auto* Outfit=GetWorld()->GetSubsystem<UWardrobe>();

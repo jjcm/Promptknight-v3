@@ -109,12 +109,17 @@ void ANightPilot::ServerTrigger_Implementation(bool Pressed,uint16 Sequence,uint
     F->Trigger(true);
 }
 
-void ANightPilot::ServerUseHeld_Implementation(int32 Stack,uint16 Yaw,uint16 Elevation)
+bool ANightPilot::AimingThrow() const
+{
+    return Playing() && !InputMap && !MiniHeld && !InventoryHeld && HeldKeys.Contains(EKeys::RightMouseButton);
+}
+
+void ANightPilot::ServerUseHeld_Implementation(int32 Stack,int32 Receipt,uint16 Yaw,uint16 Elevation,bool Aimed)
 {
     if(auto* F=Fighter())
     {
         const float Pitch=FMath::Clamp(FRotator::NormalizeAxis(FRotator::DecompressAxisFromShort(Elevation)),-82.,72.);
-        F->UseHeld(Stack,FRotator(Pitch,FRotator::DecompressAxisFromShort(Yaw),0));
+        F->UseHeld(Stack,Receipt,FRotator(Pitch,FRotator::DecompressAxisFromShort(Yaw),0),Aimed);
     }
 }
 
@@ -855,7 +860,9 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
             else
             {
                 const auto Look=GetControlRotation();
-                ServerUseHeld(Stack,FRotator::CompressAxisToShort(Look.Yaw),FRotator::CompressAxisToShort(Look.Pitch));
+                if(Hero->StackRows.IsValidIndex(Stack))
+                    ServerUseHeld(Stack,Hero->DropToken(Hero->StackRows[Stack]),FRotator::CompressAxisToShort(Look.Yaw),
+                        FRotator::CompressAxisToShort(Look.Pitch),AimingThrow());
             }
         }
         else Pointer(true);
@@ -972,7 +979,7 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         if(K==EKeys::B)
         {
             const FNightUse Use(*Fighter());
-            if(Use.Fruit.Id!=INDEX_NONE && !Use.Fruit.Full)ServerAction(NightKeys::Forage,Use.Fruit.Id);
+            if(Use.Fruit.Id!=INDEX_NONE && !Use.Fruit.Bounce && !Use.Fruit.Full)ServerAction(NightKeys::Forage,Use.Fruit.Id);
             else if(Use.Item && Fighter()->CanUseNow(Use.Item->Kind))ServerHandleSupply(Use.Item,true);
             return true;
         }

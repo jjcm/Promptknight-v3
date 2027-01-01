@@ -1,7 +1,7 @@
 """Two temporary Unreal processes. Send only through a loopback listen socket."""
 from pathlib import Path
 from datetime import datetime
-import argparse,json,os,re,shutil,subprocess,time
+import argparse,json,math,os,re,shutil,subprocess,time
 
 ROOT=Path(__file__).resolve().parents[1]
 def publish(tag,app):
@@ -42,7 +42,7 @@ def shared_ramp_lead(host,guest):
         hits.append(first('contact'))
     return round((min(hits)-max(calls)).total_seconds()*1000)
 
-def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False,*,boundary=False,rates=(45,45),seed=1324,reaction_ms=0):
+def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False,ravine=False,rejoin=False,hunt=None,chain=False,ramp=None,contested=False,runup=1900,stop=False,timing=False,late_wear=False,brake=False,*,waters=False,pipe=False,boundary=False,rates=(45,45),seed=1324,reaction_ms=0):
     dest=ROOT/'Saved/Tests/Salvage'/tag
     dest.mkdir(parents=True)
     deadline=time.monotonic()+480.
@@ -67,6 +67,8 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                    '-MULTIHOME=127.0.0.1',f'-port={port}',f'-NightCache={name}',f'-NightOut={name}',f'-NightExercise={side}',
                    f'-ExecCmds=t.MaxFPS {rates[0 if host else 1]}',f'-abslog={paths}/ue.log']
             if host or not visible:args.append('-nullrhi')
+            if waters:args+=['-NightCrewWaters','-NightCrewHunt','-NightAuditLoot','-ShowHud']
+            if pipe and not host:args.append('-NightPipe')
             if hunt:args+=['-NightCrewHunt',f'-NightPost={hunt}']
             if chain:args+=['-NightCrewChain']
             if ramp is not None:
@@ -91,7 +93,7 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
                 while 'Night exercise host' not in log.read_text(errors='replace'):
                     assert jobs[0].poll() is None and time.monotonic()<deadline,'Could not start host'
                     time.sleep(.4)
-                if hunt or ramp is not None:
+                if waters or hunt or ramp is not None:
                     bound=re.search(r'IpNetDriver listening on port (\d+)',(paths/'ue.log').read_text(errors='replace'))
                     assert bound and int(bound[1])==port,'Host bound a different port'
         while any(p.poll() is None for p in jobs):
@@ -106,6 +108,30 @@ def launch(tag,port,visible,lag,app,transit=False,delay=55,hitch=False,aim=False
         ramp_events=[]
         for side,path in zip(('host','guest'),logs):
             raw=path.read_text(errors='replace')
+            if waters:
+                info['seed']=seed
+                events=[line.split('Water crew ',1)[1] for line in raw.splitlines() if 'Water crew ' in line]
+                print(side,*events,sep='\n')
+                assert 'passed '+side in events and not re.search('Fatal error:|Ensure condition failed|Utility failed',raw)
+                info[side]=events
+                if side=='host':
+                    # Separate this player's two floating drops from the bot population.
+                    parcels=re.findall(r'Chest parcel -1 (\S+) car=0 bot=0',raw)
+                    assert len(set(parcels))==len(parcels)==2,parcels
+                    assert all(raw.count('Loot collected '+name+' ')==1 for name in parcels),parcels
+                    contacts=re.findall(r'Supply contact kind=(\d+) age=([.\d]+) (X=.*)',raw)
+                    assert [int(kind) for kind,_,_ in contacts]==[6,8,9,7,24],contacts
+                    assert all(float(age)>.11 for _,age,_ in contacts)
+                else:
+                    def point(line):
+                        x,y,z=re.findall(r'[XYZ]=(-?[.\d]+)',line)
+                        return tuple(map(float,(x,y,z)))
+                    casts=[point(line) for line in events if line.startswith('cast ')]
+                    assert len(casts)==len(contacts)
+                    errors=[math.dist(p,point(hit)) for p,(_,_,hit) in zip(casts,contacts)]
+                    assert max(errors)<3,errors
+                    info['preview_error_cm']=errors
+                continue
             if ramp is not None:
                 ramp_events.append(raw)
                 events=[row.split('Ramp crew ',1)[1] for row in raw.splitlines() if 'Ramp crew ' in row]
@@ -289,6 +315,8 @@ if __name__=='__main__':
     cli.add_argument('--aim',action='store_true',help='Rapid guest ADS and crouched firing with both crouch bindings')
     cli.add_argument('--rejoin',action='store_true',help='Jump over the ravine, hold E midair and ride back to the foot of the line')
     cli.add_argument('--ravine',action='store_true',help='Use a mid-ride jump over the ravine in the network transit test')
+    cli.add_argument('--pipe',action='store_true',help='Stream the rendered water exercise to an existing guest frame pipe')
+    cli.add_argument('--waters',action='store_true',help='Aimed duo throws and an island cache (use --seed 12 to 15)')
     cli.add_argument('--hunt',type=int,choices=(1,6,7),help='Duo, Bounceberry and boss claim')
     cli.add_argument('--chain',action='store_true',help='Pick up and click a shell, then chain all three berries before the hunt')
     cli.add_argument('--ramp',type=int,help='Drive a stocked pavilion ramp as the remote player')
@@ -301,10 +329,13 @@ if __name__=='__main__':
     cli.add_argument('--contested',action='store_true',help='Require a bot to open the ramp chest and at least one prize to be claimed before landing')
     cli.add_argument('--boundary',action='store_true',help='Use W alone and verify the outcome of the first shared call on a marginal start')
     cli.add_argument('--rates',nargs=2,type=int,metavar=('HOST','DRIVER'),help='Frame caps for the two processes, in Hz')
-    cli.add_argument('--seed',type=int,default=1324,help='Match seed for a stocked ramp')
+    cli.add_argument('--seed',type=int,default=1324,help='Match seed for a stocked ramp or sunken chest')
     options=cli.parse_args()
     if options.rates and not all(15<=rate<=240 for rate in options.rates):cli.error('Frame caps must be 15 to 240 Hz')
-    if (options.boundary or options.rates or options.seed!=1324) and options.ramp is None:
+    if options.pipe and not (options.waters and options.render):cli.error('--pipe requires --waters --render')
+    if options.waters and (options.hunt or options.aim or options.transit or options.ravine or options.rejoin or options.publish or options.ramp is not None):
+        cli.error('Use --waters alone')
+    if (options.boundary or options.rates or (options.seed!=1324 and not options.waters)) and options.ramp is None:
         cli.error('Rate and boundary checks require --ramp')
     if options.boundary and (options.stop or options.brake or options.contested or options.late_wear):
         cli.error('Use an untouched roof and allow either call on a boundary run')
@@ -329,5 +360,5 @@ if __name__=='__main__':
     if options.publish and not options.render:cli.error('--publish requires --render')
     if not re.fullmatch('[a-z][a-z0-9]{0,14}',options.tag) or not 1024<=options.port<=65535:cli.error('Bad tag or port')
     launch(options.tag,options.port,options.render,options.lag,options.app,options.transit,options.delay,options.hitch,options.aim,options.ravine,options.rejoin,options.hunt,options.chain,options.ramp,options.contested,options.runup,options.stop,options.timing,options.late_wear,options.brake,
-           boundary=options.boundary,rates=options.rates or (45,45),seed=options.seed,reaction_ms=options.reaction_ms)
+           waters=options.waters,pipe=options.pipe,boundary=options.boundary,rates=options.rates or (45,45),seed=options.seed,reaction_ms=options.reaction_ms)
     if options.publish:publish(options.tag,options.app)

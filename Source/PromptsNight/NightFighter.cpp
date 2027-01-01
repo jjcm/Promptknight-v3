@@ -117,6 +117,8 @@ void ANightFighter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
     DOREPLIFETIME(ANightFighter,Place);
     DOREPLIFETIME(ANightFighter,Tonics);
     DOREPLIFETIME(ANightFighter,HeldKind);
+    DOREPLIFETIME(ANightFighter,CastAt);
+    DOREPLIFETIME(ANightFighter,CastKind);
     DOREPLIFETIME_CONDITION(ANightFighter,HeldStack,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,Shells,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ANightFighter,StackRows,COND_OwnerOnly);
@@ -183,6 +185,7 @@ void ANightFighter::Enter(const FString& Id,const FString& Name,const FString& C
     NextSweep=NextAction=0;
     StackRows.Reset();
     Tonics=Shells=0;
+    CastAt=-20.f;CastKind=INDEX_NONE;
     HeldKind=HeldStack=INDEX_NONE;
     GroundDrink.Reset();
     FruitBag.Reset();
@@ -419,7 +422,7 @@ int ANightFighter::FruitToken(int Stack,int Offset) const
 int ANightFighter::StackSize(int Stack) const
 {
     if(Stack<0 || Stack>=StackCount)return 0;
-    if(Stack==ShellStack)return Shells;
+    if(IsShell(Stack))return FMath::Clamp(Shells-(Stack-ShellStack)*PerStack,0,PerStack);
     if(Stack==BounceStack)
     {
         int Count=0;
@@ -448,7 +451,7 @@ void ANightFighter::SyncStacks()
         NextShot=FMath::Max(NextShot,Now()+SwapSeconds);
         return;
     }
-    HeldKind=HeldStack<HealthStack?Tonic:HeldStack==ShellStack?Armor:
+    HeldKind=HeldStack<HealthStack?Tonic:IsShell(HeldStack)?Armor:
         FNightFruit::FromToken(FruitToken(HeldStack,0)).Kind();
 }
 
@@ -470,13 +473,22 @@ void ANightFighter::SelectSupply(int Stack)
     ForceNetUpdate();
 }
 
-void ANightFighter::UseHeld(int Expected,const FRotator& Aim)
+void ANightFighter::UseHeld(int Expected,int Receipt,const FRotator& Aim,bool Aimed)
 {
     if(!CanHandleInventory() || Expected!=HeldStack || !StackRows.IsValidIndex(Expected))return;
     const int Row=StackRows[Expected];
-    if(StackAt(Row)!=Expected)return;
-    if(Expected==BounceStack)EatFruit(FruitToken(Expected,0),&Aim);
-    else UseSupply(Row);
+    if(StackAt(Row)!=Expected || DropToken(Row)!=Receipt)return;
+    if(!Aimed){if(Expected==BounceStack)EatFruit(Receipt,&Aim);else UseSupply(Row);return;}
+    const bool Bottle=Expected<HealthStack,Shell=IsShell(Expected);
+    if(!Bottle && !Shell && (Receipt<=0 || !FruitBag.Contains(Receipt)))return;
+    const int Kind=Bottle?Tonic:Shell?Armor:FNightFruit::FromToken(Receipt).Kind();
+    if(!ANightBounce::Toss(*this,&Aim,Kind,true))return;
+    if(Bottle)--Tonics;
+    else if(Shell)--Shells;
+    else FruitBag.RemoveSingle(Receipt);
+    SyncStacks();
+    NextAction=Now()+.28f;
+    ForceNetUpdate();
 }
 
 int ANightFighter::StackAt(int Row) const
@@ -489,7 +501,7 @@ int ANightFighter::StackAt(int Row) const
 int ANightFighter::SupplyAt(int Row) const
 {
     const int I=StackAt(Row);
-    return I<HealthStack || I==ShellStack?StackSize(I):-StackSize(I);
+    return I<HealthStack || IsShell(I)?StackSize(I):-StackSize(I);
 }
 
 // Quick use follows the missing meter. A direct key explicitly selects
@@ -509,7 +521,7 @@ int ANightFighter::QuickToken(int Row) const
         const bool Blue=I>=ShieldStack;
         if(Row==INDEX_NONE && Blue!=(Health>=100))continue;
         if((Blue?Shield:Health)>=100)continue;
-        return I<HealthStack?0:I==ShellStack?ShellToken:FruitToken(I,0);
+        return I<HealthStack?0:IsShell(I)?ShellToken:FruitToken(I,0);
     }
     return INDEX_NONE;
 }
@@ -535,7 +547,8 @@ bool ANightFighter::CanPack(bool Blue,bool Bounce) const
 {
     const int Packed=StackSize(BounceStack);
     if(Bounce)return Packed<FNightFruit::Bunch && (Packed || FreeKey()!=INDEX_NONE);
-    return FruitBag.Num()-Packed<FNightFruit::Capacity && (FruitCount(Blue)%PerStack || FreeKey()!=INDEX_NONE);
+    const int Count=FruitCount(Blue);
+    return Count<2*PerStack && (Count%PerStack || FreeKey()!=INDEX_NONE);
 }
 
 int ANightFighter::FreeKey() const
@@ -725,7 +738,7 @@ int ANightFighter::BoxRounds(const ANightSupply& Item,int Kind,bool Automatic) c
 bool ANightFighter::Usable(int Kind) const
 {
     if(!Alive() || Gliding || HandsBusy())return false;
-    if(Kind==Armor)return Bot?Shield<100:Shells<PerStack && (Shells || FreeKey()!=INDEX_NONE);
+    if(Kind==Armor)return Bot?Shield<100:Shells<ShellLimit && (Shells%PerStack || FreeKey()!=INDEX_NONE);
     if(Kind==Tonic)return Tonics<NectarLimit && (Tonics%PerStack || FreeKey()!=INDEX_NONE);
     if(FNightFruit::IsFruit(Kind))return !Bot && Armed() && !Staged && CanPack(FNightFruit::FromKind(Kind).Blue,Kind==FNightFruit::BounceKind);
     if(Kind==Ammo)
@@ -778,20 +791,38 @@ bool ANightFighter::CanTake(const ANightSupply& Item) const
 
 ANightSupply* ANightFighter::ClosestSupply(float Range,bool IncludeUse) const
 {
-    ANightSupply* Best=nullptr;
-    double Sq=FMath::Square(Range);
+    // Symmetric chest drops can differ by millimetres after replication.
+    // Form one band around the actual nearest reachable parcel, then use
+    // replicated fields to break ties independently of actor iteration order.
+    constexpr double Tie=2.;
+    struct FChoice {ANightSupply* Item;double Distance;};
+    TArray<FChoice,TInlineAllocator<4>> Choices;
+    double Nearest=Range;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(NearbyLoot),false,this);
     for(TActorIterator<ANightSupply> It(GetWorld());It;++It)
     {
         if(!IsValid(*It) || (!CanTake(**It) && !(IncludeUse && !It->InFlight() && CanUseNow(It->Kind))))continue;
-        FVector To=It->GetActorLocation()+FVector(0,0,50);
-        double D=FVector::DistSquared(GetActorLocation(),To);
-        if(D<Sq && !GetWorld()->LineTraceTestByChannel(GetActorLocation(),To,ECC_Visibility,Params))
-        {
-            Best=*It;
-            Sq=D;
-        }
+        const FVector To=It->GetActorLocation()+FVector(0,0,50);
+        const double Sq=FVector::DistSquared(GetActorLocation(),To);
+        if(Sq>=FMath::Square(double(Range)) || Sq>FMath::Square(Nearest+Tie) ||
+           GetWorld()->LineTraceTestByChannel(GetActorLocation(),To,ECC_Visibility,Params))continue;
+        const double Distance=FMath::Sqrt(Sq);
+        Nearest=FMath::Min(Nearest,Distance);
+        Choices.Add(FChoice{*It,Distance});
     }
+    auto First=[](const ANightSupply& A,const ANightSupply& B)
+    {
+        if(A.Kind!=B.Kind)return A.Kind<B.Kind;
+        if(A.Cargo.Tier!=B.Cargo.Tier)return A.Cargo.Tier>B.Cargo.Tier;
+        if(A.Cargo.Variant!=B.Cargo.Variant)return A.Cargo.Variant<B.Cargo.Variant;
+        const FVector P=A.GetActorLocation(),Q=B.GetActorLocation();
+        if(P.X!=Q.X)return P.X<Q.X;
+        if(P.Y!=Q.Y)return P.Y<Q.Y;
+        return P.Z<Q.Z;
+    };
+    ANightSupply* Best=nullptr;
+    for(const auto& Choice:Choices)
+        if(Choice.Distance<=Nearest+Tie && (!Best || First(*Choice.Item,*Best)))Best=Choice.Item;
     return Best;
 }
 bool ANightFighter::CanReachSupply(const ANightSupply& Item,float Range) const
@@ -897,7 +928,7 @@ void ANightFighter::EatFruit(int32 Token,const FRotator* Aim)
     const auto Fruit=FNightFruit::FromToken(Token);
     if(Fruit.Bounce)
     {
-        if(!ANightBounce::Toss(*this,Aim))return;
+        if(!ANightBounce::Toss(*this,Aim,Fruit.Kind()))return;
     }
     else if(!Fruit.Restore(*this))return;
     FruitBag.RemoveSingle(Token);
@@ -910,7 +941,7 @@ int ANightFighter::DropToken(int Row) const
 {
     const int Stack=StackAt(Row);
     if(Stack==INDEX_NONE)return 0;
-    if(Stack==ShellStack)return -Ammo-1;
+    if(IsShell(Stack))return -Ammo-1;
     return Stack<HealthStack?-Row-1:FruitToken(Stack,0);
 }
 
@@ -1066,7 +1097,7 @@ void ANightFighter::UseNow(ANightSupply* Item)
     if(Item->Kind==Armor)RestoreShell();
     else if(Item->Kind==FNightFruit::BounceKind)
     {
-        if(!ANightBounce::Toss(*this))return;
+        if(!ANightBounce::Toss(*this,nullptr,Item->Kind))return;
     }
     else if(!FNightFruit::FromKind(Item->Kind).Restore(*this))return;
     NextAction=Now()+.28f;
@@ -1910,11 +1941,22 @@ void ANightFighter::Animate(float Dt)
     D.Knocked=Downed && !Place;
     if(D.Knocked)D.AimPitch=-30.f;
     D.Mallet=!Place && !HandsBusy() && (Mallet || D.Swing>=0.f);
-    if(HeldKind!=INDEX_NONE && !D.Mallet && !Place && !HandsBusy() && !Gliding)
+    const float CastAge=Now()-CastAt;
+    const bool Casting=CastKind!=INDEX_NONE && CastAge>=0.f && CastAge<.275f;
+    if(Casting && !Place && !HandsBusy() && !Gliding)D.Mallet=false;
+    if((HeldKind!=INDEX_NONE || Casting) && !D.Mallet && !Place && !HandsBusy() && !Gliding)
     {
-        D.Utility=HeldKind;
+        D.Utility=Casting?CastKind:HeldKind;
+        D.ReleasedUtility=Casting && CastAge>=ANightBounce::Windup;
+        // Drive the fitted arm and wrist through the usual rig solver.
+        // Lift back briefly, then send the palm down through release.
+        const float Cock=FMath::SmoothStep(0.f,.052f,CastAge)*(1.f-FMath::SmoothStep(.052f,.11f,CastAge));
+        const float Cast=FMath::SmoothStep(.05f,.134f,CastAge)*(1.f-FMath::SmoothStep(.144f,.275f,CastAge));
+        D.AimPitch=FMath::Lerp(D.AimPitch,42.f,Cock);
+        D.AimPitch=FMath::Lerp(D.AimPitch,FMath::Max(-82.f,D.AimPitch-34.f),Cast);
+        D.AimYaw+=27.f*Cock-14.f*Cast;
         D.Gun=Pistol; // reuse the rig's fitted single-hand grip
-        D.Aiming=false;
+        D.Aiming=Casting;
         D.ShotAge=10.f;
     }
     D.Stroke=FMath::Max(0,int(Stroke)-1);
@@ -1988,7 +2030,7 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
         }
     }
     if(D.Swap>=0 && !Drawing)Cue("Swap",.272f);
-    if(D.Aiming && !WasAiming && !D.Gliding && D.Swap<0)Cue("Focus",.154f);
+    if(D.Aiming && D.Utility==INDEX_NONE && !WasAiming && !D.Gliding && D.Swap<0)Cue("Focus",.154f);
     if(D.Swing>=.18f && D.Swing<.67f && Stroke!=LastStroke)
     {
         LastStroke=Stroke;

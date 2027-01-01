@@ -209,17 +209,22 @@ public:
     bool UsingTool() const {return Mallet || HoldingSupply() || SwingPhase()>=0;}
     int ActiveRow() const;
     void SelectSupply(int Stack);
-    void UseHeld(int Expected,const FRotator& Aim);
+    void UseHeld(int Expected,int Receipt,const FRotator& Aim,bool Aimed);
+    UPROPERTY(Replicated) float CastAt=-20.f;
+    UPROPERTY(Replicated) int32 CastKind=INDEX_NONE;
     int ToolTarget() const;
     UFUNCTION(NetMulticast,Unreliable)
     void ToolContact(FVector_NetQuantize Spot,FVector_NetQuantizeNormal Face,bool Player,bool Breakable);
     void Reload();
     void Heal(ANightSupply* Ground=nullptr);
-    static constexpr int NectarLimit=3, NectarGain=55, ShellGain=50, PerStack=2;
+    static constexpr int PerStack=2, NectarLimit=2*PerStack, NectarGain=55, ShellGain=50;
     // QuickToken returns INDEX_NONE, a bottle (0), a shell (1), or a fruit receipt (>=16).
     static constexpr int ShellToken=1;
     // Each family can have one full stack and one overflow stack.
-    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, BounceStack=6, ShellStack=7, StackCount=8;
+    static constexpr int NectarStack=0, HealthStack=2, ShieldStack=4, BounceStack=6, ShellStack=7, StackCount=9;
+    static bool IsShell(int Stack){return Stack>=ShellStack && Stack<StackCount;}
+    // Stack ids remain stable when a row is moved.
+    static constexpr int ShellLimit=2*PerStack;
     int FruitToken(int Stack,int Offset) const;
     int FruitCount(bool Blue) const;
     int StackSize(int Stack) const;

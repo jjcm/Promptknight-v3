@@ -908,8 +908,25 @@ static FBeat Perform(double T,double Clock)
 }
 }
 
-void FChestArt::Begin(USceneComponent* Root,bool Gold)
+void FChestArt::Begin(USceneComponent* Root,bool Gold,float Depth)
 {
+    if(Depth>0.f)
+    {
+        // A low glimmer visible through the opaque lake finish. No light,
+        // wake simulation or update on the thousands of ordinary sockets.
+        Reef::FReefMesh Glint;
+        Glint.Hoop(FVector::ZeroVector,57.,1.65,Reef::FPaint(0x64e4ff,.3f,0,1.4f),36,4);
+        for(int I=0;I<9;++I)
+        {
+            const double A=I*2.4;
+            const FVector At=FVector(FMath::Cos(A),FMath::Sin(A),0.)*(22.+4.*I)+FVector(0,0,4.+(I*17)%31);
+            Glint.Globe(At,FVector(2.6,2.6,5.+I%4),Reef::FPaint(I%2?0xffe484:0xdcffff,.3f,0,3.f),5);
+        }
+        auto* Mark=Glint.Render(Root,TEXT("Enamel"),false);
+        Mark->SetRelativeLocation(FVector(0,0,Depth+3.));
+        Mark->SetCullDistance(5500);
+        Ripple=Mark;
+    }
     Legendary=Gold;
     if(!Root || Hull.IsValid() || !FApp::CanEverRender() || Root->GetNetMode()==NM_DedicatedServer)return;
     const auto& Kit=ChestArt::Carved(Legendary);
@@ -1000,6 +1017,15 @@ void FChestArt::Pose(float OpenSeconds,float Clock)
     const double T=Opened?FMath::Min(double(OpenSeconds),Finale):0.;
     const EShown Now=!Opened?EShown::Shut:T<Finale?EShown::Opening:EShown::Open;
     if(Now==EShown::Open && Shown==Now)return;
+    if(auto* Mark=Ripple.Get())
+    {
+        if(Opened)Mark->SetVisibility(false);
+        else
+        {
+            const double Pulse=FMath::Sin(Clock*3.+Phase);
+            Mark->SetRelativeScale3D(FVector(1.+Pulse*.12,1.+Pulse*.12,1.-Pulse*.36));
+        }
+    }
     // The idle shimmer only runs while the chest is on screen.
     if(Now==EShown::Shut && Shown==Now && !Cover->WasRecentlyRendered(.3f))return;
     Shown=Now;

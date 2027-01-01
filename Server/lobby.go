@@ -21,15 +21,16 @@ import (
 // Wire 16 adds wind-driven jumps, breakable lofts and roof decisions in motor snapshots.
 // Wire 17 keeps tree collision and damage indices in sync along waterways.
 // Wire 18 pairs a trigger with the accepted view and equipped weapon.
+// Wire 19 changes basin collision, the harvest layout and aimed supply throws.
 const (
-	fullWire    = "18"
+	fullWire    = "19"
 	fullField   = 100
 	legacyField = 32
 	maxParty    = 4
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == "17" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == "17" || wire == "18" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {

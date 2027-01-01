@@ -106,7 +106,7 @@ done
 run_island_check chain -nullrhi -NightUtilityCheck -NightChain -NightBoosts=3
 ```
 
-The first three launches start in the same part of Goldwind Downs. Compare the logged wind, launch speed, actual next-frame velocity and landing. Heading and wind are sampled at the click, so alignment can vary slightly after the run-up. Keep moving for all three. Even with a zero forward impulse a player can steer in the air. Try three throws in the same field to see the band move between clicks. Remove `-nullrhi` and add `-NightChainFilm` for a rendered pass.
+The first three launches start in the same part of Goldwind Downs. Compare the logged wind, launch speed, actual next-frame velocity and landing. The click starts a short wind-up. Check heading and wind at the actual impulse, as the player keeps moving until impact. Keep moving for all three. Even with a zero forward impulse a player can steer in the air. Try three throws in the same field to see the band move between clicks. Remove `-nullrhi` and add `-NightChainFilm` for a rendered pass.
 
 ## Atmosphere
 
@@ -126,7 +126,11 @@ In Video settings, try changing the eight atmosphere switches with a display mod
 
 ## Water and sound
 
-On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require zero wet chest sockets and zero wet trunk footprints across a nonempty forest. This checks all room locations before the random draw matters. Check the dry banks on foot and the shallow wade inside each channel. Listen for the brook dying out on approach to a house. Check both signs of a bend. At the Goldwind turn (119625, 86625), look for a sandy inside bar and broken darker shelves facing it. Steeper and colder banks should show less sand. These shallow meshes follow existing ground collision. Tree and harvest placement changes require the matching network build.
+On a stocked survey with `-NightSandbox -NightStocked=1324 -NightBanks`, require zero wet chest sockets and zero wet trunk footprints across a nonempty forest. This checks all room locations before the random draw matters. Check the dry banks on foot and the shallow wade inside each channel. Listen for the brook dying out on approach to a house. Check both signs of a bend. At the Goldwind turn (119625, 86625), look for a sandy inside bar and broken darker shelves facing it. Steeper and colder banks should show less sand. The surveyed terraces and basins are cut into the same height samples used by collision. Check both snow falls and the Blossom Wood fall, especially the foam at the bottom and the join between a steep stream and a flat lake. Each run should show a rocky source and stretches of whitewater. Three lakes spill toward the sea. The ravine ends in a closed lake.
+
+The bank audit covers ordinary loot. Sunken chests use a separate one-in-four roll per island on a flat shelf under 69–85 cm of water. Their small surface ring disappears when opened. Check the Rare gun and second pickup are both above water with `-NightUtilityCheck -NightLakeChest`. Tree and harvest placement changes require the matching network build.
+
+Run a loopback squad with `python3 Tools/check_salvage.py lake12 --waters --seed 12 --port 23721 --lag --delay 85 --render`. Use a new tag per run. Seeds 12, 13, 14 and 15 select Snowmelt, Goldwind Downs, Moonlit Marsh and Blossom Wood respectively. Omit `--render` for headless checks. The test stages the players and inventory after landing, then uses guest input and checks the five impacts against the server within 3 cm. The guest opens the island's own chest and takes both drops. When several reachable items are within 2 cm of the nearest distance, prefer the lower item kind (weapon before ammo), higher tier, lower variant and then world position. Standing on the chest's centreline exercises this rule.
 
 | Survey | X | Y | Look for |
 |---|---:|---:|---|

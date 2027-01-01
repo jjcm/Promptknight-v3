@@ -65,6 +65,7 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
     Offers.RemoveAll([](const FOffer& Place)
     {
         const V2 Here(Place.Foot);
+        if(NightBrooks::BankDistance(Here,95.,true)<95.)return true;
         for(const auto& Line:NightLines::Routes)
             if(V2::DistSquared(Here,V2(Line.AX,Line.AY))<=FMath::Square(600.) ||
                V2::DistSquared(Here,V2(Line.BX,Line.BY))<=FMath::Square(Line.Deck+500.))return true;
@@ -130,7 +131,7 @@ static void Provisions(FNightLandscape& Site,FScout& Scout)
                 const V P=Site.At(XY.X,XY.Y);
                 if(P.Z<83. || (!Walk.IsEmpty() && FMath::Abs(Walk.Last().Z-P.Z)>14.) ||
                     (!J && FMath::Abs(Foot.Z-P.Z)>15.) || Site.Normal(XY.X,XY.Y).Z<.923 ||
-                    Scout.Gap(XY,100.,false)<98.)
+                    Scout.Gap(XY,100.,false)<98. || NightBrooks::BankDistance(XY,50.)<50.)
                 {
                     Clear=false;
                     break;

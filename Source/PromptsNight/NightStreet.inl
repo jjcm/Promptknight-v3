@@ -59,7 +59,7 @@ struct FStreet
     // budget and let the scenery switch silence the extra movement.
     void Current(double Time)
     {
-        for(int K=0;K<4;++K)
+        for(int K=0;K<NightBrooks::RunCount;++K)
         {
             const auto& Run=NightBrooks::Runs()[K];
             if(!Run.Box.ExpandBy(4100.).IsInside(XY(Eye)))continue;
@@ -67,20 +67,66 @@ struct FStreet
             for(int I=2;I+6<Rows.Num();I+=4)
             {
                 if((Rows[I].P-XY(Eye)).SizeSquared()>FMath::Square(4200.))continue;
-                const double Beat=Time*(Run.Kind==NightBrooks::Reed?.39:1.13)+I*.633;
+                const double Speed=Rows[I+2].Pace();
+                const double Beat=Time*Speed*(Run.Kind==NightBrooks::Reed?.39:.87)+I*.633;
                 const double U=Beat-FMath::FloorToDouble(Beat);
                 const double D=I+4.*U;
                 const int J=int(D);
                 const double Lane=.64*FMath::Sin(I*13.);
                 const XY P=FMath::Lerp(Rows[J].Across(Lane),Rows[J+1].Across(Lane),D-J);
                 const double Scale=FMath::Sin(UE_DOUBLE_PI*U);
-                const double Bed=ANightIsland::Height(P.X,P.Y);
-                if(Bed<110. || Rows[J].Pool>0.)continue;
-                const V Tip(P,Bed+25.+Scale*6.);
-                const V Along(Rows[J].Tangent,0.);
-                const V Side=(V::UpVector^Along)*(Scale*26.);
+                auto Crest=[&](const NightBrooks::FRow& R)
+                {
+                    const XY Q=R.Across(Lane);
+                    return R.Surface(ANightIsland::Height(Q.X,Q.Y),24.+12.*R.Rapids()+35.*R.Curtain+24.*R.Foam,Lane);
+                };
+                const double Z=Crest(Rows[J]),Next=Crest(Rows[J+1]);
+                if(Z<110. || Rows[J].Pool>0.)continue;
+                const V Tip(P,FMath::Lerp(Z,Next,D-J)+Scale*6.);
+                const V Dir(Rows[J].Tangent,0.),Cross=V::UpVector^Dir;
+                const V Glide=V(Rows[J+1].P-Rows[J].P,Next-Z).GetSafeNormal();
                 const C White=Dye(Run.Kind==NightBrooks::Reed?0x8adbaa:0xc4ffff,.26f);
-                Face(Tip-Side,Tip-Along*(6.*Scale),Tip+Side,Tip+Along*(6.*Scale),White,White);
+                const C Clear=Dye(Run.Kind==NightBrooks::Reed?0x5baf99:0x65ccdf,.09f);
+                const V Half=Cross*(Scale*2.3);
+                Face(Tip-Half,Tip+Half,Tip+Glide*(Scale*47.)+Half*.25,Tip+Glide*(Scale*47.)-Half*.25,White,Clear);
+            }
+
+            // One emitter per plunge, anchored at the first row of the
+            // apron. A drift of narrow, falling threads and a short fan
+            // of spray use the same capped mesh as the other local details.
+            for(int I=1;I<Rows.Num() && Used<Limit;++I)
+            {
+                const auto& Toe=Rows[I];
+                if(Toe.Foam<.75 || Rows[I-1].Foam>=.75 ||
+                    (Toe.P-XY(Eye)).SizeSquared()>FMath::Square(3900.))continue;
+                int Lip=I-1;
+                while(Lip>0 && Rows[Lip].Curtain>.5)--Lip;
+                const auto& Top=Rows[Lip];
+                const V Dir(Toe.Tangent,0.),Cross=V::UpVector^Dir;
+                const double Floor=ANightIsland::Height(Toe.P.X,Toe.P.Y)+105.;
+                const double Height=ANightIsland::Height(Top.P.X,Top.P.Y)+64.-Floor;
+                const C Air=Dye(0xf3ffff,.26f),Cool=Dye(0x98e1f0,.17f);
+                for(int N=0;N<52;++N)
+                {
+                    const double Phase=Time*(.94+.011*N)+N*.618034;
+                    const double T=Phase-FMath::FloorToDouble(Phase);
+                    const double A=FMath::Sin(N*7.31);
+                    const double W=FMath::Sin(UE_DOUBLE_PI*T)*(3.+1.9*FMath::Cos(3.7*N));
+                    const double Reach=162.+89.*FMath::Sin(4.8*N);
+                    const double Out=76.+T*Reach;
+                    const double Rise=86.+66.*FMath::Cos(1.8*N);
+                    const V P=V(Toe.P,Floor)+Cross*(A*Toe.Width*(.46+.57*T))+Dir*Out+
+                        V::UpVector*(4.*T*(1.-T)*Rise);
+                    const V Tail=(Dir*Reach+Cross*(A*Toe.Width*.57)+V::UpVector*(4.*(1.-2.*T)*Rise)).GetSafeNormal()*(W*5.);
+                    Face(P-Cross*W,P+Cross*W,P-Tail+Cross*(W*.16),P-Tail-Cross*(W*.16),Air,Cool);
+                    if(N>=32 || Height<220.)continue;
+                    const double Fall=T*T;
+                    const V Head=V(FMath::Lerp(Top.P,Toe.P,T),Floor+Height*(1.-Fall))+
+                        Cross*(A*Top.Width*(.62+.22*Fall))+Dir*(54.+65.*FMath::Sin(UE_DOUBLE_PI*T));
+                    const V Back=(V(Top.P-Toe.P,2.*T*Height)-Dir*(65.*UE_DOUBLE_PI*FMath::Cos(UE_DOUBLE_PI*T))).GetSafeNormal()*(W*(8.+18.*T));
+                    const V Edge=Cross*(1.36*W);
+                    Face(Head-Edge,Head+Edge,Head+Back+Edge*.13,Head+Back-Edge*.13,Air,Cool);
+                }
             }
         }
     }

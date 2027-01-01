@@ -112,7 +112,7 @@ static void Banks(const FRun& Run,FReefMesh& M)
         {
             const double Inside=Row.Bar(Side),Outside=Row.Bar(-Side);
             const double Spread=Row.Shelf(Side);
-            if(Spread<2.){Last=INDEX_NONE;continue;}
+            if(Spread<2. || Row.Grade>.58 || Row.Curtain>.02 || Row.Foam>.1){Last=INDEX_NONE;continue;}
             const int First=M.P.Num();
             const XY Edge=Row.Across(Side);
             const XY Out=XY(-Row.Tangent.Y,Row.Tangent.X)*Side;
@@ -163,6 +163,74 @@ static void Banks(const FRun& Run,FReefMesh& M)
     }
 }
 
+// Level lake surface, with an underwater skirt at the spillway. Optical
+// depth and the wavelet mask follow the cut bed, including the inlet.
+static void Basin(EWater Kind,USceneComponent* Root,FNightLightRig& Light)
+{
+    const auto& Lake=Lakes[Kind];
+    const bool Ice=Kind==Snow,Fenland=Kind==Reed;
+    const C Deep=Dye(Ice?0x0756c2:Fenland?0x043b33:0x005e84,.029f);
+    const C Bright=Dye(Ice?0x52deff:Fenland?0x5ba768:0x31c0a9,.084f);
+    FWaterMesh Skin;
+    FReefMesh M;
+    FRandomStream Draw(7191+int(Kind));
+    constexpr int Sides=112,Rings=27;
+    for(int I=0;I<Sides;++I)
+    {
+        const double A=I*UE_DOUBLE_TWO_PI/Sides;
+        const XY Arm=XY(FMath::Cos(A)*Lake.Rx,FMath::Sin(A)*Lake.Ry)*(NightReach::Pitch*Lake.Rim(A));
+        for(int J=0;J<=Rings;++J)
+        {
+            const double R=J*1.23/Rings;
+            const XY P=Lake.Center()+Arm*R;
+            const double Depth=Lake.Level-ANightIsland::Height(P.X,P.Y);
+            const double Shoal=FMath::SmoothStep(0.,78.,Depth);
+            const double Bedew=FMath::SmoothStep(0.,38.,Depth);
+            const int K=Skin.P.Num();
+            Skin.Course.Add((P-Lake.Center())*.023);
+            Skin.Water.Emplace(FMath::Max(1.,Depth),-1.);
+            Skin.Tilt.Emplace(0.,0.);
+            const C Hue=FMath::Lerp(Bright,Deep,float(.94*Shoal));
+            Skin.Vertex(V(P,Lake.Level-105.*FMath::SmoothStep(.96,1.23,R)),V::UpVector,
+                FPaint(Hue,.26f,float(.15*Bedew)));
+            if(J)
+            {
+                const int L=(I+1)%Sides*(Rings+1)+J;
+                if(J>1)Skin.Tri(K-1,L-1,L);
+                Skin.Tri(K-1,L,K);
+            }
+            if(Depth<4. || Depth>25. || R>1. || Draw.FRand()>.44f)continue;
+            const V Shore(P,Lake.Level);
+            if(Fenland)Plant(M,Shore,Draw,Depth>15.);
+            if(Ice && FMath::Sin(5.*A)>.31)M.Globe(Shore,V(66,48,8),FPaint(0xc9efff,.23f),7);
+        }
+    }
+    Skin.Show(Root,Light);
+    if(M.P.Num())M.Render(Root,TEXT("Lacquer"),false);
+}
+
+static void Spring(const FRun& Run,FReefMesh& M)
+{
+    const auto& Row=Run.Rows[0];
+    const XY Forward=Row.Tangent,Right(-Forward.Y,Forward.X);
+    const C Stone=NightBeds::Stone(NightReach::Climate(Row.P));
+    const FQuat Turn(V::UpVector,FMath::Atan2(Forward.Y,Forward.X));
+    // Split the seam between two shoulders. Bury the uphill end of the
+    // ribbon, leaving an open, dark throat that widens downstream.
+    const double Width=Row.Width;
+    for(int J=-2;J<=2;++J)
+    {
+        const XY P=Row.P+Forward*(J==0?-64.:FMath::Abs(J)==1?24.:119.)+Right*(J*Width*1.26);
+        const V Base=ANightIsland::At(P.X,P.Y,-13.);
+        const V Radii(129.+J*14.,J==0?Width*1.72:Width*(J<0?1.14:.96),J==-1?188.:J==1?116.:J==0?159.:68.);
+        const FQuat Tilt=Turn*FQuat(V(0,1,0),.32-.09*J);
+        const FQuat TurnRock=Tilt*FQuat(V::UpVector,.7*J+.25);
+        M.Globe(Base,Radii,FPaint(Stone*float(.50+.06*J),.57f),6,TurnRock);
+        M.Globe(Base+V(0,0,Radii.Z*.45),Radii*V(1.08,.87,.49),FPaint(Stone*float(.72-.06*J),.55f),5,TurnRock);
+        if(Run.Kind==Snow)M.Globe(Base+V(0,0,Radii.Z*.61),Radii*V(.85,.93,.46),FPaint(0xe0f7ff),6,Tilt);
+    }
+}
+
 static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
 {
     FWaterMesh Skin;
@@ -170,6 +238,8 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
     FReefMesh M;
     FRandomStream Draw(9383+int(Run.Kind));
     Banks(Run,M);
+    Spring(Run,M);
+    Basin(Run.Kind,Root,Light);
     const bool Fenland=Run.Kind==Reed;
     constexpr int Strips=32;
     double Heading=0.;
@@ -179,19 +249,27 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
         const auto& Row=Run.Rows[I];
         const V Along(Row.Tangent,0.),Across=V::UpVector^Along;
         const bool Ice=Run.Kind==Snow && NightReach::Climate(Row.P).Weight[1]>.506f;
-        if(I)Distance+=(Row.P-Run.Rows[I-1].P).Size();
-        const double Slope=I?FMath::Max(0.,(NightReach::Height(Run.Rows[I-1].P.X,Run.Rows[I-1].P.Y)-
-            NightReach::Height(Row.P.X,Row.P.Y))/65.):0.;
-        const double Rapids=FMath::SmoothStep(.14,.49,Slope);
+        // Integrate travel time, so texture phase stays continuous at
+        // each change of speed. The same profile drives the moving crests.
+        // A steep sheet travels several metres for a short step on the map.
+        // Account for that drop or a single ripple stretches down the whole cliff.
+        if(I)Distance+=(Row.P-Run.Rows[I-1].P).Size()*FMath::Sqrt(1.+Row.Grade*Row.Grade)/Row.Pace();
+        const double Slope=Row.Grade;
+        const auto& Lake=Lakes[Run.Kind];
+        const double Rapids=FMath::Max(Row.Rapids(),Row.Foam);
         Heading+=FMath::UnwindRadians(FMath::Atan2(Along.Y,Along.X)-Heading);
         auto Surface=[&](double U)
         {
             const XY P=Row.Across(U);
             const double Crest=FMath::Sin(.72*I+7.*U)+.5*FMath::Sin(.32*I-17.*U);
-            const double Lift=FMath::Lerp(18.+8.*Rapids+(1.+5.*Rapids)*Crest,0.,
+            // Bridge the last steep triangle at the toe. The stream's
+            // sampled chord can otherwise clip through a convex rock lip.
+            const double Lift=FMath::Lerp(18.+9.*Rapids+35.*Row.Curtain+24.*Row.Foam+
+                122.*Row.Curtain*FMath::SmoothStep(.30,1.,Row.Foam)+(1.+5.*Rapids)*Crest,0.,
                 FMath::SmoothStep(.53,1.,FMath::Abs(U)));
             const double Bed=ANightIsland::Height(P.X,P.Y);
-            return V(P,FMath::Lerp(Bed+Lift,Row.Level,Row.Pool));
+            const double Fringe=Row.Curtain*FMath::SmoothStep(0.,110.,Row.Fall)*(1.-U*U)*(FMath::Sin(13.*U+.38*I)+.56*FMath::Cos(21.*U-.31*I));
+            return V(P,Row.Surface(Bed,Lift+9.*Fringe,U))+Along*(17.*Fringe);
         };
         const int First=Skin.P.Num();
         for(int J=0;J<=Strips;++J)
@@ -215,8 +293,20 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
                 const C Edge=Dye(Bar>.18?0xc5b37f:Fenland?0x708845:Run.Kind==Downs?0xa3bf93:0x63b7ad,.017f);
                 Tone=FMath::Lerp(Tone,Edge,float(.32+.54*Facet));
             }
+            // Aeration grows below the lip. Break the static edge of the
+            // plunge pool into interlocking tongues under the moving froth.
+            if(Row.Curtain>0. || Row.Foam>0.)
+            {
+                const double Thread=.5+.25*FMath::Sin(14.*U+.43*I)+.25*FMath::Cos(26.*U-.77*I);
+                const double Curl=.5+.25*FMath::Cos(19.*U+.84*I)+.25*FMath::Sin(31.*U-.93*I);
+                const double Air=Row.Curtain*(.03+.33*Thread)*FMath::SmoothStep(0.,2.,Slope);
+                const C Glass=Dye(Ice?0x087db9:0x026781,.04f);
+                Tone=FMath::Lerp(Tone,Glass,float(Row.Curtain*(.34+.41*Shallow)));
+                const double Wash=Row.Foam*FMath::SmoothStep(.22,.81,Curl+.17*Row.Foam);
+                Tone=FMath::Lerp(Tone,Dye(0xdfffff,.14f),float(FMath::Max(Air,Wash)*(1.-.65*Shallow)));
+            }
             double Depth=1.+(1.-Shallow)*(21.+19.*Facet+6.*Rapids);
-            if(P.Z<150. && Run.Kind!=Wood)
+            if(P.Z<150. && Run.Kind!=Wood && Row.Pool<.01)
             {
                 // Carry the darker channel out over the shelf, feather
                 // across the current and sink under the sea at -2 cm.
@@ -232,9 +322,25 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
                 const double Fan=1.-U*U;
                 Top.Z+=T*Fan*(24.+Break*.41);
             }
-            Skin.Course.Emplace(.01*U*Row.Bank(U<0.?-1.:1.),.01*Distance);
-            Skin.Water.Emplace(Depth,Fenland?-1.:Rapids);
-            Skin.Tilt.Emplace(Heading,FMath::Min(.9,Slope));
+            if(Row.Pool>.01)
+            {
+                // Blend per vertex at a flared outlet. Across a single
+                // row one bank can still be well inside the still water.
+                const double R=Lake.Radius((XY(P)-Lake.Center())/NightReach::Pitch);
+                const double Still=1.-FMath::SmoothStep(.79,1.30,R);
+                const double Below=Lake.Level-ANightIsland::Height(P.X,P.Y);
+                const double Quiet=Still*FMath::SmoothStep(0.,34.,Below);
+                const C BasinColor=Dye(Run.Kind==Snow?0x0756c2:Fenland?0x043b33:0x005e84,.029f);
+                Tone=FMath::Lerp(Tone,BasinColor,float(Quiet));
+                Depth=FMath::Lerp(Depth,FMath::Max(1.,Below),Quiet);
+                Top.Z=FMath::Lerp(Top.Z,Lake.Level-7.,Quiet);
+            }
+            const double Eddy=Row.Foam*FMath::Sin(9.*U-.76*I);
+            const double Breakup=Row.Curtain*FMath::Sin(.85*I+4.*U);
+            Skin.Course.Emplace(.01*U*Row.Bank(U<0.?-1.:1.)+.21*Eddy+.22*Breakup,
+                .01*Distance+.32*Eddy+.23*Row.Curtain*FMath::Sin(13.*U+.84*I));
+            Skin.Water.Emplace(Depth,Fenland && Rapids<.1?-1.:Rapids);
+            Skin.Tilt.Emplace(Heading,FMath::Min(5.,Slope));
             // Encode distance from this irregular bank in the spare finish
             // channel. On the cheap material this is just a soft metallic ramp.
             const double Gap=(1.-FMath::Abs(U))*Row.Bank(U<0.?-1.:1.);
@@ -248,10 +354,10 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
             }
         }
         Previous=First;
-        if(Row.Width<86. || Surface(0.).Z<54.)continue;
+        if(Row.Pool>.05 || Row.Curtain>.01 || Row.Width<86. || Surface(0.).Z<54.)continue;
         const double Side=Draw.FRand()<.5f?-1.:1.;
         const double Cross=Side*Draw.FRandRange(.61,.95);
-        if(Ice && FMath::Cos(.081*I+Side)>.84 && Draw.FRand()<.24f)
+        if(Ice && Slope<.28 && FMath::Cos(.081*I+Side)>.84 && Draw.FRand()<.24f)
         {
             const V RimPoint=Surface(.94*Side);
             const V Radius(Draw.FRandRange(43.,89.),Draw.FRandRange(23.,51.),Draw.FRandRange(8.,21.));
@@ -269,26 +375,6 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
             M.Globe(Bank-V::UpVector*8.,R,FPaint(Ice?0x6587a5:0x495968),6);
             if(Ice)M.Globe(Bank+V::UpVector*(R.Z*.52),R*V(.96,.92,.48),FPaint(0xe0f7ff),6);
         }
-        if(Draw.FRand()<.13+.18*Rapids)
-        {
-            const V Flow=Along-V::UpVector*Slope;
-            const V P=Surface(Draw.FRandRange(-.71,.71))+V(0,0,3.4);
-            const V L=Flow*Draw.FRandRange(11.,42.);
-            const V R=Across*Draw.FRandRange(1.,3.9);
-            M.Quad(P-L,P-R,P+L,P+R,FPaint(Fenland?0x67b691:0x74cee2,.21f,0,.13f));
-            if(Rapids>.18)
-            {
-                // A broken tongue of whitewater and a curl of bubbles.
-                const double Scale=Draw.FRandRange(.42,1.12)*Rapids;
-                for(int J=0;J<5;++J)
-                {
-                    const double T=J-2.;
-                    const V Q=P+(Across*(T*11.)+Flow*(T*T*4.))*Scale;
-                    const double H=Draw.FRandRange(7.,17.)*Scale;
-                    M.Globe(Q,V(H,H*.8,H*.59),FPaint(J%2?0x75dfee:0xd2fafa,.28f,0,.22f),5);
-                }
-            }
-        }
     }
     Skin.Show(Root,Light);
     M.Render(Root,TEXT("Lacquer"),false);
@@ -297,6 +383,6 @@ static void Channel(const FRun& Run,USceneComponent* Root,FNightLightRig& Light)
 static void DrawWaters(USceneComponent* Root,FNightLightRig& Light)
 {
     for(const auto& Pool:Pools)Marsh(Pool,Root,Light);
-    for(int I=0;I<4;++I)Channel(Runs()[I],Root,Light);
+    for(int I=0;I<RunCount;++I)Channel(Runs()[I],Root,Light);
 }
 }

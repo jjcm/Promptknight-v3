@@ -232,14 +232,21 @@ void FUI::GunRack(ANightFighter* Who)
         const bool Bounce=Kind==FNightFruit::BounceKind;
         const C Accent=Bounce?Lilac:Who->HeldStack>=Who->ShieldStack?Sea:Lime;
         Text(NightRules::ItemName(Kind).ToUpper(),X+255,Y-48,27,Accent,Tall,Right,251,2);
-        const bool Boost=Bounce && ANightBounce::IsFootThrow(Who->Sight().Pitch);
+        const bool Aimed=P.AimingThrow() && Who->HealAt<0;
+        const bool Boost=Bounce && !Aimed && ANightBounce::IsFootThrow(Who->Sight().Pitch);
         const TCHAR* Verb=Boost?TEXT("Click to boost"):Bounce?TEXT("Click to throw"):Kind==NightRules::Tonic?TEXT("Click to drink"):
             Kind==NightRules::Armor?TEXT("Click to apply"):TEXT("Click to eat");
-        Text(Who->CanUseNow(Kind)?Verb:Who->HealAt>=0?TEXT("Drinking…"):Who->HeldStack>=Who->ShieldStack?
+        Text(Aimed?TEXT("Click to throw"):Who->CanUseNow(Kind)?Verb:Who->HealAt>=0?TEXT("Drinking…"):Who->HeldStack>=Who->ShieldStack?
             TEXT("Full shield"):TEXT("Full health"),X+277,Y-48,20,Paper,Bold,Left,171,2);
-        if(Bounce && Book.ShowHints)
+        if(Aimed || (!Bounce && Book.ShowHints))
         {
-            FString Hint=Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Aim down in midair to boost again");
+            const auto Tip=Aimed?(Bounce?TEXT("Knockback on impact"):Who->HeldStack>=Who->ShieldStack?
+                TEXT("Shield splash"):TEXT("Health splash")):TEXT("Hold right mouse to aim a throw");
+            Text(Tip,X+452,Y-76,17,Accent,Bold,Right,420,2);
+        }
+        else if(Bounce && Book.ShowHints)
+        {
+            FString Hint=Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Right mouse to aim   ·   Aim down to boost");
             const auto Breeze=NightWind::At(*Who->GetWorld(),FVector2D(Who->GetActorLocation()));
             const auto Heading=NightWind::Steering(*Who);
             if(Breeze.Strength>.12 && !Heading.IsNearlyZero())
@@ -276,6 +283,46 @@ void FUI::GunRack(ANightFighter* Who)
 void FUI::Reticle(ANightFighter* Who)
 {
     if(Who->Gliding)return;
+    if(Who==P.Fighter() && Who->HoldingSupply() && P.AimingThrow() && !Who->HandsBusy() && Who->HealAt<0.f)
+    {
+        TArray<FVector> Path;
+        const bool HitGround=ANightBounce::Preview(*Who,P.GetControlRotation(),Path);
+        const bool Berry=Who->HeldStack==Who->BounceStack;
+        const C Dye=Berry?Lilac:Who->HeldStack>=Who->ShieldStack?Sea:Lime;
+        auto Project=[&](FVector World,Point& Pixel)
+        {
+            if(!P.ProjectWorldLocationToScreen(World,Pixel,true))return false;
+            Pixel=(Pixel-Base)/S;
+            return Pixel.X>=L && Pixel.X<=R && Pixel.Y>=Y0 && Pixel.Y<=Y1;
+        };
+        auto Trace=[&](FVector A,FVector B)
+        {
+            Point Start,End;
+            if(!Project(A,Start) || !Project(B,End))return;
+            Line(Start,End,5.,Tint(Night,.62));
+            Line(Start,End,2.5,Tint(Dye,.98));
+        };
+        for(int J=1;J<Path.Num();++J)
+            Trace(Path[J-1],FMath::Lerp(Path[J-1],Path[J],.71));
+        if(HitGround)
+        {
+            const FVector Center=Path.Last();
+            const double Radius=Berry?ANightBounce::BerryRadius:ANightBounce::SplashRadius;
+            Point Pin;
+            if(Project(Center,Pin))
+            {
+                Arc(Pin.X,Pin.Y,8.,Tint(Night,.65),0,1,6);
+                Arc(Pin.X,Pin.Y,8.,Dye,0,1,3);
+            }
+            auto Edge=[&](int K)
+            {
+                const double T=K*UE_DOUBLE_TWO_PI/48.;
+                return Center+FVector(FMath::Cos(T)*Radius,FMath::Sin(T)*Radius,0);
+            };
+            for(int J=0;J<48;J+=2)Trace(Edge(J),Edge(J+1));
+        }
+        return;
+    }
     const Point O(800,450);
     // Shade the edge as the lens crops the shoulder. The crosshair still
     // waits for the optic to settle. A vault keeps the magnified view
@@ -1274,13 +1321,13 @@ void FUI::InGame()
         Cut(876,473,292,78,Tint(Night,.92),9,11);
         Key(TEXT("E"),914,512,40,40);
         const bool Gold=Interact.Chest->IsLegendary();
-        Text(Gold?TEXT("LEGENDARY CHEST"):TEXT("OPEN CHEST"),950,497,25,Hue(Gold?0xffe16b:0xffca60),Tall,Left,202);
-        Text(Gold?TEXT("Epic or Legendary"):TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,193);
+        const bool Sunken=Interact.Chest->Sunken();
+        Text(Sunken?TEXT("SUNKEN CHEST"):Gold?TEXT("LEGENDARY CHEST"):TEXT("OPEN CHEST"),950,497,25,Hue(Sunken?0x6be9ff:Gold?0xffe16b:0xffca60),Tall,Left,202);
+        Text(Sunken?TEXT("Rare weapon + supplies"):Gold?TEXT("Epic or Legendary"):TEXT("Weapon + supplies"),950,527,18,Paper,Normal,Left,193);
     }
     else if(Interact.Fruit.Id!=INDEX_NONE || (Interact.Item && Interact.Item->Kind>NightRules::Ammo))
     {
-        // Give a ground parcel and its plant the same two verbs, including
-        // the immediate-use alternative when all five rows are occupied.
+        // Healing fruit can be eaten with a full bag. Pick berries before throwing.
         const bool Plant=Interact.Fruit.Id!=INDEX_NONE;
         const int Kind=Plant?Interact.Fruit.Kind():Interact.Item->Kind;
         const auto Fruit=Plant?Interact.Fruit:FNightFruit::FromKind(Kind);
@@ -1289,7 +1336,8 @@ void FUI::InGame()
         const bool Fits=Plant?Who->CanPack(IsShield,Fruit.Bounce):Who->CanTake(*Interact.Item);
         const int Quantity=Fruit.Bounce?FMath::Min(Fruit.Available,FNightFruit::Bunch-Who->StackSize(Who->BounceStack)):1;
         const C Accent=Fruit.Bounce?Lilac:IsShield?Sea:Lime;
-        Cut(876,473,346,119,Tint(Night,.92),9,11);
+        const bool PickOnly=Plant && Fruit.Bounce;
+        Cut(876,473,346,PickOnly?80:119,Tint(Night,.92),9,11);
         Text(NightRules::ItemName(Kind).ToUpper(),898,497,25,Accent,Tall,Left,292);
         if(Fits)
         {
@@ -1298,7 +1346,7 @@ void FUI::InGame()
         }
         else Text(TEXT("No room   ·   Tab to manage"),898,531,17,Sun,Bold,Left,303);
         const int Gain=FMath::Min(IsShield?100-Who->Shield:100-Who->Health,Shell?Who->ShellGain:Bottle?Who->NectarGain:FNightFruit::Gain);
-        if(Who->CanUseNow(Kind))
+        if(!PickOnly && Who->CanUseNow(Kind))
         {
             Key(TEXT("B"),914,565,33,27);
             const FString Verb=Fruit.Bounce?FString(TEXT("Throw one")):Bottle?
@@ -1306,7 +1354,7 @@ void FUI::InGame()
                 FString::Printf(TEXT("%s   +%d %s"),Shell?TEXT("Apply"):TEXT("Eat"),Gain,IsShield?TEXT("shield"):TEXT("HP"));
             Text(Verb,950,565,18,Accent,Bold,Left,254);
         }
-        else Text(Who->HealAt>=0?TEXT("Drinking…"):IsShield?TEXT("Full shield"):TEXT("Full health"),898,565,17,Soft,Bold);
+        else if(!PickOnly)Text(Who->HealAt>=0?TEXT("Drinking…"):IsShield?TEXT("Full shield"):TEXT("Full health"),898,565,17,Soft,Bold);
     }
     else if(ANightEvent::Springboard(*Who))
     {
