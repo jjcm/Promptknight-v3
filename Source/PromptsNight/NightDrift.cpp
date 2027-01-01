@@ -1,5 +1,9 @@
 #include "NightDrift.h"
 #include "NightAtlas.h"
+#include "NightEcology.h"
+#include "NightWind.h"
+#include "NightRules.h"
+#include "Engine/World.h"
 #include "NightIsland.h"
 #include "ReefGeometry.h"
 #include "Components/DirectionalLightComponent.h"
@@ -191,7 +195,7 @@ static uint32 Mix(uint32 H)
 // The heading the lawn is combed along, so leaves run with the grass.
 static XY Heading(XY P)
 {
-    const double A=.43+.52*FMath::Sin(P.X*.00031+1.6*FMath::Sin(P.Y*.00021))+.31*FMath::Sin(P.Y*.00083-P.X*.00047);
+    const double A=NightNature::Lee(P);
     return XY(FMath::Cos(A),FMath::Sin(A));
 }
 // How busy the air is, up to 1. Quiet and lively ground run into each other
@@ -383,17 +387,24 @@ public:
     void Step(USceneComponent* Root,V Eye,V Look,double Time,float Dt,bool OnIsland)
     {
         FSight View;
+        double Sweep=0.;
         if(OnIsland)
         {
             // It settles in over the last metres of a glide. From a tower the
             // ground is only ground.
             const double Rise=Eye.Z-FMath::Max(0.,ANightIsland::Height(Eye.X,Eye.Y));
             View.Presence=1.-FMath::SmoothStep(700.,1300.,Rise);
+            // A player at the top of a berry arc can still see the wind below.
+            if(Rise<2300. && NightReach::Climate(XY(Eye)).Weight[int(ENightRegion::Windward)]>.01f)
+                Sweep=1.-FMath::SmoothStep(1300.,2300.,Rise);
         }
-        if(View.Presence>0. && Raise(Root))
+        if((View.Presence>0. || Sweep>0.) && Raise(Root))
         {
             View.Aim(Eye,Look,Daylight(*Root->GetOwner(),Dt));
-            Gather(View,Time);
+            if(Sweep>0.)
+                if(const auto* Match=Root->GetWorld()->GetGameState<ANightState>())
+                    Streamers(View,Match->Seed,Match->BattleSeconds(),Sweep);
+            if(View.Presence>0.)Gather(View,Time);
         }
         Publish();
     }
@@ -650,7 +661,51 @@ private:
                     *(.75+.6*Sunward*Sunward*Sunward)*View.Clear(Spine[J],540.,Kind.Seen);
             Most=FMath::Max(Most,Alpha[J]);
         }
-        if(Most<.004)return;
+        if(Most>.004)Ribbon(Spine,Sight,Girth,Alpha,F.Pale);
+    }
+
+    // Long tapered strokes follow the ground and the local grain. Reuse
+    // the dust ribbon budget and leave the player's aim lane clear.
+    void Streamers(const FSight& View,int Seed,double Clock,double Sweep)
+    {
+        constexpr double Spacing=1190.,Range=4150.;
+        const XY Eye(View.Eye);
+        const int X=FMath::FloorToInt32(Eye.X/Spacing),Y=FMath::FloorToInt32(Eye.Y/Spacing);
+        for(int J=Y-4;J<=Y+4;++J)for(int I=X-4;I<=X+4;++I)
+        {
+            const XY Home=XY(I+.5,J+.5)*Spacing,Delta=Home-Eye;
+            if(Delta.SizeSquared()>FMath::Square(Range+740.) || (Delta|XY(View.Look))<-740.)continue;
+            const uint32 Pick=Mix(uint32(I)^Mix(uint32(J)));
+            const double U=FMath::Frac(Clock*.51+(Pick&65535)/65536.);
+            const double Fade=FMath::SmoothStep(0.,.20,U)*(1.-FMath::SmoothStep(.66,1.,U));
+            const XY Flow=Heading(Home),Side(-Flow.Y,Flow.X);
+            const XY Centre=Home+Flow*(1480.*(U-.5))+Side*((int(Pick>>24)-128)*3.);
+            const double Power=NightWind::Sample(Seed,Clock,Centre).Strength*Sweep*Fade;
+            if(Power<.04)continue;
+            const double Z=NightReach::Height(Centre.X,Centre.Y);
+            const double Reach=View.Clear(V(Centre,Z+130.),420.,Range);
+            if(Reach<.03)continue;
+            const double Phase=(Pick>>16)*.0001;
+            V Spine[Ribs],Sight[Ribs];
+            double Girth[Ribs],Alpha[Ribs];
+            for(int R=0;R<Ribs;++R)
+            {
+                const double T=double(R)/(Ribs-1);
+                const double Curl=6.*T-3.*U+Phase;
+                const XY P=Centre+Flow*((T-.5)*(580.+340.*Power))+Side*(64.*FMath::Sin(Curl));
+                const double Floor=NightReach::Height(P.X,P.Y);
+                Spine[R]=V(P,Floor+93.+(Pick%113)+43.*FMath::Cos(Curl)+67.*T*T);
+                Sight[R]=(Spine[R]-View.Eye).GetSafeNormal();
+                const double Tip=FMath::Sin(UE_DOUBLE_PI*T);
+                Girth[R]=(2.+6.*Power)*Tip*(.55+.8*T);
+                Alpha[R]=.84*Tip*Power*Reach*(1.-FMath::SmoothStep(180.,400.,FMath::Abs(Floor-Z)));
+            }
+            Ribbon(Spine,Sight,Girth,Alpha,C(1.,.91,.62));
+        }
+    }
+
+    void Ribbon(const V* Spine,const V* Sight,const double* Girth,const double* Alpha,C Color)
+    {
         const int K=Banks[Veils].Claim();
         if(K<0)return;
         static constexpr double Lay[Strands]={-1.,-.3,.35,1.},Body[Strands]={0.,1.,.7,0.};
@@ -668,7 +723,7 @@ private:
             const double Strength=Alpha[J]*FMath::SmoothStep(.12,.4,Broadside);
             for(int S=0;S<Strands;++S)
             {
-                C Tint=F.Pale;
+                C Tint=Color;
                 Tint.A=float(Strength*Body[S]);
                 Sheet.P[K+J*Strands+S]=Spine[J]+Rise*(Girth[J]*Lay[S]);
                 Sheet.Colors[K+J*Strands+S]=Tint;

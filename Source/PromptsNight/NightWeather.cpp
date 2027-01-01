@@ -110,7 +110,8 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     if(Next>0 || !Sun.IsValid() || !Skylight.IsValid() || !Fill.IsValid() || !Mist.IsValid())return;
     auto* PC=State.GetWorld()->GetFirstPlayerController();
     if(!PC || !PC->PlayerCameraManager)return;
-    const auto R=NightWeather::At(State.GetWorld(),PC->PlayerCameraManager->GetCameraLocation());
+    const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
+    const auto R=NightWeather::At(State.GetWorld(),Eye);
     Next=R.Thunder>.01f?.04f:.18f;
     using C=FLinearColor;
     const auto Fade=[](C A,C B,float W){return A+(B-A)*W;};
@@ -130,10 +131,33 @@ void FNightLightRig::Tick(const ANightState& State,float Dt)
     Air=Fade(Air,C(.87,.448,.147),R.Dust*.69f);
     Air=Fade(Air,C(.58,.72,.88),R.Snow*.71f);
     Air=Fade(Air,C(.245,.334,.475),R.Rain*.63f);
+    // Sample the painted climate and the terrain below the camera. A high
+    // glider over the beach should never acquire a mountain's cloud bank.
+    const auto Area=NightReach::Climate(FVector2D(Eye));
+    const double Ground=NightReach::Height(Eye.X,Eye.Y);
+    float Local=float(1.-FMath::SmoothStep(3300.,11500.,Eye.Z-Ground));
+#if !UE_BUILD_SHIPPING
+    static const bool Clear=FParse::Param(FCommandLine::Get(),TEXT("NightClearAir"));
+    if(Clear)Local=0;
+#endif
+    const float Peak=float(FMath::SmoothStep(7900.,14000.,Ground));
+    const float Ice=FMath::Max(Area.Weight[int(ENightRegion::Beacon)],Peak)*Local;
+    const float Grove=Area.Weight[int(ENightRegion::Koi)]*(Local-Ice);
+    const float Fen=Area.Weight[int(ENightRegion::Moon)]*(Local-Ice);
+    const float Depth=Ice+.76f*Grove+.93f*Fen;
+    const float Sunlight=R.Daylight*(1.f-.86f*Veil);
+    const float Airlight=Depth*(1.f-.72f*R.Mist);
+    const C Region=C(.59,.78,.97)*Ice+C(.47,.72,.61)*Grove+C(.55,.44,.76)*Fen;
+    Air+=((Region-Air*(Ice+Grove+Fen))*(.75f-.43f*R.Gold)*Sunlight);
     Mist->SetFogInscatteringColor(Air*(1.+.68*R.Lightning));
-    Mist->SetFogDensity(.0065f+.0125f*R.Mist);
-    Mist->SetFogMaxOpacity(.48f+.29f*R.Mist);
-    Mist->SetStartDistance(5270.f-4060.f*R.Mist);
+    Mist->SetFogDensity(.0065f+.0125f*R.Mist+.012f*Airlight);
+    Mist->SetFogMaxOpacity(.48f+.29f*R.Mist+.20f*Airlight);
+    Mist->SetStartDistance((5270.f-4060.f*R.Mist)*(1.f-.71f*Airlight));
+    Mist->SetVolumetricFog(Depth>.025f);
+    Mist->SetVolumetricFogExtinctionScale(1.2f*Depth);
+    const float Rays=Sunlight*(.23f*Ice+.44f*Grove+.31f*Fen+.10f*Local*R.Gold);
+    Sun->SetEnableLightShaftBloom(Rays>.01f);
+    Sun->SetBloomScale(Rays);
     if(Sky.IsValid())
     {
         Sky->SetVectorParameterValue(TEXT("SunPath"),C(R.Daylight,R.Gold,Veil,R.Lightning));

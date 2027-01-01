@@ -1,6 +1,7 @@
 #include "NightPilot.h"
 #if !UE_BUILD_SHIPPING
 #include "NightFighter.h"
+#include "NightWind.h"
 #include "NightIsland.h"
 #include "NightMode.h"
 #include "NightOrchard.h"
@@ -181,7 +182,8 @@ namespace
         TFunctionRef<void(const TCHAR*)> Capture)
     {
         static FVector Start;
-        static double Peak=0;
+        static const bool Wind=FParse::Param(FCommandLine::Get(),TEXT("NightWindLaunch"));
+        static double Peak=0,Expected=0;
         static int Launched=0;
         static bool Protected=false;
         auto* Move=Hero.GetCharacterMovement();
@@ -216,6 +218,21 @@ namespace
         }
         if(Frame==0)
         {
+            if(Wind)
+            {
+                float X=128100,Y=36625;
+                FParse::Value(FCommandLine::Get(),TEXT("NightFieldX="),X);
+                FParse::Value(FCommandLine::Get(),TEXT("NightFieldY="),Y);
+                Hero.SetActorLocation(ANightIsland::At(X,Y,101),false,nullptr,ETeleportType::TeleportPhysics);
+                Move->StopMovementImmediately();
+                Move->SetMovementMode(MOVE_Walking);
+                // A crosswind never adds lateral drift. A full headwind
+                // should leave a protected vertical jump with zero carry.
+                const NightWind::FGust Strong{FVector2D(1.,0.),1.};
+                if(Strong.Carry(-FVector::ForwardVector)!=0. || Strong.Carry(FVector::RightVector)!=1. ||
+                   Strong.Carry(FVector::ZeroVector)!=1. || Strong.Carry(FVector::ForwardVector)>1.70 ||
+                   Strong.Carry(FVector::ForwardVector)<1.5)return Fail(TEXT("wind bounds"));
+            }
             for(int I=1;I<=Count;++I)Hero.FruitBag.Add(FNightFruit::BounceFlag+I*16);
             Hero.SyncStacks();
             if(!Film)Pilot.SetControlRotation(Look);
@@ -238,6 +255,15 @@ namespace
         if(Launched<Count && Frame==Click(Launched))
         {
             if(!Move->IsFalling() || (Launched && !Hero.CableJump))return Fail(TEXT("landed before chain"));
+            if(Wind)
+            {
+                const auto Gust=NightWind::At(*Hero.GetWorld(),FVector2D(Here));
+                const auto Heading=NightWind::Steering(Hero);
+                const double Ratio=Gust.Carry(Heading);
+                Expected=Ratio*FMath::Clamp(Move->Velocity.Size2D()+250.,1820.,2120.);
+                UE_LOG(LogTemp,Display,TEXT("Field boost %.0f %.0f flow %.3f align %.3f carry %.3f speed %.0f"),
+                    Here.X,Here.Y,Gust.Strength,Gust.Along|FVector2D(Heading),Ratio,Expected);
+            }
             Pilot.SetControlRotation(Look);
             Tap(Pilot,EKeys::LeftMouseButton);
             ++Launched;
@@ -246,9 +272,15 @@ namespace
             if(Hero.FruitBag.Num()!=Count-Launched || (Launched<Count && Hero.HeldStack!=Hero.BounceStack))
                 return Fail(TEXT("chain receipt"));
         }
+        if(Wind && Launched && Frame==Click(Launched-1)+1)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Field velocity horizontal %.1f lift %.1f"),Move->Velocity.Size2D(),Move->Velocity.Z);
+            if(FMath::Abs(Move->Velocity.Size2D()-Expected)>80. || FMath::Abs(Move->Velocity.Z-1510.)>95.)
+                return Fail(TEXT("wind impulse"));
+        }
         if(Launched && Frame==Click(Launched-1)+Cue(4))
         {
-            if(!Hero.CableJump || Move->Velocity.Z<900. || Move->Velocity.Size2D()>2250.)return Fail(TEXT("chain impulse"));
+            if(!Hero.CableJump || Move->Velocity.Z<900. || Move->Velocity.Size2D()>(Wind?3590.:2250.))return Fail(TEXT("chain impulse"));
             Protected=true;
             if(!Film)
             {
@@ -261,7 +293,7 @@ namespace
             UE_LOG(LogTemp,Display,TEXT("Utility landing frame=%d clicks=%d travel=%.2f peak=%.2f hp=%d shield=%d"),
                 Frame,Launched,Travel,Peak,Hero.Health,Hero.Shield);
             if(Hero.CableJump || Hero.Health!=100 || Hero.Shield!=100 || Launched!=Count ||
-                Hero.HoldingSupply() || Hero.ActiveRow()!=NightRules::Rifle || Travel<20.*Count)return Fail(TEXT("chain landing"));
+                Hero.HoldingSupply() || Hero.ActiveRow()!=NightRules::Rifle || (!Wind && Travel<20.*Count))return Fail(TEXT("chain landing"));
             UE_LOG(LogTemp,Display,TEXT("Utility traversal passed"));
             Landed=Frame;
             if(!Film)FPlatformMisc::RequestExit(false);

@@ -1,6 +1,7 @@
 #include "NightCanvas.h"
 #include "NightHunt.h"
 #include "NightBounce.h"
+#include "NightWind.h"
 #include "NightEvents.h"
 #include "NightReticle.h"
 #include "NightSquadLayout.h"
@@ -237,7 +238,20 @@ void FUI::GunRack(ANightFighter* Who)
         Text(Who->CanUseNow(Kind)?Verb:Who->HealAt>=0?TEXT("Drinking…"):Who->HeldStack>=Who->ShieldStack?
             TEXT("Full shield"):TEXT("Full health"),X+277,Y-48,20,Paper,Bold,Left,171,2);
         if(Bounce && Book.ShowHints)
-            Text(Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Aim down in midair to boost again"),X+452,Y-76,17,Paper,Bold,Right,420,2);
+        {
+            FString Hint=Boost?TEXT("Move to steer   ·   Repeat in midair"):TEXT("Aim down in midair to boost again");
+            const auto Breeze=NightWind::At(*Who->GetWorld(),FVector2D(Who->GetActorLocation()));
+            const auto Heading=NightWind::Steering(*Who);
+            if(Breeze.Strength>.12 && !Heading.IsNearlyZero())
+            {
+                const double Scale=Breeze.Carry(Heading);
+                if(Scale<.05)Hint=Boost?TEXT("Headwind   ·   Vertical boost"):TEXT("Headwind   ·   Aim down for height");
+                else if(FMath::Abs(Scale-1.)>.055)
+                    Hint=FString::Printf(TEXT("%s   ·   %s×%.1f forward boost"),Scale>1.?TEXT("Tailwind"):TEXT("Headwind"),
+                        Boost?TEXT(""):TEXT("Aim down for "),Scale);
+            }
+            Text(Hint,X+452,Y-76,17,Paper,Bold,Right,420,2);
+        }
         return;
     }
     if(Tool)

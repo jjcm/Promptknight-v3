@@ -1,4 +1,5 @@
 #include "NightEcology.h"
+#include "NightWind.h"
 #include "NightScarps.h"
 #include "NightProfiling.h"
 #include "NightFighter.h"
@@ -422,7 +423,9 @@ struct FNightMeadow
         Wind->SetVectorParameterValue(TEXT("Foot"),FLinearColor(Tip.X,Tip.Y,Tip.Z));
         Wind->SetVectorParameterValue(TEXT("Trail"),FLinearColor(Apart.X,Apart.Y,Apart.Z));
         Wind->SetScalarParameterValue(TEXT("Radius"),Radius);
-        Wind->SetScalarParameterValue(TEXT("Gust"),NightWeather::At(PC->GetWorld(),Tip).Gust);
+        const float Local=float(NightWind::At(*PC->GetWorld(),FVector2D(Tip)).Strength);
+        const float Ambient=NightWeather::At(PC->GetWorld(),Tip).Gust;
+        Wind->SetScalarParameterValue(TEXT("Gust"),FMath::Lerp(Ambient,1.35f,Local));
     }
     FIntPoint Center=FIntPoint(MAX_int32,MAX_int32);
     struct FFootprint

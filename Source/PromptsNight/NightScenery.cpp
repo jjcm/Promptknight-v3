@@ -572,6 +572,17 @@ void ANightIsland::Atmosphere()
     Haze->SetStartDistance(5410);
     Haze->SetFogMaxOpacity(.48f);
     Haze->SetFogCutoffDistance(2050000);
+    // Keep the shadowed volume inside the near sun cascades. Beyond that
+    // point the same height fog carries the colour to the horizon.
+    Haze->SetVolumetricFogDistance(13800.f);
+    Haze->SetVolumetricFogStartDistance(330.f);
+    Haze->SetVolumetricFogNearFadeInDistance(1120.f);
+    Haze->SetVolumetricFogScatteringDistribution(.58f);
+    Haze->SetVolumetricFogAlbedo(FColor(235,244,254));
+    Key->SetVolumetricScatteringIntensity(1.95f);
+    Key->SetBloomThreshold(.73f);
+    Key->SetBloomMaxBrightness(3.f);
+    Key->SetBloomTint(FColor(255,238,205));
     LightRig.Sun=Key;
     LightRig.Fill=Return;
     LightRig.Skylight=NightWeather::SharedSkylight(GetWorld());
