@@ -25,6 +25,20 @@ def run():
                 if w in (1440,768,390,320) or issue:
                     page.screenshot(path=folder/(tag+str(w)+'.png'))
                 assert not issue,(tag,w,issue)
+                if tag=='player':
+                    cards=page.locator('.recordGrid>.panel')
+                    expect(cards).to_have_count(3)
+                    for card in cards.all():
+                        inset=card.evaluate("""el=>{
+                            const outer=el.getBoundingClientRect()
+                            const inner=Array.from(el.children,x=>x.getBoundingClientRect())
+                            return [Math.min(...inner.map(b=>b.left-outer.left)),
+                                Math.min(...inner.map(b=>outer.right-b.right)),
+                                inner[0].top-outer.top,outer.bottom-inner.at(-1).bottom]
+                        }""")
+                        assert min(inset)>=(20 if w>960 else 14),(w,inset)
+                    if w in (1440,768,390):
+                        page.locator('.recordSection').screenshot(path=folder/f'breakdown{w}.png')
         page.goto('/leaderboard')
         rows=page.locator('#boardData tbody tr')
         expect(rows).to_have_count(25)
