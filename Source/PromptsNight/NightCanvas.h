@@ -5,6 +5,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Engine/Canvas.h"
 
+struct FNightAccountMember;
 class UNightBook;
 class UTexture2D;
 
@@ -88,6 +89,7 @@ namespace Ink
         void WatchTake();
         void Group();
         void Social();
+        bool PartyBadge(const FNightAccountMember& Member,double X,double Y,double Size);
         bool PartyNames();
         void PartyContext();
         void Contacts();

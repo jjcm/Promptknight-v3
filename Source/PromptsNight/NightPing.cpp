@@ -18,7 +18,7 @@ void FUI::PingLights()
     for(const auto& Entry:P.Signals)
     {
         const auto& Beacon=Entry.Value;
-        if(!Beacon.Chosen || !State.Squad(Book.PlayerId,Entry.Key))continue;
+        if(!Beacon.Chosen || !State.Squad(P.CombatId(),Entry.Key))continue;
         const Point Ground=Beacon.Spot;
         const double Age=FMath::Max(0.,double(P.Time()-Beacon.RaisedAt));
         const double Opening=1.-FMath::SmoothStep(.33,2.1,Age);

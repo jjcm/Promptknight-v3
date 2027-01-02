@@ -124,8 +124,19 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 	// Enrich only this snapshot, after releasing the lobby mutex. Never
 	// copy a prompt, source photo, proof, ownership or lease into previews.
 	if party, ok := result["party"].([]member); ok && len(party) > 1 {
+		var own int
+		for _, row := range party {
+			if row.ID == p.ID {
+				own = row.Squad
+			}
+		}
 		for i := range party {
 			row := &party[i]
+			// Only the local squad is rendered on the lobby stage.
+			if row.ID != p.ID && (row.Observer || row.Squad != own) {
+				row.Skin = ""
+				continue
+			}
 			if row.Skin == "" {
 				continue
 			}
@@ -161,9 +172,11 @@ func (s *server) socialState(w http.ResponseWriter, r *http.Request, p player) {
 func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	var q struct {
 		Action, Username, Skin, Match, Pool string
+		Mode                                string
+		Squad                               int
 		Ready                               bool
 	}
-	if !parse(w, r, &q, 1024) || s.limit(w, "party/"+p.ID, 90, 60) {
+	if !parse(w, r, &q, 1024) || s.limit(w, "party/"+p.ID, 2*maxParty, 60) {
 		return
 	}
 	if q.Action == "exit" {
@@ -177,7 +190,11 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	var other player
-	if slices.Contains([]string{"invite", "accept", "decline", "kick"}, q.Action) {
+	if q.Action == "autosub" && q.Username != "" {
+		bad(w, "Only observers can volunteer themselves.")
+		return
+	}
+	if slices.Contains([]string{"invite", "accept", "decline", "kick", "promote", "demote", "assign", "bench"}, q.Action) {
 		other = s.lookup(q.Username)
 		if other.ID == "" || p.ID == other.ID {
 			bad(w, "Choose another player.")
@@ -199,7 +216,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// Wire 7 expands both the field and the human slots to 100.
 	// The lobby groups matching versions before reserving any seats.
 	// A user can still manage a party or leave a lobby on an older build.
-	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
+	joining := q.Action == "force" || q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
 	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && !fullRoster(wire) {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
@@ -213,7 +230,27 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		bad(w, "Invalid match group.")
 		return
 	}
-	reason := s.lobby.action(p, other, q.Action, q.Skin, q.Match, q.Ready, q.Pool, wire)
+	plan := formation{Mode: q.Mode, Squad: q.Squad}
+	if q.Action == "force" {
+		if wire != fullWire || r.URL.Query().Get("game") != "1" {
+			problem(w, 409, "Use the current game to start a party match.")
+			return
+		}
+		plan.start = s.checkStart(p.ID)
+		if plan.start == nil {
+			problem(w, 409, "Check party host, game versions and selected skins before starting.")
+			return
+		}
+	}
+	if q.Action == "arrange" && q.Mode == "balance" {
+		var err error
+		plan.ratings, err = s.partyRatings(p.ID)
+		if err != nil {
+			internal(w, err)
+			return
+		}
+	}
+	reason := s.lobby.action(p, other, q.Action, q.Skin, q.Match, q.Ready, q.Pool, wire, plan)
 	if reason != "" {
 		problem(w, 409, reason)
 		return

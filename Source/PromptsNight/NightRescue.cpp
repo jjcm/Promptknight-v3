@@ -91,7 +91,7 @@ void ANightFighter::OnRep_Downed()
 bool ANightFighter::CanRevive(const ANightFighter* Patient) const
 {
     if(!IsValid(Patient) || Patient==this || !Patient->Downed || !Patient->Alive() ||
-       (Patient->RescueCount>=NightRules::PartySize-1 && Raising!=Patient) || !Standing() || Ride || Zipline() ||
+       (Patient->RescueCount>=NightRules::SquadSize-1 && Raising!=Patient) || !Standing() || Ride || Zipline() ||
        (Helping && Raising!=Patient) || PullProgress()>=0 || !Armed())return false;
     const FVector Here=GetActorLocation(),There=Patient->GetActorLocation();
     if(FVector::DistSquared(Here,There)>FMath::Square(225.))return false;

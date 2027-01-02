@@ -204,6 +204,38 @@ class PartyChecks(unittest.TestCase):
                 self.assertGreater(gap, 0.)
                 self.assertLessEqual(gap * (count - 1 - bool(lead)) + lead, 10.01)
 
+    def test_large_party_requires_loopback(self):
+        with self.assertRaises(SystemExit):
+            playtest.cli(['crew','--large-party'])
+        args=playtest.cli(['crew','--loopback','--large-party'])
+        self.assertEqual((args.party,args.clients,args.render),(7,7,3))
+        self.assertFalse(args.force_start)
+        self.assertTrue(playtest.cli(['crew','--loopback','--large-party','--force-start']).force_start)
+        with self.assertRaises(SystemExit):
+            playtest.cli(['crew','--force-start'])
+        self.assertFalse(args.screening)
+        self.assertTrue(playtest.cli(['crew','--loopback','--large-party','--screening']).screening)
+        with self.assertRaises(SystemExit):
+            playtest.cli(['crew','--screening'])
+
+    def test_substitution_requires_private_party(self):
+        for choice in ('auto','manual','expire'):
+            flags=['crew','--loopback','--substitution',choice]
+            with self.assertRaises(SystemExit):
+                playtest.cli(flags)
+            self.assertEqual(playtest.cli(flags+['--large-party']).substitution,choice)
+
+    def test_contested_handoff_only_kills_local_test_client(self):
+        flags=['crew','--loopback','--large-party']
+        stress=['--contested','--abrupt','--lag-ms','150']
+        with self.assertRaises(SystemExit):playtest.cli(flags+stress)
+        flags+=['--substitution','manual']
+        args=playtest.cli(flags+stress)
+        self.assertEqual(playtest.cli(flags+stress+['--interrupt-relay']).relay_outage_ms,1300)
+        self.assertEqual((args.party,args.clients,args.lag_ms,args.abrupt),(9,9,150,True))
+        for extra in (['--app','build'],['--lag-ms','-1'],['--lag-ms','301']):
+            with self.assertRaises(SystemExit):playtest.cli(flags+stress+extra)
+
     def test_full_field_uses_a_distinct_identity_per_client(self):
         names = playtest.fixture_names(100)
         self.assertEqual(len(names),100)

@@ -53,10 +53,11 @@ void UNightOnline::NewReservation(const Json& Match)
     auto Id=Str(Match,TEXT("id"));
     auto Key=Str(Match,TEXT("ticket"));
     int Index=int(Num(Match,TEXT("slot"),-1.));
-    if(!Hex(Id,32) || !Hex(Key,64) || Index<0 || Index>=NightRules::HumanSlots)return;
+    if(!Hex(Id,32) || !Hex(Key,64) || Index<0 || Index>=NightRules::PartySize)return;
     if(Num(Match,TEXT("field"))!=NightRules::FieldSize)return;
     TSet<FString> Ids;
-    TMap<int,int> TeamSizes;
+    TMap<int,int> TeamSizes,TeamParties;
+    int Players=0,Observers=0;
     TArray<FNightReservation> Roster;
     for(const auto& V:Rows(Match,TEXT("seats")))
     {
@@ -64,13 +65,27 @@ void UNightOnline::NewReservation(const Json& Match)
         Entry.Id=Str(V,TEXT("id"));
         Entry.Name=UNightBook::Clean(Str(V,TEXT("username")),18);
         Entry.Slot=int(Num(V,TEXT("slot"),-1.));
-        Entry.Team=int(Num(V,TEXT("team")));
+        Entry.Side=int(Num(V,TEXT("team")));
+        Entry.AutoSub=Flag(V,TEXT("autoSub"));
+        Entry.Party=int(Num(V,TEXT("party")));
+        Entry.Observer=Flag(V,TEXT("observer"));
         Entry.Skin=Str(V,TEXT("skin"));
         Entry.Proof=Str(V,TEXT("proof"));
-        if(Entry.Slot!=Roster.Num() || Entry.Slot>=NightRules::HumanSlots || Entry.Team<1 ||
-            Entry.Team>NightRules::HumanSlots || !Hex(Entry.Id,32) || Entry.Name.IsEmpty() ||
+        if(Entry.Slot!=Roster.Num() || Entry.Slot>=NightRules::PartySize ||
+            Entry.Party<1 || Entry.Party>NightRules::HumanSlots ||
+            Entry.Side<1 || Entry.Side>NightRules::HumanSlots || !Hex(Entry.Id,32) || Entry.Name.IsEmpty() ||
             !UNightBook::IsTrialKey(Entry.Skin) || ((!Index || Index==Entry.Slot) && !Hex(Entry.Proof,32)))return;
-        if(Ids.Contains(Entry.Id) || ++TeamSizes.FindOrAdd(Entry.Team)>NightRules::PartySize)return;
+        if(Ids.Contains(Entry.Id))return;
+        if(Entry.Observer)
+        {
+            if(TeamParties.FindRef(Entry.Side)!=Entry.Party || ++Observers>NightRules::ObserverSlots)return;
+        }
+        else
+        {
+            if(Observers || Entry.AutoSub || ++Players>NightRules::HumanSlots ||
+               ++TeamSizes.FindOrAdd(Entry.Side)>NightRules::SquadSize ||
+               TeamParties.FindOrAdd(Entry.Side,Entry.Party)!=Entry.Party)return;
+        }
         Ids.Add(Entry.Id);
         if(!UWardrobe::IsHouse(Entry.Skin))
         {
@@ -90,11 +105,13 @@ void UNightOnline::NewReservation(const Json& Match)
     // A singleton playing against other parties is its own side.
     for(auto& Member:Roster)
     {
-        if(TeamSizes.FindRef(Member.Team)==1)Member.Team=0;
+        if(!Member.Observer && TeamSizes.FindRef(Member.Side)>1)Member.Team=Member.Side;
     }
     MatchId=Id;
+    MatchScreening=Flag(Match,TEXT("screening"));
     Slot=Index;
     Seats=MoveTemp(Roster);
+    SquadsOpen=false;
     Ticket=Key;
     ReservedSkin=Seats[Slot].Skin;
     if(!Book->CanWear(ReservedSkin))
@@ -191,7 +208,7 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
     }
     if(State.Phase==ENightPhase::Results && StartedRound)
     {
-        if(PendingExit || Local.HostingOnly){EndSession(true);return;}
+        if(PendingExit || Local.HostingOnly || Observing()){EndSession(true);return;}
         Progress=TEXT("Match complete");
         return;
     }
@@ -299,6 +316,33 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
     }
 }
 
+// A relay slot is permanently closed after its reconnect grace period.
+// Close just that transport and let Unreal run its ordinary pawn departure
+// and logout path. A substitute still owns their own observer transport.
+void UNightOnline::CloseDepartedGuests(const Json& Match)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Departed=nullptr;
+    if(!Match->TryGetArrayField(TEXT("departed"),Departed) || !Pilot.IsValid())return;
+    auto* Mode=Pilot->GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Mode || !Mode->Online || !Mode->Match || Mode->Match->Match!=MatchId || !Mode->Match->OnIsland())return;
+    TSet<FString> Gone;
+    for(const auto& Item:*Departed)
+    {
+        double Index=0.;
+        if(Item && Item->TryGetNumber(Index) && Index>=1 && Index<Seats.Num() && Index==int(Index))
+            Gone.Add(Seats[int(Index)].Id);
+    }
+    for(ANightPilot* Guest:Mode->Pilots)
+    {
+        if(!IsValid(Guest) || Guest->IsLocalController() || !Guest->HasSeat || !Gone.Contains(Guest->User))continue;
+        auto* Link=Guest->GetNetConnection();
+        if(!Link || Link->GetConnectionState()!=USOCK_Open)continue;
+        Guest->Retired=true;
+        UE_LOG(LogTemp,Display,TEXT("Night relay confirmed guest departure"));
+        Link->Close();
+    }
+}
+
 void UNightOnline::Failed(const FString& Why)
 {
     if(Failure.IsEmpty())
@@ -320,7 +364,8 @@ void UNightOnline::ClearMatch()
     PendingExit=false;
     Slot=INDEX_NONE;
     HostAway=false;
-    MatchId.Reset();Ticket.Reset();Seats.Reset();ReservedSkin.Reset();Progress.Reset();
+    MatchScreening=false;
+    PlayingFor.Reset();MatchId.Reset();Ticket.Reset();Seats.Reset();ReservedSkin.Reset();Progress.Reset();
 }
 void UNightOnline::EndSession(bool Travel)
 {
@@ -336,7 +381,7 @@ void UNightOnline::EndSession(bool Travel)
         bool WaitingForPeers=false;
         if(auto* Mode=Local->GetWorld()->GetAuthGameMode<ANightMode>())
             for(ANightPilot* Peer:Mode->Pilots)
-                if(Peer && Peer!=Local && Peer->HasSeat && Peer->ConfirmedTicket!=State->Match)
+                if(Peer && Peer!=Local && Peer->HasSeat && !Peer->Observer && Peer->ConfirmedTicket!=State->Match)
                     WaitingForPeers=true;
         if(Now<FlushUntil && (WaitingForPeers || (Saving() && !Auth.IsEmpty())))
         {

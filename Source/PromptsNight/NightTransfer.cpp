@@ -93,9 +93,13 @@ void ANightPilot::ServerEnroll_Implementation(const FString& Id,const FString& N
     auto* Net=GetGameInstance()->GetSubsystem<UNightOnline>();
     if(Net && Net->Matched() && Mode->Online)
     {
+        if(!Mode->Match || Mode->Match->Phase!=ENightPhase::Room)return;
         const auto* Reserved=Net->Authorize(*this,Id,Key,Proof);
         if(!Reserved){ClientNotice(TEXT("This player does not match the reserved seat."));return;}
         SquadId=Reserved->Team;
+        Observer=Reserved->Observer;
+        WatchSide=Reserved->Side;
+        AutoSub=Reserved->AutoSub;
         Mode->Enroll(this,Reserved->Id,Reserved->Name,Reserved->Skin,SkinLabel,Keeps);
         return;
     }

@@ -378,6 +378,17 @@ bool UNightBook::Resolve(const FString& Match,int Rank,int Field,int Kills,const
         Rematch=Returned;
     return Finish(Rank,Field,Kills,false);
 }
+// A confirmed handoff keeps the online result open. Do not also write
+// a local abandonment or spend the trial while the same fighter is alive.
+bool UNightBook::ReleaseToHost(const FString& Match)
+{
+    if(!Committed() || Ticket!=Match || !TicketMultiplayer || Account.IsEmpty())return false;
+    Ticket.Reset();
+    AtStake.Reset();
+    TicketMultiplayer=false;
+    Joined=0;
+    return Write();
+}
 bool UNightBook::Forfeit()
 {
     if(!Committed())return false;

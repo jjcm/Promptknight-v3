@@ -77,6 +77,14 @@ def cli(argv=None):
     parser.add_argument('--loopback',action='store_true',help="Run a disposable local service with synthetic accounts and no production connections")
     parser.add_argument('--clients',type=int,default=2,choices=range(1,101))
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
+    parser.add_argument('--large-party',action='store_true',
+                        help='Seven loopback clients, an observing leader, two trios, a wipe and a breakaway queue')
+    parser.add_argument('--substitution',choices=('auto','manual','expire'),help='Exercise an observer taking over a departing player or declining')
+    parser.add_argument('--contested',action='store_true',help='Add a second eligible observer and a rival observer')
+    parser.add_argument('--abrupt',action='store_true',help='Kill the local departing editor client instead of leaving')
+    parser.add_argument('--lag-ms',type=int,default=0,help='Unreal packet delay in each direction on each guest')
+    parser.add_argument('--force-start',action='store_true',help='Exercise the party host override with two unready players')
+    parser.add_argument('--screening',action='store_true',help='Test moderator consent to watch other party squads before a wipe')
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
     parser.add_argument('--peer-app',type=Path,help='Use a second Mac Development build for the second client')
@@ -117,6 +125,18 @@ def cli(argv=None):
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args(argv)
+    if args.substitution and not args.large_party:parser.error('--substitution requires --large-party')
+    if args.force_start and not args.large_party:parser.error('--force-start requires --large-party')
+    if args.screening and not args.large_party:parser.error('--screening requires --large-party')
+    if not 0<=args.lag_ms<=300:parser.error('--lag-ms must be between 0 and 300')
+    if (args.contested or args.abrupt or args.lag_ms) and (not args.substitution or args.app):
+        parser.error('--contested, --abrupt and --lag-ms require a local editor --substitution test')
+    if args.large_party:
+        if not args.loopback or args.mode!='online' or any((args.timing,args.closing,args.retire,args.group_aid,
+                args.weapon_check,args.medic,args.fast_return,args.report)):
+            parser.error('--large-party is a standalone loopback match')
+        args.clients=args.party=9 if args.contested else 7
+        args.render=3
     if args.inbox:args.friends=True
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
     args.remotes={}
@@ -293,7 +313,18 @@ def main(opts):
     accounts=[]
     try:
         configure(1 if opts.inbox else 2 if opts.quit_party or opts.friends or opts.update_party else opts.clients,opts.party,accounts)
-        if opts.inbox:
+        if opts.large_party:
+            assert opts.loopback and getattr(opts,'local_port',0)
+            route='party?game=1&wire=21'
+            observers={0:2,7:2,8:1} if opts.contested else {0:2}
+            for i in observers:request(accounts[i][1],route,dict(action='observe'))
+            request(accounts[0][1],route,dict(action='arrange',mode='auto'))
+            for i,squad in observers.items():
+                session=accounts[i][1]
+                if request(session,'social?game=1')['party'][i]['squad']!=squad:
+                    request(session,route,dict(action='observe',squad=squad))
+            run_game(opts,dest,accounts)
+        elif opts.inbox:
             assert opts.loopback and getattr(opts,'local_port',0)
             own,s=accounts[0]
             for i,name in enumerate(fixture_names(5)[1:],start=1):
@@ -337,7 +368,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=19',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=21',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:
@@ -371,6 +402,8 @@ def run_game(opts,dest,accounts):
         assert any(s['id']==opts.skin and s['state']=='ready' for s in request(accounts[0][1],"skins")['skins'])
     # A requested skin is selectable only if the account has won with it.
     selected=[fixture_skin(i, opts.skin, request(s,'locker?draw=1')) for i, (_,s) in enumerate(accounts)]
+    if opts.large_party:
+        selected=[('sumi','sol','kiko')[i%3] for i in range(opts.clients)]
     if opts.imperfect_trial:
         listing=request(accounts[0][1],'skins')['skins']
         assert len(listing)==1 and listing[0]['id']==selected[0] and listing[0]['grade']=='imperfect'
@@ -439,6 +472,14 @@ def run_game(opts,dest,accounts):
             if opts.retire:
                 command.append('-NightRetire')
                 if opts.retire=='guest':command.append('-NightRetireGuest')
+            if opts.large_party:command.append('-NightPartyTest')
+            if opts.screening:command.append('-NightScreeningTest')
+            if opts.substitution:command.append('-NightSubTest='+opts.substitution)
+            if opts.abrupt:command.append('-NightDropClient')
+            # The first fighter (account one) hosts, the party leader observes.
+            if opts.lag_ms and i!=1:
+                command.extend(f'-Pkt{key}={opts.lag_ms}' for key in ('Lag','IncomingLagMin','IncomingLagMax'))
+            if opts.force_start:command.append('-NightForceStartTest')
             if opts.road_test:command.append('-NightRoadTest')
             if opts.group_aid:command.append('-NightGroupAid')
             if opts.medic:command.append('-NightMedic')
@@ -456,9 +497,19 @@ def run_game(opts,dest,accounts):
                 else:
                     proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
             entries.append((proc,out,token,code,s))
+        stopped=False
         until=time.monotonic()+opts.timeout
         while time.monotonic()<until and any(e[0].poll() is None for e in entries):
             for proc,out,token,code,s in entries:
+                if opts.abrupt and proc is entries[6][0]:
+                    if stopped:continue
+                    if b'Night ready for abrupt disconnect slot 5' in out.read_bytes():
+                        assert proc.poll() is None
+                        proc.kill()
+                        status=proc.wait(timeout=8)
+                        assert status==-9,status
+                        stopped=True
+                        continue
                 if code.exists() and code.stat().st_size==10:
                     value=code.read_text()
                     assert re.fullmatch('[0-9a-f]{10}',value)
@@ -469,13 +520,57 @@ def run_game(opts,dest,accounts):
                 if proc.poll() not in (0,None):
                     raise RuntimeError(f'Client exited with status {proc.returncode} in {out}')
             time.sleep(.35)
+        assert stopped==opts.abrupt
         summary=[]
+        winners=[]
         for i,(proc,out,token,code,s) in enumerate(entries):
-            assert proc.poll()==0,(i,proc.poll())
+            killed=stopped and i==6
+            assert proc.poll()==(-9 if killed else 0),(i,proc.poll())
             if not opts.app:snapshot_editor_log(out)
             raw=out.read_text(errors='replace')
             if token.exists():assert token.read_text() not in raw
             assert 'Fatal error:' not in raw and 'Ensure condition failed' not in raw
+            if opts.large_party:
+                if opts.interrupt_relay:
+                    resumed=re.findall(r'Night relay resumed slot (\d+) on attempt \d+',raw)
+                    assert resumed==({1:['0'],2:['1']}.get(i,[])),(i,resumed)
+                if opts.lag_ms and i!=1:
+                    net=(out.parent/'unreal.log').read_text(errors='replace')
+                    for key in ('Lag','IncomingLagMin','IncomingLagMax'):
+                        assert f'Pkt{key} set to {opts.lag_ms}' in net
+                if not killed:assert 'Night party rehearsal passed' in raw
+                assert 'Night verified private drop team' in raw and 'Night verified deployment slot' in raw
+                if i in (0,7,8):
+                    assert 'team 0 pins 0' in raw and 'observer 1' in raw
+                    assert f'Night verified observer targets {6 if opts.screening else 3}' in raw
+                    assert ('Night verified opposing observer still restricted' if i==8 else 'Night verified observer after wipe') in raw
+                    if 'Night verified substitute controls' in raw:
+                        winners.append(i)
+                        assert 'Night verified substitute controls '+opts.substitution in raw and 'Night substitute ping echo' in raw
+                    if opts.substitution=='manual' and i!=8:assert 'Night substitute E slot' in raw
+                    if i==0 and opts.force_start:assert 'Night verified host override with two unready members' in raw
+                    assert request(s,'stats')['matches']==stats[i]
+                if i==1:
+                    assert 'Night party field 100 players 6 bots 94' in raw
+                    if opts.abrupt:assert 'Night relay confirmed guest departure' in raw
+                    if opts.substitution:
+                        expected=int(opts.substitution!='expire')
+                        assert f'Night verified vacancy outcome {opts.substitution} owners {expected}' in raw
+                        # Later departures during client teardown can open other seats.
+                        before_wipe=raw.split('Night verified vacancy outcome',1)[0]
+                        assert before_wipe.count('Night substitution accepted')==expected
+                if i==2:
+                    assert any(f['relation']=='sent' for f in request(s,'social')['friends'])
+                    assert f'Night verified pre-wipe screening {int(opts.screening)} targets {5 if opts.screening else 2}' in raw
+                if i==6 and opts.substitution:
+                    if not killed:assert 'passed after departure' in raw
+                    owner=request(s,'stats')
+                    assert owner['matches']==stats[i]+1
+                    result=owner['history'][0]
+                    assert result['mode']=='party' and result['skin']==selected[i] and result['eliminations']==2
+                elif i in (2,4,6):assert 'Night wiped squad watching opposing friends' in raw
+                if i in (2,4):assert 'passed after requeue' in raw
+                continue
             if opts.mode=='onlinesolo':
                 rank=int(re.search(r'Night online solo saved #(\d+)',raw)[1])
                 view=request(s,"stats")
@@ -582,6 +677,15 @@ def run_game(opts,dest,accounts):
                 row['rescue']=True
             print('Confirmed',i,rank,row['sent'],row['received'],flush=True)
             summary.append(row)
+        if opts.large_party:
+            if opts.substitution=='auto':assert winners==[0]
+            elif opts.substitution=='manual':assert winners in ([0],[7])
+            else:assert not winners
+            proof=dict(loopback=True,fighters=100,humans=6,bots=94,observers=opts.clients-6,squads=[3,3],requeued=2,
+                       screening=opts.screening,forceStart=opts.force_start,substitution=opts.substitution,
+                       abrupt=stopped,lagMs=opts.lag_ms,substitutes=winners,outagePerSeatMs=opts.relay_outage_ms)
+            (dest/'verified.json').write_text(json.dumps(proof,indent=2)+'\n')
+            print(f'Verified two trios, {opts.clients-6} observing, a friend request and a two-player requeue',flush=True)
         if opts.closing:
             assert sum(s['rank']==1 for s in summary)==2
             for won in (True,False):

@@ -67,6 +67,7 @@ struct FNightSeat
     UPROPERTY() FString Skin;
     UPROPERTY() FString SkinTitle;
     UPROPERTY() uint8 Team=0;
+    UPROPERTY() bool Observer=false;
     UPROPERTY() bool Ready=false;
     UPROPERTY() bool Host=false;
     UPROPERTY() bool Arrived=false;
@@ -167,7 +168,8 @@ struct FNightGun
 
 namespace NightRules
 {
-    constexpr int FieldSize=100, SoloSize=FieldSize, HumanSlots=FieldSize, PartySize=4, Port=7777;
+    constexpr int FieldSize=100, SoloSize=FieldSize, HumanSlots=FieldSize, Port=7777;
+    constexpr int SquadSize=4, ObserverSlots=8, PartySize=HumanSlots+ObserverSlots;
     constexpr float BoardingSeconds(bool Practice){return Practice?2.15f:8.f;}
     constexpr float Arena=167500.f, MapWidth=384000.f, DropHeight=18300.f;
     // Same world radius for the full chart, the initial tide and drowning.
@@ -369,7 +371,8 @@ public:
     const FNightSeat* DropLeader(const FString& User) const
     {
         const auto* Own=Roster.FindByPredicate([&](const FNightSeat& Row){return Row.User==User;});
-        if(!Own || !Own->Team)return Own;
+        if(!Own || Own->Observer)return nullptr;
+        if(!Own->Team)return Own;
         return Roster.FindByPredicate([&](const FNightSeat& Row){return Row.Team==Own->Team;});
     }
     bool CanChooseDrop(const FString& User) const

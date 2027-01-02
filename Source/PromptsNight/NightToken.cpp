@@ -123,7 +123,7 @@ void ANightToken::Tick(float Dt)
     }
     if(!FApp::CanEverRender() || GetNetMode()==NM_DedicatedServer)return;
     const auto* Local=Cast<ANightPilot>(GetWorld()->GetFirstPlayerController());
-    const bool Show=Local && Local->Book && ForSquad(Local->Book->PlayerId);
+    const bool Show=Local && Local->Book && ForSquad(Local->CombatId());
     if(!Show){if(Medal)Medal->SetVisibility(false);return;}
     if(!Medal)Build();
     Medal->SetVisibility(true);

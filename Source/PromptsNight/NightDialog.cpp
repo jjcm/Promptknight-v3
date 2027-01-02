@@ -1,3 +1,4 @@
+#include "NightFighter.h"
 #include "NightCanvas.h"
 #include "Misc/App.h"
 #include "NightPilot.h"
@@ -217,7 +218,15 @@ void FUI::Dialog()
         {
             Body=TEXT("Leaving counts as a loss. Your squad won’t be able to revive you.");
             if(Skin && !Skin->Kept())Body+=Skin->Imperfect?TEXT(" This imperfect trial will be deleted."):TEXT(" Your trial goes to the Blender.");
+            if(!P.PlayingFor.IsEmpty())Body=TEXT("Your squad won’t be able to revive this character. Your locker stays unchanged.");
             if(Host)Body+=TEXT(" Keep the game open to host until the match ends.");
+        }
+        else if(Online && P.InBattle() && P.Service && P.Service->Matched() && P.Fighter() && P.Fighter()->Alive())
+        {
+            Body=P.PlayingFor.IsEmpty()?TEXT("A squad observer can take over your character. Otherwise leaving counts as a loss."):
+                TEXT("Leave this character to another squad observer. Your own locker is unchanged.");
+            if(Host)Body+=TEXT(" Keep the game open to host until the match ends.");
+            Host=false;
         }
         else if(Host&&!Room)Body+=TEXT(" This also closes the room for everyone.");
         auto Lines=Wrap(Body,23,Normal,546,4);

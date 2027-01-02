@@ -22,15 +22,19 @@ import (
 // Wire 17 keeps tree collision and damage indices in sync along waterways.
 // Wire 18 pairs a trigger with the accepted view and equipped weapon.
 // Wire 19 changes basin collision, the harvest layout and aimed supply throws.
+// Wire 20 separates social parties, combat squads and observer seats.
+// Wire 21 binds observers to squads and supports live substitutions.
 const (
-	fullWire    = "19"
-	fullField   = 100
-	legacyField = 32
-	maxParty    = 4
+	fullWire     = "21"
+	fullField    = 100
+	legacyField  = 32
+	maxSquad     = 4
+	maxObservers = 8
+	maxParty     = fullField + maxObservers
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == "17" || wire == "18" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == "17" || wire == "18" || wire == "19" || wire == "20" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {
@@ -43,6 +47,18 @@ func capacity(pool string) (humans, field int) {
 var skinKey = regexp.MustCompile(`^[a-z0-9_]{1,72}$`)
 
 type member struct {
+	memberPermissions
+	// A game heartbeat confirms the client can travel with the published
+	// skin. Never derive this from the social website or the ready toggle.
+	availableUntil  int64
+	availableLaunch string
+	Available       bool `json:"available,omitempty"`
+	AutoSub         bool `json:"autoSub,omitempty"`
+	moderator       bool
+	Squad           int  `json:"squad"`
+	Observer        bool `json:"observer,omitempty"`
+	Busy            bool `json:"inMatch,omitempty"`
+
 	player
 	Ready    bool   `json:"ready"`
 	Crowns   int    `json:"crowns,omitempty"`
@@ -51,15 +67,21 @@ type member struct {
 	Digest   string `json:"digest,omitempty"`
 	Portrait string `json:"portrait,omitempty"`
 	wire     string
+	returned bool // This member returned from the party’s current reservation.
 	// Preview-only state. Never export a launch ID or copy it into a seat.
 	turn       int
 	turnSeq    uint32
 	turnLaunch string
 }
 type party struct {
-	Members []member
-	Since   int64
-	Pool    string
+	screening bool // Consent for the next reservation only.
+	Managed   bool
+	Manual    bool
+	split     *party
+	breakaway bool
+	Members   []member
+	Since     int64
+	Pool      string
 }
 
 func (p *party) leader() string { return p.Members[0].ID }
@@ -76,8 +98,13 @@ type invite struct {
 	player
 	expires int64
 	group   *party
+	limit   int
 }
 type seat struct {
+	AutoSub   bool `json:"autoSub,omitempty"`
+	screening bool // Immutable for this seat. Never broadcast another party's policy.
+	Party     int  `json:"party,omitempty"`
+	Observer  bool `json:"observer,omitempty"`
 	player
 	Slot     int     `json:"slot"`
 	Team     int     `json:"team"`
@@ -127,7 +154,7 @@ func newLobby(s *server) *lobby {
 func (l *lobby) solo(p player) *party {
 	a := l.groups[p.ID]
 	if a == nil {
-		a = &party{Members: []member{{player: p}}}
+		a = &party{Members: []member{{player: p, Squad: 1}}}
 		l.groups[p.ID] = a
 	}
 	return a
@@ -138,7 +165,18 @@ func (l *lobby) remove(uid string) {
 		return
 	}
 	a.Members = slices.DeleteFunc(a.Members, func(m member) bool { return m.ID == uid })
+	if len(a.Members) > 0 {
+		if len(a.Members) == 1 {
+			a.screening = false
+		}
+		a.Members[0].moderator = false
+	}
 	a.reset()
+	if !l.playing(a) {
+		a.rebalance()
+	} else {
+		a.attachObservers()
+	}
 	delete(l.groups, uid)
 	for _, list := range l.invites {
 		delete(list, uid)
@@ -150,13 +188,13 @@ func (l *lobby) revoke(a, b string) {
 	delete(l.invites[a], b)
 	delete(l.invites[b], a)
 }
-func (l *lobby) action(p, target player, op, skin, match string, ready bool, pool, wire string) string {
+func (l *lobby) action(p, target player, op, skin, match string, ready bool, pool, wire string, plan formation) string {
 	l.Lock()
 	defer l.Unlock()
 	now := l.server.sec()
 	l.seen[p.ID] = now
 	group := l.solo(p)
-	lead := group.leader() == p.ID
+	access := l.access(group, p.ID)
 	if m := l.current[p.ID]; m != nil {
 		if match != m.id {
 			return "You already have a match."
@@ -188,7 +226,10 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 	}
 	switch op {
 	case "invite":
-		if len(group.Members) >= maxParty {
+		if l.playing(group) {
+			return "Regroup or wait for your party to return before inviting."
+		}
+		if !access.Invite || len(group.Members) >= partyLimit(wire) {
 			return "Your party is full."
 		}
 		if l.groups[target.ID] == group {
@@ -197,60 +238,96 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		if l.invites[target.ID] == nil {
 			l.invites[target.ID] = map[string]invite{}
 		}
-		l.invites[target.ID][p.ID] = invite{p, now + 180, group}
+		l.invites[target.ID][p.ID] = invite{p, now + 180, group, partyLimit(wire)}
 	case "decline":
 		delete(l.invites[p.ID], target.ID)
 	case "accept":
 		v, ok := l.invites[p.ID][target.ID]
-		if !ok || v.expires <= now || l.groups[target.ID] != v.group || v.group.Since > 0 || l.current[target.ID] != nil {
+		if !ok || v.expires <= now || l.groups[target.ID] != v.group || v.group.Since > 0 || l.playing(v.group) {
 			return "That invitation has expired."
 		}
 		if len(group.Members) > 1 {
 			return "Leave your current party first."
 		}
-		if len(v.group.Members) >= maxParty {
+		if len(v.group.Members) >= min(v.limit, partyLimit(wire)) {
 			return "That party is full."
 		}
 		l.remove(p.ID)
-		// Accept is only valid for an idle party. Keep each existing member's
-		// explicit readiness, client protocol and skin. Only the new seat starts unready.
-		v.group.Members = append(v.group.Members, member{player: p})
+		// Adding to an existing squad keeps everyone's explicit readiness.
+		// If auto grouping moves players to another squad they must opt in again.
+		players, _ := v.group.counts()
+		entry := member{player: p, Observer: players >= fullField}
+		if !entry.Observer {
+			entry.Squad = v.group.openSquad()
+		}
+		v.group.breakaway = false // An outside invite ends the opt-in group.
+		v.group.Members = append(v.group.Members, entry)
+		v.group.rebalance()
 		l.groups[p.ID] = v.group
 		delete(l.invites, p.ID)
-	case "kick":
-		if !lead || l.groups[target.ID] != group || p.ID == target.ID {
-			return "Only the party leader can remove a teammate."
+	case "autosub", "arrange", "join", "observe", "split", "policy", "screening", "assign", "bench", "promote", "demote", "kick":
+		if op != "kick" && wire != fullWire && wire != "" {
+			return "Update the game to manage squads."
 		}
-		l.remove(target.ID)
+		if op == "split" {
+			return l.splitOff(group, p.ID)
+		}
+		return l.manage(access, target.ID, op, plan)
 	case "leave":
 		l.remove(p.ID)
-	case "ready", "queue":
+	case "ready", "queue", "force":
 		if skin == "" {
 			return "Choose your skin first."
 		}
-		if op == "queue" && !lead {
-			return "Your party leader starts matchmaking."
+		if wire != fullWire && group.needsPartyWire() {
+			return "Update the game to use this party."
 		}
-		if op == "queue" {
+		starting := op == "queue" || op == "force"
+		if starting && !access.Queue {
+			return "Only the party host can start a search when everyone is back."
+		}
+		if op == "force" && (wire != fullWire || !access.ForceStart || plan.start == nil || plan.start.party != group) {
+			return "Start anyway requires the party host and everyone in the game lobby."
+		}
+		if starting {
 			// Only commit the leader's implicit ready after validating all
 			// members. A failed requeue must leave their skin picker usable.
 			for _, v := range group.Members {
-				if (!v.Ready && v.ID != p.ID) || l.game[v.ID]+20 < now || l.current[v.ID] != nil {
+				if l.game[v.ID]+20 < now || l.current[v.ID] != nil {
+					return "Everyone needs to be in the game lobby."
+				}
+				if v.ID == p.ID {
+					continue
+				}
+				if op == "force" {
+					if plan.start.skins[v.ID] != v.Skin || v.Skin == "" {
+						return "The party changed. Check everyone’s selection and try again."
+					}
+					if !v.Ready && l.available(v, now) {
+						continue
+					}
+				}
+				if !v.Ready {
 					return "Everyone needs to be ready in the game."
 				}
-				if v.ID != p.ID && v.wire != wire {
+				if v.wire != wire {
 					return "Your party is running different versions. Update PromptKnight at promptknight.fun and ready up again."
 				}
 			}
+			if fighters, _ := group.counts(); fighters == 0 {
+				return "Choose at least one player."
+			}
 			group.Since = now
+			group.breakaway = false // Later volunteers start a fresh group even if this search is canceled.
 			// Keep the native client protocols separate in public matchmaking
 			// and in private playtest pools. Both clients can still use the social API.
 			group.Pool = wire + "/" + pool
 		}
 		for i := range group.Members {
 			if m := &group.Members[i]; m.ID == p.ID {
-				m.Ready = ready || op == "queue"
+				m.Ready = ready || starting
 				if m.Skin != skin {
+					m.availableUntil = 0
 					m.turn = 0
 				}
 				m.Skin = skin
@@ -315,11 +392,21 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 	invitations := []invitation{}
 	for _, k := range orderedKeys(l.invites[p.ID]) {
 		v := l.invites[p.ID][k]
-		if v.expires > now && l.groups[k] == v.group && v.group.Since == 0 && l.current[k] == nil && len(v.group.Members) < maxParty {
+		if v.expires > now && l.groups[k] == v.group && v.group.Since == 0 && !l.playing(v.group) && len(v.group.Members) < v.limit {
 			invitations = append(invitations, invitation{v.player, v.expires})
 		}
 	}
-	result := obj{"user": p, "friends": contacts, "party": slices.Clone(a.Members), "leader": a.leader(), "invites": invitations, "queued": a.Since > 0, "queueSeconds": int64(0)}
+	members := slices.Clone(a.Members)
+	access := l.access(a, p.ID)
+	for i := range members {
+		members[i].memberPermissions = access.permissionsFor(members[i])
+		members[i].Busy = l.current[members[i].ID] != nil
+		members[i].Available = l.available(members[i], now)
+	}
+	result := obj{"user": p, "friends": contacts, "party": members, "partyLimit": maxParty, "squadLimit": maxSquad, "observerLimit": maxObservers, "canSplit": l.canSplit(a, p.ID), "leader": a.leader(), "invites": invitations, "queued": a.Since > 0, "queueSeconds": int64(0)}
+	result["permissions"] = access.partyPermissions
+	result["teamPolicy"] = a.teamPolicy()
+	result["screening"] = a.screening
 	if a.Since > 0 {
 		result["queueSeconds"] = now - a.Since
 	}
@@ -328,6 +415,20 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 		if m.ready && m.peers[0] == nil && m.seats[0].lostAt != 0 {
 			status["hostAway"] = true
 		}
+		// Only the simulation host needs final guest departures. A missing
+		// socket is recoverable until depart has actually retired its slot.
+		// Include this even on compact polls for an already known roster.
+		if m.ready && m.seats[0].ID == p.ID {
+			var departed []int
+			for i := 1; i < len(m.seats); i++ {
+				if m.seats[i].left {
+					departed = append(departed, i)
+				}
+			}
+			if len(departed) > 0 {
+				status["departed"] = departed
+			}
+		}
 		result["match"] = status
 		// The full-field roster is immutable. Only skip it for a client that
 		// already has this exact reservation. Hosting can change every poll.
@@ -335,10 +436,14 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 			return result
 		}
 		i := m.index(p.ID)
+		if m.seats[i].screening {
+			status["screening"] = true
+		}
 		seats := slices.Clone(m.seats)
 		for j := range seats {
 			if i != 0 && i != j {
 				seats[j].Proof = ""
+				seats[j].AutoSub = false
 			}
 		}
 		status["trace"], status["field"], status["setupSeconds"] = m.trace, m.field, 102+m.setupExtra
@@ -356,7 +461,9 @@ func (l *lobby) scoring(host, match string) (map[string]string, int) {
 	}
 	a := map[string]string{}
 	for _, v := range m.seats {
-		a[v.ID] = v.Skin
+		if !v.Observer {
+			a[v.ID] = v.Skin
+		}
 	}
 	field := m.field
 	if field == 0 {
@@ -372,8 +479,9 @@ func (l *lobby) presenters(uid, key string) []string {
 	defer l.Unlock()
 	var ids []string
 	if g := l.groups[uid]; g != nil {
+		own := g.squadOf(uid)
 		for _, m := range g.Members {
-			if m.ID != uid && m.Skin == key {
+			if !m.Observer && m.ID != uid && m.Skin == key && m.Squad == own {
 				ids = append(ids, m.ID)
 			}
 		}
@@ -430,6 +538,19 @@ func (l *lobby) depart(m *reservation, uid string) {
 		m.seats[i].left = true
 		if l.current[v.ID] == m {
 			delete(l.current, v.ID)
+			if a := l.groups[v.ID]; a != nil {
+				for i := range a.Members {
+					if a.Members[i].ID == v.ID {
+						a.Members[i].returned = true
+						break
+					}
+				}
+				// Keep displayed squads stable through partial departures.
+				if !l.playing(a) {
+					a.split = nil
+					a.rebalance()
+				}
+			}
 			l.game[v.ID] = l.server.sec()
 		}
 		if x := m.peers[i]; x != nil {
@@ -523,11 +644,13 @@ func (l *lobby) tick() {
 		seats, field := capacity(queue[0].Pool)
 		chosen := []*party{}
 		tail := []*party{}
-		count := 0
+		count, watchers := 0, 0
 		for _, a := range queue {
-			if a.Pool == queue[0].Pool && count+len(a.Members) <= seats {
+			playing, watching := a.counts()
+			if a.Pool == queue[0].Pool && count+playing <= seats && watchers+watching <= maxObservers {
 				chosen = append(chosen, a)
-				count += len(a.Members)
+				count += playing
+				watchers += watching
 			} else {
 				tail = append(tail, a)
 			}
@@ -543,12 +666,39 @@ func (l *lobby) tick() {
 		if field == fullField {
 			m.art = &manifestArt{}
 		}
-		for team, a := range chosen {
-			for _, v := range a.Members {
-				m.seats = append(m.seats, seat{player: v.player, Slot: len(m.seats), Team: team + 1, Skin: v.Skin, Proof: id(16), ticket: id(32)})
-				l.current[v.ID] = m
+		// Slots are transport addresses. A squad has a match-wide team
+		// number, while a party number only groups friends for spectating.
+		nextTeam := 1
+		teams := make([][fullField + 1]int, len(chosen))
+		for _, observers := range []bool{false, true} {
+			for pi, a := range chosen {
+				for _, v := range a.Members {
+					if v.Observer != observers {
+						continue
+					}
+					if !observers && teams[pi][v.Squad] == 0 {
+						teams[pi][v.Squad] = nextTeam
+						nextTeam++
+					}
+					slot := seat{player: v.player, Slot: len(m.seats), Team: teams[pi][v.Squad], Skin: v.Skin, Proof: id(16), ticket: id(32), Observer: observers}
+					if strings.HasPrefix(a.Pool, fullWire+"/") || strings.HasPrefix(a.Pool, "20/") {
+						slot.Party = pi + 1
+						slot.screening = a.screening
+						slot.AutoSub = v.Observer && v.AutoSub
+					}
+					m.seats = append(m.seats, slot)
+					l.current[v.ID] = m
+				}
+				if observers {
+					a.reset()
+					a.screening = false
+					a.split = nil
+					for i := range a.Members {
+						a.Members[i].returned = false
+						a.Members[i].AutoSub = false
+					}
+				}
 			}
-			a.reset()
 		}
 		// Cold clients must fetch and verify their whole cast before travel.
 		// Only increase the join budget for distinct custom art. A missing

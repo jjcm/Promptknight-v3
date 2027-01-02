@@ -615,7 +615,7 @@ void FUI::Compass(ANightFighter* Who)
     TArray<FPin,TInlineAllocator<4>> Pins;
     struct FLanding {Point Tip,Label; double Metres; int N; C Hue;};
     TArray<FLanding,TInlineAllocator<4>> Ground;
-    const auto* Owner=State.FindSeat(Book.PlayerId);
+    const auto* Owner=State.FindSeat(P.CombatId());
     const Point Foot(Who->GetActorLocation());
     auto Project=[&](FVector World,Point& Pixel)
     {
@@ -717,13 +717,13 @@ void FUI::Compass(ANightFighter* Who)
         const double HX=800+5.6*FMath::Clamp(Offset,-57.,57.);
         Pins.Add({HX,HX,Offset,V.Size()*.01,SignalIndex(Id),SignalColor(Id)});
     };
-    if(P.HasMark)Bearing(P.Mark,Book.PlayerId);
+    if(P.HasMark)Bearing(P.Mark,P.CombatId());
     int SquadRows=0;
     for(const auto& Seat:State.Roster)
     {
-        if(!State.Squad(Book.PlayerId,Seat.User))continue;
+        if(!State.Squad(P.CombatId(),Seat.User))continue;
         ++SquadRows;
-        if(Seat.User==Book.PlayerId)continue;
+        if(Seat.User==P.CombatId())continue;
         if(const auto* Mark=P.Signals.Find(Seat.User))Bearing(Mark->Spot,Seat.User);
     }
     // Preserve the actual bearings. Spread only the labels, keeping each
@@ -759,7 +759,7 @@ void FUI::Compass(ANightFighter* Who)
     {
         for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
         {
-            if(*It==Who || It->Bot || !It->Alive() || !State.Squad(Book.PlayerId,It->User))continue;
+            if(*It==Who || It->Bot || !It->Alive() || !State.Squad(P.CombatId(),It->User))continue;
             const FVector Root=It->GetActorLocation();
             Point Label;
             if(!Project(Root+FVector(0,0,It->Ride?112.:134.),Label))continue;
@@ -915,7 +915,7 @@ void FUI::Compass(ANightFighter* Who)
     for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
     {
         if(It->Gun==NightRules::Sniper)LensStar(**It);
-        const bool Mine=!P.Watching && !It->PursuedBy.IsEmpty() && It->PursuedBy==Book.PlayerId;
+        const bool Mine=!P.Watching && !It->PursuedBy.IsEmpty() && It->PursuedBy==P.CombatId();
         if((!Mine && !It->IsGuard()) || !It->Standing())continue;
         const auto Head=It->GetActorLocation()+FVector(0,0,108);
         const double Dist=FVector::Dist(Head,Who->GetActorLocation());
@@ -945,7 +945,7 @@ void FUI::Compass(ANightFighter* Who)
     // Keep the marker attached to the actual floor even inside a tower.
     for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
     {
-        if(!It->ForSquad(Book.PlayerId))continue;
+        if(!It->ForSquad(P.CombatId()))continue;
         Point Tip;
         const FVector At=It->Position();
         if(!Project(At+FVector(0,0,33),Tip) || Tip.X<L+70 || Tip.X>R-70 || Tip.Y<Y0+124 || Tip.Y>Y1+45)continue;
@@ -1057,7 +1057,7 @@ void FUI::InGame()
         if(Kick>.04)Arc(800,450,Radius-(12.-5.*Kick)*Size,Tint(Core,Kick*Alpha),A-.01*Size,A+.01*Size,2.8*Size);
     }
     Vitals(Who);
-    if(!Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);
+    if(!P.Watching && !Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);
     MapPanel(Who,false);
     Compass(Who);
     if(P.DisplayOptions.Current.Counter)
@@ -1071,11 +1071,11 @@ void FUI::InGame()
         }
     }
     auto X=HudLeft()+41,Y=Y0+47;
-    const FNightSeat* MySeat=State.FindSeat(Book.PlayerId);
+    const FNightSeat* MySeat=State.FindSeat(P.CombatId());
     if(MySeat && MySeat->Team && State.Roster.ContainsByPredicate([&](const auto& Seat)
-        {return Seat.User!=Book.PlayerId && Seat.Team==MySeat->Team;}))
+        {return Seat.User!=P.CombatId() && Seat.Team==MySeat->Team;}))
     {
-        // Keep stable party order and match the color numbers used on pings.
+        // Keep stable squad order and match the color numbers used on pings.
         // An eliminated pawn stays in the list while spectating or waiting
         // for an ambulance. Do not substitute the spectated player's squad.
         int Slot=0;
@@ -1087,7 +1087,7 @@ void FUI::InGame()
                 if(!It->Bot && It->User==Seat.User){Mate=*It;break;}
             const bool Dead=Mate && !Mate->Alive();
             const bool Down=Mate && Mate->Downed && !Dead;
-            const bool Me=Seat.User==Book.PlayerId;
+            const bool Me=Seat.User==P.CombatId();
             const C Muted=Hue(0x969fac);
             const C Tone=Dead?Muted:Down?Red:SignalColor(Seat.User);
             const double Top=Y0+23.+Slot*58.;
@@ -1168,9 +1168,27 @@ void FUI::InGame()
     }
     if(P.Watching)
     {
-        Box(511,Y1-132,578,93,Tint(Night,.84),16);
-        Text(TEXT("WATCHING   /   ")+Who->Alias.ToUpper(),800,Y1-102,27,Sea,Tall,Center,519);
-        Text(P.SquadWatching?TEXT("A / D   or   ← / →   Switch player        Esc   Leave match"):TEXT("A / D   or   ← / →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
+        const bool Leave=P.SquadWatching || (P.Service && P.Service->Observing());
+        const bool Friend=P.Service && P.Service->Seats.IsValidIndex(P.Service->Slot) &&
+            P.Service->Seats.ContainsByPredicate([&](const auto& Member)
+            {
+                return Member.Id==Who->User && Member.Party==P.Service->Seats[P.Service->Slot].Party;
+            });
+        Box(559,Y1-132,482,93,Tint(Night,.90),16);
+        const float Seconds=P.VacancyUntil-NightRules::Now(P.GetWorld());
+        if(!P.Vacancy.IsEmpty() && Seconds>0 && P.Service && P.Service->Observing())
+        {
+            Box(559,Y1-204,482,62,Tint(Night,.95),14);
+            Key(TEXT("E"),599,Y1-174,36,33);
+            Text(TEXT("Take over ")+P.VacantName,635,Y1-174,20,Paper,Bold,Left,327);
+            Text(FString::Printf(TEXT("%ds"),FMath::CeilToInt(Seconds)),1013,Y1-174,22,Sun,Bold,Right);
+        }
+        const bool Screening=P.ScreeningOpponent();
+        Text((Screening?TEXT("SCREENING   /   "):Friend && !P.SquadWatching?TEXT("PARTY   /   "):TEXT("WATCHING   /   "))+Who->Alias.ToUpper(),
+             800,Y1-102,27,Sea,Tall,Center,453);
+        Text(Screening?TEXT("A / D   Switch player     •     Pings disabled"):
+             Leave?TEXT("A / D   Switch player        Esc   Leave match"):TEXT("A / D   Switch player        Esc   Results"),
+             800,Y1-65,19,Paper,Bold,Center,453);
         return;
     }
     if(Who->Downed)
@@ -1301,7 +1319,7 @@ void FUI::InGame()
         const bool Can=Mate && !Seconds && (!Van->Active() || Holding);
         bool MissingToken=false;
         if(!Mate)for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
-            if(It->ForSquad(Book.PlayerId)){MissingToken=true;break;}
+            if(It->ForSquad(P.CombatId())){MissingToken=true;break;}
         const float Portion=Van->Progress();
         Cut(865,477,336,94,Tint(Night,.92),10,11);
         if(Can)Key(TEXT("E"),905,519,40,40);
@@ -1535,7 +1553,8 @@ void FUI::Result()
     if(P.ShowReport && !P.ReportRows.IsEmpty()){MatchReport();return;}
     const bool Solo=P.GetNetMode()==NM_Standalone;
     const auto* Look=Book.Find(P.ReviewKey);
-    const bool Kept=Won || (Look && Look->Kept());
+    const bool Sub=!P.PlayingFor.IsEmpty();
+    const bool Kept=Sub || Won || (Look && Look->Kept());
     const bool CanLeave=Solo || !P.IsHost() || End || P.CanLeaveEarly();
     const C HueA=Won?Sun:Sea;
     Fade(L,Y0,930.-L,Y1-Y0,Hue(0x11122e,.96),Hue(0x0c1738,0),true);
@@ -1572,15 +1591,15 @@ void FUI::Result()
         else Vortex(*this,P.ReviewKey,X+67,526,2.44);
     }
     else Portrait(P.ReviewKey,X+14,473,105);
-    const bool Milestone=Won && Look && (Look->Victories==1 || Look->Victories==3 || Look->Victories==10);
+    const bool Milestone=!Sub && Won && Look && (Look->Victories==1 || Look->Victories==3 || Look->Victories==10);
     const auto Tone=Kept && Look?Crests::Tone(Look->Trim()):Sea;
-    Sign(Kept?Crown:Retired?Close:Shuffle,X+162,499,29,Tone);
+    Sign(Sub?People:Kept?Crown:Retired?Close:Shuffle,X+162,499,29,Tone);
     if(Milestone)
         Text(Crests::Name(Look->Trim()).ToUpper()+TEXT(" CREST EARNED"),
              X+286,Y+227,21,Tone,Tall,Left,251,1.5);
-    const FString Caption=Look?Look->ResultCaption(Won):Won?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
+    const FString Caption=Sub?TEXT("SUBSTITUTE"):Look?Look->ResultCaption(Won):Won?TEXT("YOURS TO KEEP"):TEXT("IN THE BLENDER");
     Text(Caption,X+187,499,25,Tone,Tall,Left,285);
-    Text(Book.Title(P.ReviewKey),X+149,549,38,Paper,Bold,Left,303);
+    Text(Sub?TEXT("Locker unchanged"):Book.Title(P.ReviewKey),X+149,549,Sub?26:38,Paper,Bold,Left,303);
     if(End&&!Won)
     {
         Box(R-444,Y0+37,397,77,Tint(Night,.83),14);
@@ -1588,7 +1607,7 @@ void FUI::Result()
         Text(State.ChampionName+TEXT(" wins"),R-354,Y0+74,24,Paper,Bold,Left,283);
     }
     if(Squad)SquadLineup();
-    if(!P.RecoveredSkin.IsEmpty())
+    if(!Sub && !P.RecoveredSkin.IsEmpty())
     {
         const double GiftX=Squad?X:X+454,GiftY=Squad?805.:615.;
         Box(GiftX,GiftY,297,55,Tint(Night,.88),12);

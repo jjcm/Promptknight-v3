@@ -12,9 +12,81 @@ A player's name links to `/players/{username}`. The public profile and `GET /v1/
 
 The [skin leaderboard](https://promptknight.fun/leaderboard?view=skins) ranks skins by wins divided by appearances, breaking ties in favor of more matches. Each player's result counts once, even when two players use the same skin in one match. The board includes the original cast and played, finished skins kept or returned to the Blender. `GET /v1/leaderboard/skins` supports the same mode, period and page filters, a title fragment in `q` and an optional `min=5` for five or more appearances. Generated portraits are served through a separate route that rechecks public eligibility.
 
+## Parties, squads and spectators
+
+A **party** is an invitation group of up to 100 players and eight observers that enters a match together. A **squad** is a combat team of one to four players. Which squad you play on, whether you play at all, and what you can do in the party are independent.
+
+### Party authority
+
+| Operation | Host | Moderator | Member |
+| --- | --- | --- | --- |
+| Invite a friend, leave, cancel search | Yes | Yes | Yes |
+| Join a squad or observe in an open party | Yes | Yes | Yes |
+| Volunteer for automatic substitution on your own squad | Observers only | Observers only | Observers only |
+| Choose own seat in a managed party | Yes | Yes | No |
+| Open or lock squads, auto group, shuffle or balance | Yes | Yes | No |
+| Allow early viewing across party squads for the next match | Yes | Yes | No |
+| Move someone, send them to observers or kick them | Any other member | Ordinary members only | No |
+| Grant or revoke moderator | Yes | No | No |
+| Start matchmaking, including **Start anyway** | Yes | No | No |
+
+Every party starts open. Its first member is host. When the host leaves, the longest-standing remaining member succeeds them. Moderator status lasts for that membership only. A removed player needs a new invitation to return. A new group formed after a wipe starts open with its own host. The first player listed in each squad chooses its drop. The first playing seat runs the simulation. Neither job confers any party authority. The host can observe while a moderator plays on the opposing team.
+
+The numbered frame around a portrait identifies its squad. The glyph on the left is a crown for the host, a shield for a moderator, a pupil for a player or an eye for an observer. A host or moderator who watches also has an eye on their portrait. Open **•••** beside a name for that person’s actions. Kicking requires confirmation. Friendship belongs to the two accounts. Sending or accepting a friend request requires no special party role. Removing someone from a party leaves their friend connections intact.
+
+The server computes `permissions` for the viewer and `role`, `canPromote`, `canDemote`, `canMove` and `canKick` for each row in a private social snapshot. Missing grants mean no permission. The `leader` field is the party host ID. Both UIs consume these decisions. Every operation recomputes authority under the lobby lock, including after a skill lookup. No grants come from the client. Invitations, role changes and formation controls are unavailable while searching or while anyone remains in the match. A returning member can wait, leave or split off. Live reservations stay fixed.
+
+### Party operations
+
+`POST /v1/party?game=1&wire=21` accepts the following actions alongside invitations, ready checks and queue actions. The account website uses the same service without a game heartbeat.
+
+| Action | Input | Effect |
+| --- | --- | --- |
+| `force` | Selected `skin`, as for `queue` | Start the usual search with unready members. Requires the game client and host permission. |
+| `policy` | `mode` of `open` or `managed` | Change who can move themselves. Existing teams stay put. |
+| `screening` | `mode` of `on` or `off` | Allow or disable early party viewing for the next match. A change clears ready checks. |
+| `promote`, `demote` | `username` | Grant or revoke moderation. |
+| `kick` | `username` | Remove another membership. No ban. |
+| `join`, `assign` | `squad` from 1 to 100, plus `username` for assign | Move yourself or another person. An unused number creates a squad. |
+| `observe`, `bench` | `squad`, plus `username` for bench | Watch a squad with at least one other player, or move someone to watch it. Omitting the number on first assignment picks an occupied squad. |
+| `autosub` | `squad` and `mode` of `on` or `off` | Set your own automatic substitution preference for this squad for the next reservation. Available even when squads are locked. |
+| `arrange` | `mode` of `auto`, `shuffle` or `balance` | Regroup all players, including host and moderators. Preserve observers. Auto spreads players by join order. Shuffle randomizes order. Balance sorts recent form and reverses direction on each pass. |
+| `split` | Returned from a still-live match | Start or join a new party with other volunteers. Queuing or accepting an outside invitation closes that group to later volunteers. |
+
+**Ready checks.** The normal `queue` action still checks every guest’s ready flag. When the party has unready players or observers, only the party host can receive `permissions.forceStart`. The host sees who is waiting and can choose **Start anyway**. Unready members must have reported `available=1` from the current game launch in the last 20 seconds. The game reports this in the menu once the selected skin has synced. Website presence alone is insufficient. The service checks skin eligibility again, then rechecks the party, selections, version and availability under the lobby lock. A forced search leaves guests’ ready flags alone and follows the same seat limits, matchmaking and cancellation rules.
+
+Auto updates when membership changes. Manual choices and one-time arrangements persist until another choice. To stay together, join the same squad. The host or a moderator can regroup all players. Explicit moves, regrouping and departures clear ready checks. When someone joins, existing players who change squads lose their ready flag. Changing open or managed placement or a membership role preserves readiness. Skill uses the latest 20 recorded rounds across modes. For each, add up to eight eliminations and (100 − placement) / 100, then average with five prior rounds worth one point each. The estimate stays on the server. It has no effect on public matchmaking.
+
+A reservation freezes match membership and player or observer seats. The party number groups social contacts within that match. The team number is unique across the match and governs combat. The first playing seat hosts the simulation, even when the party host observes. Player slots precede observers. Each observer follows an occupied squad. If it empties in the lobby, the service attaches the observer to another occupied squad and clears their consent. The wire team identifies the squad even for singletons and observers. In Unreal, the watch side preserves that number while observers have no combat team and solo fighters use solo rules. A party and a squad can be separate audiences for future chat. No chat channels are created here.
+
+**Death view.** Until the squad result arrives, an eliminated player can cycle only through surviving teammates. A missing pawn never counts as a wipe. A party host or moderator can explicitly enable screening before matchmaking. This adds living players from other squads in the same party to the cycle. The initial camera still prefers a teammate. Pings are disabled while screening a party opponent. Chat, scoring, revives and team information retain their usual boundaries. Once the squad is wiped, normal spectating starts with surviving party members. Observers start with the same camera restrictions as eliminated members of their assigned squad. The host sends the squad-out event when the last member falls. Observers cannot send pings.
+
+The service sends `permissions.screening` and the pending `screening` choice to the lobby. A change clears ready flags. At reservation, the lobby consumes the choice, freezes it for that party alone and sends `match.screening` on full snapshots. An absent flag means off. Splitting or editing another party has no effect on live seats. Match clients enforce target selection and ping controls on the normal camera and input paths. This does not prevent sharing information in external calls.
+
+**Substitution.** On a live human departure during deployment or battle, the simulation host checks for connected observers of the original squad. An observer who enabled **Auto sub** gets control immediately, in reservation order if several volunteered. Otherwise those observers have six server seconds to press **E**. The first valid request takes possession. Screening never extends eligibility. The unattended fighter remains vulnerable, stops firing and keeps their equipment. Death, timeout or losing all candidates ends the offer. Without candidates, departure resolves immediately. This cannot revive an eliminated player.
+
+For a dropped connection, the relay allows 20 seconds to reconnect before it marks a seat as departed. The simulation host learns about final departures on its next lobby poll, including polls that skip an unchanged roster. The host closes the corresponding guest connection and runs the usual departure logic. This keeps a short network interruption from opening a substitution offer. Transport seats stay fixed even while an observer controls someone else's character.
+
+Automatic consent clears on a change of squad, a return to playing or a reservation. The service sends the reserved flag only to its owner and the simulation host. The original combat seat keeps its identity, trial and result. The substitute gets no separate score or locker change. A simulation host who leaves play must still serve the match. Losing the host process ends the session.
+
+The lobby admits a party only when player and observer seats both fit. Legacy game clients keep their four-person limit and separate queues. The game host still has to serve live guests. Screening is a camera policy. The simulation host remains trusted and external voice calls are outside the game.
+
+### Local playtest
+
+Run `.venv/bin/python -Bu Server/ops/playtest.py large_party_01 --loopback --large-party --timeout 240` with a fresh tag and a built Development editor. Seven temporary accounts share a private relay. One observes, two trios drop separately, one trio is eliminated, and two guests return to queue together. The test exercises promotion through the host menu, a friend request and a squad lock by the new moderator, squad-only drop markers, spectating, the 100-fighter field, fresh roles on split and unchanged observer stats. It stops after confirming the new search. Run again with a new tag and `--screening` for the moderator opt-in. Before the wipe, the eliminated client cycles in both directions through two teammates by default, or five party players with screening. Both runs also check after the wipe. Add `--force-start` to either run to leave the moderator and simulation host unready. The observing party host uses **Start anyway**. The rehearsal checks their ready flags and selected skins. Add `--substitution manual`, `--substitution auto` or `--substitution expire` to exercise the **E** prompt, advance consent or timeout. Each verifies the observer’s camera set before and after the wipe. For the full service limit, TestPartySeatsAndObservers uses 108 real local relay connections without running 108 copies of Unreal.
+
+To test a crash under contention, use a new tag for each run and choose `auto`, `manual` or `expire`.
+
+```sh
+.venv/bin/python -Bu Server/ops/playtest.py contested_01 --loopback --large-party --timeout 260 \
+  --substitution manual --contested --abrupt --lag-ms 150
+```
+
+Two observers on the departing fighter’s squad compete for one seat. A third watches from the opposite squad. Add `--screening` to allow cross-squad viewing while keeping substitution squad-only. The harness kills only the designated local editor child after deployment. It checks the original fighter’s score, the observer accounts, the number of controllers and the substitute’s map ping. The lag setting adds packet delay in each direction on every guest. Measured round trips also include simulation and replication time. To test recovery before the handoff, add `--interrupt-relay`. The service cuts the host and first guest connections in turn and the harness checks that both return to their own seats.
+
 ## Canceling a party search
 
-The leader can cancel a search and start another without asking everyone to ready up again. Teammates keep their selected skin and ready status. The leader can switch skins. A teammate who cancels their own ready status must ready up again. Changing the party roster still clears readiness, and a new search checks online status and game compatibility again.
+The host can cancel a search and start another without asking everyone to ready up again. Teammates keep their selected skin and ready status. The host can switch skins. If a teammate withdraws readiness, the host can wait for them or use **Start anyway** when available. A new search checks online status and game compatibility again.
 
 ## One trial per match
 
@@ -55,10 +127,12 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-Deploy the lobby with wire 19 support before rolling out the headwaters and throwable supplies client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
+Deploy the lobby with wire 21 support before rolling out the large-party client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
 
 | Client | Lobby wire | Unreal handshake | Compatibility boundary |
 | --- | --- | --- | --- |
+| Squad observers | 21 | `0.9.0-island.7` | Squad-linked observers, screening, voluntary substitution and departure RPCs |
+| Large parties | 20 | `0.9.0-island.6` | Separate combat squads, social grouping and observer roles |
 | Headwaters and throwable supplies | 19 | `0.9.0-island.5` | Terrain and harvest layout, throw input and projectiles |
 | Optical sights with waterways | 18 | `0.9.0-island.4` | Trigger input and optical launch geometry |
 | Waterways | 17 | `0.9.0-island.3` | Riverbank tree collision and damage indices |

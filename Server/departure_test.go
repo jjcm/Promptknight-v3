@@ -72,7 +72,7 @@ func TestRetiringHostKeepsGuests(t *testing.T) {
 				t.Fatal("missing room")
 			}
 			call := func(i int, op string, wantOK bool) {
-				err := a.lobby.action(room.seats[i].player, player{}, op, "", room.id, false, "", "5")
+				err := a.lobby.action(room.seats[i].player, player{}, op, "", room.id, false, "", "5", formation{})
 				if (err == "") != wantOK {
 					t.Fatalf("seat %d %s returned %q", i, op, err)
 				}

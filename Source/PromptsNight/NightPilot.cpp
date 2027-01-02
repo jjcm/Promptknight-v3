@@ -138,6 +138,8 @@ void ANightPilot::PawnLeavingGame()
     {
         NightDiagnostics::Event("departing pawn",Host->Match->Alive,Body->Place);
         if(ActiveRound)Host->Leave(this);
+        // The island may have detached the pawn or passed it to another pilot.
+        if(GetPawn()!=Body)return;
         if(IsValid(Body) && !Body->Alive())
         {
             Body->Pilot=nullptr;
@@ -288,7 +290,8 @@ void ANightPilot::PlayerTick(float Dt)
             if(It->User==Book->PlayerId)Arrival=*It;
             if(It->InFormation())++InFormation;
         }
-        if(InFormation==Match->Field && PreparedCount==Match->Field && Arrival.IsValid() && !Match->EventSurfaces &&
+        if(InFormation==Match->Field && PreparedCount==Match->Field &&
+           (Arrival.IsValid() || (Service && Service->Observing())) && !Match->EventSurfaces &&
            Match->Island && Match->Island->Ready() && Match->Island->Open)
             ++WarmFrames;
         else WarmFrames=0;
@@ -329,7 +332,8 @@ void ANightPilot::PlayerTick(float Dt)
     if(Screen==ENightScreen::Field || Screen==ENightScreen::Result)
     {
         auto* Current=Fighter();
-        if((Position>1 || SquadWatching) && Current && Current->DownTime()>1.4f &&
+        if(((Watching && Service && Service->Observing()) ||
+            ((Position>1 || SquadWatching) && Current && Current->DownTime()>1.4f)) &&
            (!Spectating.IsValid() || !(Spectating->Alive() || Spectating->Winner)))Watch(1);
         if(Match->Phase==ENightPhase::Results && Position!=1 && !ShowingBurst() && Match->ChampionPawn())
             Spectating=Match->ChampionPawn();
@@ -374,7 +378,7 @@ bool ANightPilot::InBattle() const
 bool ANightPilot::SquadResults() const
 {
     return Screen==ENightScreen::Result && !Watching && !ShowingBurst() &&
-           ReportRows.Num()>1 && ReportRows.Num()<=NightRules::PartySize;
+           ReportRows.Num()>1 && ReportRows.Num()<=NightRules::SquadSize;
 }
 bool ANightPilot::CanTravel() const
 {
@@ -426,18 +430,60 @@ void ANightPilot::LookAt(ANightFighter* To)
             FVector::DistSquared(It->GetActorLocation(),To->GetActorLocation())<FMath::Square(ANightChest::ArtWakeRange))
             It->PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
 }
+const FString& ANightPilot::CombatId() const
+{
+    if(!PlayingFor.IsEmpty())return PlayingFor;
+    return Book?Book->PlayerId:User;
+}
+
+bool ANightPilot::ScreeningOpponent() const
+{
+    if(!SquadWatching || !Spectating.IsValid())return false;
+    const auto* State=StateOfPlay();
+    if(Service && Service->Observing())
+    {
+        const int Side=Service->Seats[Service->Slot].Side;
+        return !Service->Seats.ContainsByPredicate([&](const auto& S){return !S.Observer && S.Side==Side && S.Id==Spectating->User;});
+    }
+    return !State || !Book || !State->Squad(CombatId(),Spectating->User);
+}
+
 void ANightPilot::Watch(int By)
 {
-    if(Position==0 && !SquadWatching)return;
+    if(Position==0 && !SquadWatching && !(Service && Service->Observing()))return;
+    // Only the server's squad result ends the restriction. Missing pawns
+    // during replication or an ambulance return never imply a wipe.
+    const auto* State=StateOfPlay();
+    TSet<FString> Friends,Mates;
+    const bool ObserverView=Service && Service->Observing();
+    if(Service && Service->Matched() && Service->Seats.IsValidIndex(Service->Slot))
+        for(const auto& Seat:Service->Seats)
+            if(!Seat.Observer && Seat.Party==Service->Seats[Service->Slot].Party)
+            {
+                Friends.Add(Seat.Id);
+                if(ObserverView && SquadWatching && Seat.Side==Service->Seats[Service->Slot].Side)Mates.Add(Seat.Id);
+            }
+    const bool Screening=SquadWatching && Service && Service->MatchScreening;
     TArray<ANightFighter*> Live;
     for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
         if(It->Alive() || It->Winner)
         {
-            if(SquadWatching && (!StateOfPlay() || !StateOfPlay()->Squad(Book->PlayerId,It->User)))continue;
+            if(SquadWatching)
+            {
+                if(!State || !Book || It->User==CombatId())continue;
+                if(!ObserverView && State->Squad(CombatId(),It->User))Mates.Add(It->User);
+                if(!Mates.Contains(It->User) && !(Screening && Friends.Contains(It->User)))continue;
+            }
             Live.Add(*It);
         }
     if(Live.IsEmpty()){Spectating.Reset();return;}
-    Live.Sort([](const ANightFighter& A,const ANightFighter& B){return A.User<B.User;});
+    Live.Sort([&](const ANightFighter& A,const ANightFighter& B)
+    {
+        if(Mates.Contains(A.User)!=Mates.Contains(B.User))return Mates.Contains(A.User);
+        if(Friends.Contains(A.User)!=Friends.Contains(B.User))return Friends.Contains(A.User);
+        if(A.Bot!=B.Bot)return !A.Bot;
+        return A.User<B.User;
+    });
     int I=Live.Find(Viewing());
     if(I<0)I=By<0?0:-1;
     Spectating=Live[(I+By+Live.Num())%Live.Num()];
@@ -488,6 +534,18 @@ void ANightPilot::UpdateStage(float Dt)
 void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FString& Key,int32 Field)
 {
     const auto* State=StateOfPlay();
+    if(Service && Service->Observing())
+    {
+        MatchTicket=Ticket;
+        FieldSize=Field;
+        Position=0;
+        Watching=SquadWatching=true;
+        Vacancy.Reset();
+        Spectating.Reset();
+        Menu(ENightScreen::Field);
+        Watch(1);
+        return;
+    }
     const bool Tour=State && State->Practice && GetNetMode()==NM_Standalone && Field==1;
     if(!Book || (!Tour && !Book->Reserve(Ticket,Key,Field,GetNetMode()!=NM_Standalone)))
     {
@@ -530,7 +588,7 @@ void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FStrin
 bool ANightPilot::CanLeaveEarly() const
 {
     auto* State=StateOfPlay();
-    return GetNetMode()!=NM_Standalone && InBattle() && (Position>1 || SquadWatching) &&
+    return GetNetMode()!=NM_Standalone && InBattle() && (Position>1 || SquadWatching) && !(Service && Service->Observing()) &&
         !MatchTicket.IsEmpty() && State && State->Match==MatchTicket && State->Phase==ENightPhase::Battle;
 }
 void ANightPilot::RequestRetirement()
@@ -567,7 +625,8 @@ void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
     SquadWatching=Watching=true;
     MiniHeld=InputMap=false;
     Blur();
-    Toast(TEXT("Your squad is still in. Stay to share the result."),5.f);
+    Toast(Service && Service->MatchScreening?TEXT("Screening on. A / D cycles through your party."):
+          TEXT("Your squad is still in. Stay to share the result."),5.f);
 }
 void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds,const FString& Recovered)
 {
@@ -587,8 +646,11 @@ void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,
     FieldSize=Field;
     Eliminations=Takedowns;
     BlendStarted=-1;
-    RecoveredSkin=Recovered;
-    Book->Resolve(Ticket,Place,Field,Takedowns,Recovered);
+    if(PlayingFor.IsEmpty())
+    {
+        RecoveredSkin=Recovered;
+        Book->Resolve(Ticket,Place,Field,Takedowns,Recovered);
+    }
     if(Service && Service->Matched() && !IsHost())ServerAckResult(Ticket);
     Menu(ENightScreen::Result);
     UE_LOG(LogTemp,Display,TEXT("Night result #%d of %d, %d tags. Wins %d Blender %d."),Place,Field,Takedowns,Book->Wins(),Book->Pool().Num());
@@ -601,6 +663,7 @@ void ANightPilot::ServerAckResult_Implementation(const FString& Ticket)
 void ANightPilot::ClientResetField_Implementation()
 {
     NeedLobby=true;
+    PlayingFor.Reset();Vacancy.Reset();
     Spectating.Reset();
     Watching=SquadWatching=LeavingEarly=HostingOnly=false;
     ClearSignals();
