@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "ProceduralMeshComponent.h"
 #if PLATFORM_LINUX
 #include "RHI.h"
 #include "HAL/IConsoleManager.h"
@@ -718,5 +719,5 @@ void ANightPilot::UpdateHiddenComponents(const FVector& Location,TSet<FPrimitive
     TInlineComponentArray<UPrimitiveComponent*> Parts;
     Target->GetComponents(Parts);
     for(auto* Component:Parts)
-        if(Component && Component->IsRegistered())Hidden.Add(Component->GetPrimitiveSceneId());
+        if(Component && Component!=Target->SightGun && Component->IsRegistered())Hidden.Add(Component->GetPrimitiveSceneId());
 }

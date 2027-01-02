@@ -12,7 +12,7 @@ namespace NightBoom
 FVector Dolly(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Prior,FVector Goal,double Dt);
 FVector KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye);
 FVector EaseContact(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,
-    FVector Previous,FVector Solved,double Dt,double ZoomChange);
+    FVector Previous,FVector Solved,double Dt,double ZoomChange,double Turn);
 double Chassis(const ANightFighter& Hero,FVector Top,FVector Arm,FRotator Look,const FNightView& Plan,
     double Ads,FVector& Shift,double& CabArm);
 
@@ -142,6 +142,21 @@ inline FVector Position(const ANightFighter& Hero,FRotator R,const FNightView& P
                 (1.-Traverse*FMath::SmoothStep(0.,.95,Ads));
         }
     }
+    // A nearby building can be entirely in front of us. Keep the
+    // ordinary firing line until the actual shoulder path needs room.
+    // The eye still has all three hard sweeps below, including the
+    // diagonal. Keep the traversal solver in charge during a climb.
+    const double NearbyWall=Tuck;
+    const double Combat=Limit.Adaptive && !Hero.Gliding && !Hero.UsingTool()?
+        1.-FMath::SmoothStep(0.,.6,FMath::Max(double(Hero.ReachView),Duck)):0.;
+    if(Combat>0. && Tuck>0.)
+    {
+        const FVector Arm=Across-R.Vector()*Plan.Arm;
+        const double Side=Reach(Top,Across,44.,5);
+        const double Back=Reach(Top,Arm,55.,6);
+        const double Pressure=1.-FMath::SmoothStep(.18,1.,FMath::Min(Side,Back));
+        Tuck*=1.-Combat*(1.-Pressure);
+    }
     // Keep the same shoulder as we cross the rail. The distance
     // measured at eye level can grow and shrink by a storey here.
     const double Wall=Tuck;
@@ -195,7 +210,8 @@ inline FVector Position(const ANightFighter& Hero,FRotator R,const FNightView& P
     // alone must not shift the aim line on a passing slide.
     const double Hall=Wall*Door*(1.-Skid)*(1.-FMath::SmoothStep(.01,.20,Ads));
     const double Center=FMath::Lerp(Limit.Center,(Ears || Long)?1.35:1.17,Hall);
-    const double Width=FMath::Lerp(Limit.Width-Extra*(1.-FMath::SmoothStep(.58,.975,Tuck)),Center,Door);
+    const double Fold=FMath::Lerp(Limit.Width-Extra*(1.-FMath::SmoothStep(.58,.975,Tuck)),Center,Door);
+    const double Width=FMath::Lerp(Fold,.62,Combat*Wall);
     // A floating or low-slung head can sit well below the high point
     // of its shell. Spend less vertical clearance inside a stairwell.
     const bool Low=Door>0. && Hero.Body && Hero.Body->Rig &&
@@ -293,7 +309,10 @@ inline FVector Position(const ANightFighter& Hero,FRotator R,const FNightView& P
     // keep its extra cushion inside the radius of the player here.
     const double Trunk=Limit.Adaptive?FMath::SmoothStep(.06,.51,Brush)*(1.-FMath::Max(Wall,Duck))*(1.-Ads):0.;
     const double Buffer=FMath::Lerp(Cushion,FMath::Min(55.,Cushion*.60),Open);
-    const double Shell=FMath::Lerp(FMath::Lerp(Buffer,FMath::Min(SkinRadius,Buffer),Trunk),18.,Cab);
+    // A metre-wide cushion catches the opposite jamb and collapses
+    // the camera even when the entire lens is clear. Tighten it indoors.
+    const double Guarded=FMath::Lerp(Buffer,FMath::Min(Buffer,42.),Combat*NearbyWall);
+    const double Shell=FMath::Lerp(FMath::Lerp(Guarded,FMath::Min(SkinRadius,Guarded),Trunk),18.,Cab);
     // A downward look can run almost parallel to a hillside. In that
     // case a few centimetres of crouch can remove metres of boom in a
     // single frame. Follow rising land behind the shoulder, then sweep

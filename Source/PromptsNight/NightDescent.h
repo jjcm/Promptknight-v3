@@ -41,7 +41,10 @@ struct FNightDescent
     {
         // Slide across to clear other chests and staircases. Maintain a
         // gravity curve vertically, including when the landing is offset.
-        FVector P=FMath::Lerp(FVector(From),FVector(To),T*T*(3.-2.*T));
+        // An impulse separates the silhouettes immediately. Ordinary
+        // support collapses still accelerate smoothly from rest.
+        const double Travel=Toss?T*(2.-T):T*T*(3.-2.*T);
+        FVector P=FMath::Lerp(FVector(From),FVector(To),Travel);
         P.Z=FMath::Lerp(From.Z,To.Z,T*T)+Launch*Duration*T*(1.-T);
         return P;
     }

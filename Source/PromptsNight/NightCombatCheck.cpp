@@ -1,5 +1,6 @@
 #include "NightCombatCheck.h"
 #if !UE_BUILD_SHIPPING
+#include "ProceduralMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -60,6 +61,177 @@ namespace
             UE_LOG(LogTemp,Error,TEXT("Combat check failed. %s"),Error);
             FPlatformMisc::RequestExitWithStatus(false,21);
             return false;
+        }
+
+        // Use actual manual drops, the live local view and E. Run at 60 Hz.
+        bool ClosePlay(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TFunctionRef<void(const TCHAR*)> Capture)
+        {
+            using namespace NightRules;
+            auto* Mode=Pilot.GetWorld()->GetAuthGameMode<ANightMode>();
+            if(!Frame)
+            {
+                Pilot.SetViewTarget(&Hero);
+                Hero.GetCharacterMovement()->StopMovementImmediately();
+                Hero.Gun=Pistol;
+                Hero.Mallet=false;
+                Pilot.SetControlRotation(FRotator(-26.,0.,0.));
+                for(auto& S:Hero.Gear){S.Equipped=true;S.Variant=0;S.Tier=S.Type%4;}
+            }
+            if(Frame>=20 && Frame<=80 && Frame%20==0)
+            {
+                const int Before=Mode->Items.Num();
+                Hero.DropHeld(Frame/20,false,true);
+                if(Mode->Items.Num()!=Before+1)return Fail(TEXT("drop"));
+                Loot.Add(Mode->Items.Last().Get());
+            }
+            if(Frame==121)
+            {
+                double Gap=1.e5;
+                for(int I=0;I<Loot.Num();++I)for(int J=0;J<I;++J)
+                    Gap=FMath::Min(Gap,FVector::Dist2D(Loot[I]->GetActorLocation(),Loot[J]->GetActorLocation()));
+                UE_LOG(LogTemp,Display,TEXT("Close play drop gap %.1f cm"),Gap);
+                if(Gap<78.)return Fail(TEXT("stacked weapons"));
+                Capture(TEXT("Drops"));
+            }
+            if(Frame>=130 && Frame<250)
+            {
+                const int Index=(Frame-130)/30;
+                auto* TargetGun=Loot[Index].Get();
+                const FVector To=TargetGun->GetActorLocation()+FVector(0,0,50);
+                FVector Eye;
+                FRotator Face;
+                Pilot.GetPlayerViewPoint(Eye,Face);
+                const auto Want=(To-Eye).Rotation();
+                const auto Aim=Hero.Sight()+(Want-Face).GetNormalized()*1.65;
+                Pilot.SetControlRotation(Aim);
+                if((Frame-130)%30==29)
+                {
+                    const auto* Chosen=FNightUse(Hero).Item;
+                    UE_LOG(LogTemp,Display,TEXT("Close play focus gun=%d chosen=%d angle=%.3f"),TargetGun->Kind,
+                        Chosen?Chosen->Kind:-1,double((Want.Vector()-Face.Vector()).Size()*180./PI));
+                    Capture(*FString::Printf(TEXT("Pick%d"),Index));
+                    if(Chosen!=TargetGun || FNightUse(Hero,TargetGun).Item!=TargetGun ||
+                        FVector::DotProduct(Want.Vector(),Face.Vector())<.999)return Fail(TEXT("focus"));
+                    if(Hero.ClosestSupply(10.f,true,TargetGun))return Fail(TEXT("pickup beyond reach"));
+                }
+            }
+            if(Frame==250)
+            {
+                // Simulate another drop at the player's feet. The local
+                // prompt and E must agree even when pure proximity differs.
+                auto* Near=Loot[0].Get();
+                Near->SetActorLocation(Hero.GetActorLocation()+FVector(11.,0.,-94.));
+                if(Hero.ClosestSupply()!=Near || FNightUse(Hero).Item!=Loot.Last().Get() ||
+                    FNightUse(Hero,Loot.Last().Get()).Item!=Loot.Last().Get())return Fail(TEXT("nearer distraction"));
+                FInputKeyEventArgs Key{};
+                Key.Key=EKeys::E;Key.Event=IE_Pressed;Key.AmountDepressed=1.f;
+                Pilot.InputKey(Key);
+                Key.Event=IE_Released;Key.AmountDepressed=0.f;
+                Pilot.InputKey(Key);
+                if(!Hero.Gear[Sniper].Equipped || Loot.Last().IsValid() || !Loot[0].IsValid())return Fail(TEXT("wrong gun"));
+                UE_LOG(LogTemp,Display,TEXT("Close play E took aimed weapon over nearer drop"));
+            }
+            if(Frame==300)
+            {
+                for(auto& Item:Loot)if(Item.IsValid())Item->Destroy();
+                Hero.Gun=Shotgun;
+                Hero.Gear[Shotgun].Equipped=true;
+                Hero.Gear[Shotgun].Loaded=6;
+                Hero.Mallet=false;
+                Hero.GetCharacterMovement()->DisableMovement();
+                const auto* Hotel=NightReach::Lots().FindByPredicate([](const auto& Lot){return Lot.Kind==68;});
+                if(!Hotel)return Fail(TEXT("balcony"));
+                const FQuat Yaw(FVector::UpVector,Hotel->Yaw);
+                Hero.SetActorLocationAndRotation(Hotel->Origin+Yaw.RotateVector(FVector(-123.,1373.,2005.)),Yaw,
+                    false,nullptr,ETeleportType::TeleportPhysics);
+                Origin=Yaw.Rotator().Vector();
+            }
+            if(Frame>=300 && Frame<570)
+            {
+                const int T=Frame-330;
+                const FRotator R(-8.,Origin.Rotation().Yaw+FMath::Max(0,T)*1.5,0.);
+                Pilot.SetControlRotation(R);
+                const FVector Eye=Hero.CameraPoint(R,0.f);
+                const FVector Shift=R.UnrotateVector(Eye-Hero.GetActorLocation());
+                if(T>=0)
+                {
+                    if(T)LargestStep=FMath::Max(LargestStep,FVector2D(Shift.Y-Hip.Y,Shift.Z-Hip.Z).Size());
+                    if(FParse::Param(FCommandLine::Get(),TEXT("NightArmTrace")))
+                        UE_LOG(LogTemp,Display,TEXT("Turn sample %d %.3f %.3f %.3f %d"),T,Shift.X,Shift.Y,Shift.Z,
+                            int(Hero.HidesWearer(Eye,R)));
+                    Hip=Shift;
+                    Framed+=Shift.Y<0.;
+                    if(T%60==0)Capture(*FString::Printf(TEXT("Close%d"),T));
+                }
+                if(T==239)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Close play 240 views, left=%d worst transverse step=%.2f cm"),Framed,LargestStep);
+                    if(Framed || LargestStep>15.)return Fail(TEXT("shoulder reversal or jump"));
+                }
+            }
+            if(Frame>=570 && Frame<750)
+            {
+                const int I=(Frame-570)/60,T=(Frame-570)%60;
+                Pilot.SetControlRotation(FRotator(-7.,Origin.Rotation().Yaw,0.));
+                if(!T)
+                {
+                    Hero.Gun=I;
+                    Hero.Gear[I].Equipped=true;
+                    Hero.Gear[I].Tier=I==SMG?3:2;
+                    Hero.Gear[I].Loaded=8;
+                }
+                if(T==12 || T==44)
+                {
+                    FInputKeyEventArgs Key{};
+                    Key.Key=EKeys::RightMouseButton;
+                    Key.Event=T==12?IE_Pressed:IE_Released;
+                    Key.AmountDepressed=T==12?1.f:0.f;
+                    Pilot.InputKey(Key);
+                }
+                if(T==35)
+                {
+                    if(!Hero.ThroughGlass() || !Hero.CameraPoint(Hero.Sight(),Hero.LocalZoom).Equals(Hero.GlassEye(),.01))
+                        return Fail(TEXT("sight alignment"));
+                    auto* GunMesh=Hero.SightGun.Get();
+                    if(!GunMesh || !GunMesh->IsVisible() || GunMesh->GetNumSections()!=2 ||
+                        GunMesh->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)return Fail(TEXT("missing receiver"));
+                    // A correctly aligned shot can still have a carry
+                    // handle or an opaque world lens covering the glass.
+                    const auto& Transform=GunMesh->GetComponentTransform();
+                    const FVector Start=Transform.InverseTransformPosition(Hero.GlassEye());
+                    for(int Part:{0,1})
+                    {
+                        const auto* Mesh=GunMesh->GetProcMeshSection(Part);
+                        if(!Mesh || Mesh->ProcIndexBuffer.IsEmpty())return Fail(TEXT("empty sight section"));
+                        const auto& Faces=Mesh->ProcIndexBuffer;
+                        auto At=[&](int K){return Mesh->ProcVertexBuffer[Faces[K]].Position;};
+                        for(FVector Ray:{FVector(1,0,0),FVector(1,0,-.065),FVector(1,0,.065),FVector(1,.065,0),FVector(1,-.065,0)})
+                        {
+                            const FVector End=Transform.InverseTransformPosition(Hero.GlassEye()+Hero.Sight().RotateVector(Ray)*128.);
+                            FVector Hit,Normal;
+                            for(int J=0;J<Faces.Num();J+=3)
+                                if(FMath::SegmentTriangleIntersection(Start,End,At(J),At(J+1),At(J+2),Hit,Normal))
+                                    return Fail(TEXT("sight obstructed by weapon"));
+                        }
+                    }
+                    Capture(*FString::Printf(TEXT("Glass%d"),I));
+                }
+                if(FParse::Param(FCommandLine::Get(),TEXT("NightSightFrames")) && T>=12 && T<=54 && T!=35)
+                    Capture(*FString::Printf(TEXT("Sight%d_%02d"),I,T));
+                if(T==37)Hero.Trigger(true);
+                if(T==38)Hero.Trigger(false);
+            }
+            // Record the hand drops and the complete turn at 30 fps.
+            // The named stills above use odd frames or the same turn frames.
+            if(FParse::Param(FCommandLine::Get(),TEXT("NightCloseFrames")) && Frame%2==0 &&
+                ((Frame>=16 && Frame<250) || (Frame>=330 && Frame<570 && (Frame-330)%60!=0)))
+                Capture(*FString::Printf(TEXT("Take%03d"),Frame));
+            if(Frame==755)
+            {
+                if(Hero.SightGun && Hero.SightGun->IsVisible())return Fail(TEXT("sight left in third person"));
+                UE_LOG(LogTemp,Display,TEXT("Close play complete"));
+            }
+            return Frame>=755;
         }
 
         // Measure a hip-centred point 20 m ahead, with look input held level.
@@ -658,6 +830,7 @@ bool NightCombatCheck::Visit(ANightPilot& Pilot,ANightFighter& Hero,int Frame,TF
     const int Scale=Hz==60?2:1;
     const int Beat=Frame/Scale;
     const bool Start=Frame%Scale==0;
+    if(FParse::Param(Cmd,TEXT("NightClosePlay")))return Check.ClosePlay(Pilot,Hero,Frame,Capture);
     if(FParse::Param(Cmd,TEXT("NightAmmoArt")))
     {
         const FVector Center=ANightIsland::At(6949,267,0);
