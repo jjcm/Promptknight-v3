@@ -48,7 +48,7 @@ struct FNightAccountMember
     double ToastUntil=0.;
     FNightPartyTurn Turn{};
     int Squad=0;
-    bool Observer=false,Busy=false,Available=false;
+    bool Observer=false,Busy=false,Available=false,AutoSub=false;
     FString Role;
     // Viewer-specific grants for this member, never inferred from squad or seat.
     bool CanPromote=false,CanDemote=false,CanKick=false,CanMove=false;
@@ -59,8 +59,10 @@ struct FNightReservation
     FString Id,Name,Skin,Proof;
     FString Opponent;
     int Crowns=0;
-    int32 Slot=0,Team=0,Party=0;
-    bool Observer=false;
+    // Side retains the match-wide squad even for a solo player. Team is
+    // the combat team and stays zero for singleton players and observers.
+    int32 Slot=0,Team=0,Party=0,Side=0;
+    bool Observer=false,AutoSub=false;
 };
 
 struct FNightJob
@@ -152,11 +154,12 @@ public:
     bool ContactInList=false;
     bool CanSplit=false,SquadsOpen=false;
     // Lobby consent expires when the service freezes this party's reservation.
-    bool CanSetScreening=false,Screening=false,MatchScreening=false;
+    bool CanVolunteer=false,CanSetScreening=false,Screening=false,MatchScreening=false;
     bool QueueAllowed=false,CanForceStart=false,InviteAllowed=false,CanArrange=false,CanAssignSelf=false,CanSetPolicy=false,Managed=false;
     FString PendingKick,MovingMember;
     int PartyPage=0,SquadPage=0;
-    bool Observing() const {return Seats.IsValidIndex(Slot) && Seats[Slot].Observer;}
+    FString PlayingFor;
+    bool Observing() const {return PlayingFor.IsEmpty() && Seats.IsValidIndex(Slot) && Seats[Slot].Observer;}
     TArray<FNightAccountMember> Friends,Party,Invites;
     TArray<FNightReservation> Seats;
     TArray<FNightJob> Jobs;

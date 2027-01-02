@@ -54,6 +54,7 @@ public:
     FString Opponent() const;
     FString Rematch,Counterpart;
     bool Forfeit();
+    bool ReleaseToHost(const FString& Match);
     FNightSkin* Find(const FString& Key);
     const FNightSkin* Find(const FString& Key) const;
     TArray<FString> Available(bool KeptOnly=false) const;

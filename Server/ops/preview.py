@@ -313,11 +313,12 @@ def test_accounts(ctx,page,folder,options,sizes):
         assert other.request.post('/v1/friends',data=dict(action='accept',username=contact)).ok
         assert other.request.post('/v1/party',data=dict(action='invite',username=contact)).ok
         assert visitor.request.post('/v1/party',data=dict(action='accept',username=friend)).ok
-    assert visitor.request.post('/v1/party?wire=20',data=dict(action='observe')).ok
+    assert visitor.request.post('/v1/party?wire=21',data=dict(action='observe',squad=1)).ok
     page.reload()
     expect(page.locator('#social h3')).to_contain_text('6/108')
-    expect(page.locator('#social')).to_contain_text('Squad 2')
-    expect(page.locator('#social')).to_contain_text('Observer')
+    expect(page.locator('#social').get_by_role('img',name='Squad 2',exact=True).first).to_have_css('background-color','rgb(255, 200, 101)')
+    expect(page.locator('#social').get_by_role('img',name='Observer',exact=True)).to_have_count(1)
+    expect(page.locator('#social').get_by_role('img',name='Player',exact=True)).to_have_count(4)
     menu=page.locator(f'[data-action=partyMenu][data-name="{contact}"]')
     assert page.locator(f'[data-op=add][data-name="{contact}"]').count()==0
     menu.click()
@@ -333,6 +334,12 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.locator('[data-op=policy]').click()
     expect(page.locator('#social')).to_contain_text('Squads locked')
     assert not visitor.request.get('/v1/social').json()['permissions']['selfAssign']
+    watcher_page=visitor.new_page()
+    watcher_page.goto('/stats')
+    watcher_page.locator('[data-op=autosub][data-mode=on]').click()
+    expect(watcher_page.locator('[data-op=autosub][data-mode=off]')).to_be_visible()
+    assert next(f for f in visitor.request.get('/v1/social').json()['party'] if f['username']==contact)['autoSub']
+    watcher_page.close()
     page.locator('[data-op=screening][data-mode=on]').click()
     expect(page.locator('#social')).to_contain_text('Screening on')
     assert visitor.request.get('/v1/social').json()['screening']
@@ -342,6 +349,12 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.locator(f'[data-op=add][data-name="{contact}"]').click()
     expect(page.locator('dialog')).not_to_be_visible()
     assert any(f['username']==username and f['relation']=='received' for f in visitor.request.get('/v1/social').json()['friends'])
+    menu.click()
+    page.locator('dialog summary').click()
+    page.locator('dialog [data-op=bench][data-squad="2"]').click()
+    expect(page.locator('dialog')).not_to_be_visible()
+    watcher=next(f for f in visitor.request.get('/v1/social').json()['party'] if f['username']==contact)
+    assert watcher['observer'] and watcher['squad']==2 and not watcher.get('autoSub')
     menu.click()
     page.locator('dialog summary').click()
     page.locator('dialog [data-op=assign][data-squad="2"]').click()

@@ -218,6 +218,13 @@ class PartyChecks(unittest.TestCase):
         with self.assertRaises(SystemExit):
             playtest.cli(['crew','--screening'])
 
+    def test_substitution_requires_private_party(self):
+        for choice in ('auto','manual','expire'):
+            flags=['crew','--loopback','--substitution',choice]
+            with self.assertRaises(SystemExit):
+                playtest.cli(flags)
+            self.assertEqual(playtest.cli(flags+['--large-party']).substitution,choice)
+
     def test_full_field_uses_a_distinct_identity_per_client(self):
         names = playtest.fixture_names(100)
         self.assertEqual(len(names),100)

@@ -38,7 +38,7 @@ func (s *server) turnPreview(w http.ResponseWriter, r *http.Request, p player) {
 			if q.Skin == m.Skin && (m.turnLaunch != q.Launch || q.Sequence > m.turnSeq) {
 				m.turn, m.turnSeq, m.turnLaunch = q.Turn, q.Sequence, q.Launch
 			}
-		} else if own != 0 && own == m.Squad && m.turnLaunch != "" && l.launch[m.ID] == m.turnLaunch {
+		} else if !m.Observer && own != 0 && own == m.Squad && m.turnLaunch != "" && l.launch[m.ID] == m.turnLaunch {
 			views = append(views, angle{m.ID, m.turn})
 		}
 	}

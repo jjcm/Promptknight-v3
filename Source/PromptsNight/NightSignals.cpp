@@ -1,4 +1,5 @@
 #include "NightPilot.h"
+#include "NightOnline.h"
 #include "NightFighter.h"
 #include "NightMode.h"
 #include "NightBuggy.h"
@@ -36,7 +37,7 @@ void ANightPilot::PingSight()
 {
     // Trace from the viewed teammate's camera but send the eliminated
     // player's own seat and colour. Post-match spectators have no live seat.
-    if(ScreeningOpponent())return;
+    if((Service && Service->Observing()) || ScreeningOpponent())return;
     ANightFighter* Self=SquadWatching?Viewing():Fighter();
     if(!Self || !Self->Alive() || (!SquadWatching && !Playing()))return;
     FVector Start;
@@ -60,7 +61,7 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
 {
     auto* State=StateOfPlay();
     auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
-    if(Observer || !HasSeat || !State || !Mode || State->RoundStamp()!=Stamp || !State->FindSeat(User) ||
+    if(Observer || !HasSeat || !State || !Mode || State->RoundStamp()!=Stamp || !State->FindSeat(PlayingFor.IsEmpty()?User:PlayingFor) ||
        Spot.ContainsNaN() || Spot.Z<0. || Spot.Z>(MapOpen?0.:10000.) || !NightRules::CanMark(FVector2D(Spot)))return;
     const double Now=GetWorld()->GetTimeSeconds();
     if(Now-PreviousSignal<.09)return;
@@ -128,19 +129,20 @@ void ANightMode::SetDrop(ANightPilot& Source,FVector2D Point,bool Reset)
 void ANightMode::BroadcastSignal(ANightPilot& Source,FVector2D Point,bool Remove,bool Chosen,double Above)
 {
     if(!Match)return;
+    const auto& Sender=Source.PlayingFor.IsEmpty()?Source.User:Source.PlayingFor;
     for(ANightPilot* Peer:Pilots)
-        if(Peer && Match->Squad(Source.User,Peer->User))
-            Peer->ClientSignal(Match->RoundStamp(),Source.User,FVector(Point,Above),Remove,Chosen);
+        if(Peer && !Peer->Observer && !Peer->Retired && Match->Squad(Sender,Peer->PlayingFor.IsEmpty()?Peer->User:Peer->PlayingFor))
+            Peer->ClientSignal(Match->RoundStamp(),Sender,FVector(Point,Above),Remove,Chosen);
 }
 
 void ANightPilot::ClientSignal_Implementation(uint32 Stamp,const FString& Sender,FVector_NetQuantize Spot,bool Remove,bool Chosen)
 {
     auto* State=StateOfPlay();
-    if(!Book || !State || State->RoundStamp()!=Stamp || !State->Squad(Book->PlayerId,Sender) ||
+    if(!Book || !State || State->RoundStamp()!=Stamp || !State->Squad(CombatId(),Sender) ||
        Spot.ContainsNaN() || !NightRules::CanMark(FVector2D(Spot)))return;
     if(Remove)Signals.Remove(Sender);
     else Signals.Add(Sender,FNightBeacon{FVector2D(Spot),Chosen,Time(),FMath::Clamp(Spot.Z,0.,10000.)});
-    const bool Own=Sender==Book->PlayerId;
+    const bool Own=Sender==CombatId();
     if(Own)
     {
         Mark=FVector2D(Spot);

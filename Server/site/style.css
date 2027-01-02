@@ -294,6 +294,20 @@ td:last-child{color:var(--muted);font-size:.79rem}
 .smallBtn{padding:5px 9px;font-size:.76rem;border-radius:5px;border:1px solid #365273}
 .smallBtn:hover{border-color:var(--aqua)}
 .partyBadge{display:inline-block;width:1.12em;height:1.12em;margin-left:.4em;vertical-align:-.16em}
+.partyMark,.squadFrame{display:inline-flex;align-items:center;flex-shrink:0}
+.partyMark{gap:.5rem;position:relative}
+.partyMark .partyBadge{margin:0;width:20px;height:20px}
+.squadFrame[data-color="-1"]{--squad:var(--muted)}
+.squadFrame[data-color="1"]{--squad:#ffc865}
+.squadFrame[data-color="2"]{--squad:#bdaaff}
+.squadFrame[data-color="3"]{--squad:#d7ff46}
+.squadFrame[data-color="4"]{--squad:#ff6f7c}
+.squadFrame[data-color="5"]{--squad:#66f0bb}
+.squadFrame[data-color="6"]{--squad:#ff9ddb}
+.squadFrame{--squad:#70eaff;gap:4px;background:var(--squad);padding:2px 2px 2px 6px;color:var(--deep);font-size:.85rem;font-weight:800;border-radius:10px;font-variant-numeric:tabular-nums}
+.friend .squadFrame .avatar{display:block;width:32px;border-radius:8px}
+.partyMark .watching{position:absolute;right:-4px;bottom:-3px;background:var(--deep);border-radius:50%;display:flex;padding:1px}
+.partyMark .watching .partyBadge{height:15px;width:15px}
 .partyMore{min-height:36px;min-width:44px;letter-spacing:.12em}
 .partyActions{display:grid;gap:.6rem}
 .partyActions .smallBtn,.partyActions summary{font-size:.94rem;padding:.8rem;cursor:pointer}

@@ -79,6 +79,7 @@ def cli(argv=None):
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
     parser.add_argument('--large-party',action='store_true',
                         help='Seven loopback clients, an observing leader, two trios, a wipe and a breakaway queue')
+    parser.add_argument('--substitution',choices=('auto','manual','expire'),help='Exercise an observer taking over a departing player or declining')
     parser.add_argument('--force-start',action='store_true',help='Exercise the party host override with two unready players')
     parser.add_argument('--screening',action='store_true',help='Test moderator consent to watch other party squads before a wipe')
     parser.add_argument('--render',type=int,default=1)
@@ -121,6 +122,7 @@ def cli(argv=None):
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args(argv)
+    if args.substitution and not args.large_party:parser.error('--substitution requires --large-party')
     if args.force_start and not args.large_party:parser.error('--force-start requires --large-party')
     if args.screening and not args.large_party:parser.error('--screening requires --large-party')
     if args.large_party:
@@ -308,7 +310,8 @@ def main(opts):
         if opts.large_party:
             assert opts.loopback and getattr(opts,'local_port',0)
             leader=accounts[0][1]
-            request(leader,'party?game=1&wire=20',dict(action='observe'))
+            request(leader,'party?game=1&wire=21',dict(action='observe'))
+            request(leader,'party?game=1&wire=21',dict(action='observe',squad=2))
             run_game(opts,dest,accounts)
         elif opts.inbox:
             assert opts.loopback and getattr(opts,'local_port',0)
@@ -354,7 +357,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=20',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=21',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:
@@ -460,6 +463,7 @@ def run_game(opts,dest,accounts):
                 if opts.retire=='guest':command.append('-NightRetireGuest')
             if opts.large_party:command.append('-NightPartyTest')
             if opts.screening:command.append('-NightScreeningTest')
+            if opts.substitution:command.append('-NightSubTest='+opts.substitution)
             if opts.force_start:command.append('-NightForceStartTest')
             if opts.road_test:command.append('-NightRoadTest')
             if opts.group_aid:command.append('-NightGroupAid')
@@ -503,13 +507,25 @@ def run_game(opts,dest,accounts):
                 assert 'Night verified private drop team' in raw and 'Night verified deployment slot' in raw
                 if i==0:
                     assert 'team 0 pins 0' in raw and 'observer 1' in raw
+                    assert f'Night verified observer targets {6 if opts.screening else 3}' in raw
+                    assert 'Night verified observer after wipe' in raw
+                    if opts.substitution in ('auto','manual'):
+                        assert 'Night verified substitute controls '+opts.substitution in raw
                     if opts.force_start:assert 'Night verified host override with two unready members' in raw
                     assert request(s,'stats')['matches']==stats[i]
-                if i==1:assert 'Night party field 100 players 6 bots 94' in raw
+                if i==1:
+                    assert 'Night party field 100 players 6 bots 94' in raw
+                    if opts.substitution:assert 'Night verified vacancy outcome '+opts.substitution in raw
                 if i==2:
                     assert any(f['relation']=='sent' for f in request(s,'social')['friends'])
                     assert f'Night verified pre-wipe screening {int(opts.screening)} targets {5 if opts.screening else 2}' in raw
-                if i in (2,4,6):assert 'Night wiped squad watching opposing friends' in raw
+                if i==6 and opts.substitution:
+                    assert 'passed after departure' in raw
+                    owner=request(s,'stats')
+                    assert owner['matches']==stats[i]+1
+                    result=owner['history'][0]
+                    assert result['mode']=='party' and result['skin']==selected[i] and result['eliminations']==2
+                elif i in (2,4,6):assert 'Night wiped squad watching opposing friends' in raw
                 if i in (2,4):assert 'passed after requeue' in raw
                 continue
             if opts.mode=='onlinesolo':
@@ -619,7 +635,7 @@ def run_game(opts,dest,accounts):
             print('Confirmed',i,rank,row['sent'],row['received'],flush=True)
             summary.append(row)
         if opts.large_party:
-            proof=dict(loopback=True,fighters=100,humans=6,bots=94,observers=1,squads=[3,3],requeued=2,screening=opts.screening,forceStart=opts.force_start)
+            proof=dict(loopback=True,fighters=100,humans=6,bots=94,observers=1,squads=[3,3],requeued=2,screening=opts.screening,forceStart=opts.force_start,substitution=opts.substitution)
             (dest/'verified.json').write_text(json.dumps(proof,indent=2)+'\n')
             print('Verified two trios, one observer, a friend request and a two-player requeue',flush=True)
         if opts.closing:

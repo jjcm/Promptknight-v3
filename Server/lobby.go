@@ -23,8 +23,9 @@ import (
 // Wire 18 pairs a trigger with the accepted view and equipped weapon.
 // Wire 19 changes basin collision, the harvest layout and aimed supply throws.
 // Wire 20 separates social parties, combat squads and observer seats.
+// Wire 21 binds observers to squads and supports live substitutions.
 const (
-	fullWire     = "20"
+	fullWire     = "21"
 	fullField    = 100
 	legacyField  = 32
 	maxSquad     = 4
@@ -33,7 +34,7 @@ const (
 )
 
 func fullRoster(wire string) bool {
-	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == "17" || wire == "18" || wire == "19" || wire == fullWire
+	return wire == "7" || wire == "8" || wire == "9" || wire == "10" || wire == "11" || wire == "12" || wire == "13" || wire == "14" || wire == "15" || wire == "16" || wire == "17" || wire == "18" || wire == "19" || wire == "20" || wire == fullWire
 }
 
 func capacity(pool string) (humans, field int) {
@@ -52,6 +53,7 @@ type member struct {
 	availableUntil  int64
 	availableLaunch string
 	Available       bool `json:"available,omitempty"`
+	AutoSub         bool `json:"autoSub,omitempty"`
 	moderator       bool
 	Squad           int  `json:"squad"`
 	Observer        bool `json:"observer,omitempty"`
@@ -99,6 +101,7 @@ type invite struct {
 	limit   int
 }
 type seat struct {
+	AutoSub   bool `json:"autoSub,omitempty"`
 	screening bool // Immutable for this seat. Never broadcast another party's policy.
 	Party     int  `json:"party,omitempty"`
 	Observer  bool `json:"observer,omitempty"`
@@ -171,6 +174,8 @@ func (l *lobby) remove(uid string) {
 	a.reset()
 	if !l.playing(a) {
 		a.rebalance()
+	} else {
+		a.attachObservers()
 	}
 	delete(l.groups, uid)
 	for _, list := range l.invites {
@@ -260,7 +265,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		v.group.rebalance()
 		l.groups[p.ID] = v.group
 		delete(l.invites, p.ID)
-	case "arrange", "join", "observe", "split", "policy", "screening", "assign", "bench", "promote", "demote", "kick":
+	case "autosub", "arrange", "join", "observe", "split", "policy", "screening", "assign", "bench", "promote", "demote", "kick":
 		if op != "kick" && wire != fullWire && wire != "" {
 			return "Update the game to manage squads."
 		}
@@ -424,6 +429,7 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 		for j := range seats {
 			if i != 0 && i != j {
 				seats[j].Proof = ""
+				seats[j].AutoSub = false
 			}
 		}
 		status["trace"], status["field"], status["setupSeconds"] = m.trace, m.field, 102+m.setupExtra
@@ -649,21 +655,22 @@ func (l *lobby) tick() {
 		// Slots are transport addresses. A squad has a match-wide team
 		// number, while a party number only groups friends for spectating.
 		nextTeam := 1
+		teams := make([][fullField + 1]int, len(chosen))
 		for _, observers := range []bool{false, true} {
 			for pi, a := range chosen {
-				teams := map[int]int{}
 				for _, v := range a.Members {
 					if v.Observer != observers {
 						continue
 					}
-					if !observers && teams[v.Squad] == 0 {
-						teams[v.Squad] = nextTeam
+					if !observers && teams[pi][v.Squad] == 0 {
+						teams[pi][v.Squad] = nextTeam
 						nextTeam++
 					}
-					slot := seat{player: v.player, Slot: len(m.seats), Team: teams[v.Squad], Skin: v.Skin, Proof: id(16), ticket: id(32), Observer: observers}
-					if strings.HasPrefix(a.Pool, fullWire+"/") {
+					slot := seat{player: v.player, Slot: len(m.seats), Team: teams[pi][v.Squad], Skin: v.Skin, Proof: id(16), ticket: id(32), Observer: observers}
+					if strings.HasPrefix(a.Pool, fullWire+"/") || strings.HasPrefix(a.Pool, "20/") {
 						slot.Party = pi + 1
 						slot.screening = a.screening
+						slot.AutoSub = v.Observer && v.AutoSub
 					}
 					m.seats = append(m.seats, slot)
 					l.current[v.ID] = m
@@ -674,6 +681,7 @@ func (l *lobby) tick() {
 					a.split = nil
 					for i := range a.Members {
 						a.Members[i].returned = false
+						a.Members[i].AutoSub = false
 					}
 				}
 			}

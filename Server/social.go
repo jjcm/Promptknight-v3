@@ -190,6 +190,10 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	var other player
+	if q.Action == "autosub" && q.Username != "" {
+		bad(w, "Only observers can volunteer themselves.")
+		return
+	}
 	if slices.Contains([]string{"invite", "accept", "decline", "kick", "promote", "demote", "assign", "bench"}, q.Action) {
 		other = s.lookup(q.Username)
 		if other.ID == "" || p.ID == other.ID {

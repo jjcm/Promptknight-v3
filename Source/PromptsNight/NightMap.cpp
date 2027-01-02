@@ -240,7 +240,7 @@ int FUI::SignalIndex(const FString& Sender) const
     int Index=0;
     for(const FNightSeat& Seat:State.Roster)
     {
-        if(!State.Squad(Book.PlayerId,Seat.User))continue;
+        if(!State.Squad(P.CombatId(),Seat.User))continue;
         if(Seat.User==Sender)return Index;
         ++Index;
     }
@@ -264,8 +264,8 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     const bool Forecast=Who->Hunt && Who->Relic>=6 && Zone.Stage<7 &&
         !State.Practice && State.Phase==ENightPhase::Battle;
     const auto Early=Forecast?NightRules::Tide(State.BattleSeconds()+Zone.UntilClosed+.01f,State.Seed):Zone;
-    const auto* DropCaptain=Planning?State.DropLeader(Book.PlayerId):nullptr;
-    const bool CanPick=!Planning || (DropCaptain && DropCaptain->User==Book.PlayerId);
+    const auto* DropCaptain=Planning?State.DropLeader(P.CombatId()):nullptr;
+    const bool CanPick=!Planning || (DropCaptain && DropCaptain->User==P.CombatId());
     const auto* Shared=DropCaptain?P.Signals.Find(DropCaptain->User):nullptr;
     const auto PlayerAt=Shared?FVector(Shared->Spot,0.):Who->GetActorLocation();
     const FString AreaName=NightDestinations::At(PlayerAt,&H.MapLabel);
@@ -482,7 +482,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Glass.Stroke(Here,Gate,Big?5.:3.2,Tint(Night,.34));
         Glass.Trail(Here,Gate,Big?2.6:1.6,Big?9.:6.,Big?6.:4.,T*(Big?18.:12.),Hurry);
     }
-    const C Mine=SignalColor(DropCaptain?DropCaptain->User:Book.PlayerId);
+    const C Mine=SignalColor(DropCaptain?DropCaptain->User:P.CombatId());
     if(!Planning && Big && P.HasMark)
     {
         Glass.Stroke(Here,Flag,4.6,Tint(Night,.3));
@@ -808,7 +808,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         }
     };
     if(!Big && Outside && !Glass.Holds(Gate,4.))Chevron(Gate,Hurry);
-    const auto* Known=State.FindSeat(Book.PlayerId);
+    const auto* Known=State.FindSeat(P.CombatId());
     for(TActorIterator<ANightAmbulance> Van(P.GetWorld());Van;++Van)
     {
         const auto Spot=Chart(Point(Van->GetActorLocation()));
@@ -828,7 +828,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     if(!Planning && Known && Known->Team)
         for(TActorIterator<ANightToken> It(P.GetWorld());It;++It)
         {
-            if(!It->ForSquad(Book.PlayerId))continue;
+            if(!It->ForSquad(P.CombatId()))continue;
             const auto Dot=Chart(Point(It->Position()));
             const double Size=Big?12.:8.;
             if(!Glass.Holds(Dot,Size+1.))continue;
@@ -841,7 +841,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     if(!Planning && Known && Known->Team)
         for(TActorIterator<ANightFighter> It(P.GetWorld());It;++It)
         {
-            if(*It==Who || It->Bot || !It->Alive() || !State.Squad(Book.PlayerId,It->User))continue;
+            if(*It==Who || It->Bot || !It->Alive() || !State.Squad(P.CombatId(),It->User))continue;
             const auto Dot=Chart(Point(It->GetActorLocation()));
             if(!Glass.Holds(Dot,7.))continue;
             Disk(Dot.X,Dot.Y,Big?8.:5.5,Night);
@@ -851,7 +851,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     // Route the label rather than moving the tip. Adjacent or identical
     // squad drops must still let every player find their own choice.
     const bool Group=Known && Known->Team && State.Roster.ContainsByPredicate(
-        [&](const auto& Peer){return Peer.User!=Book.PlayerId && State.Squad(Book.PlayerId,Peer.User);});
+        [&](const auto& Peer){return Peer.User!=P.CombatId() && State.Squad(P.CombatId(),Peer.User);});
     auto SquadBadge=[&](Point At,int N,C Tone)
     {
         Disk(At.X,At.Y,15.,Night);
@@ -892,12 +892,12 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     {
         for(const auto& Seat:State.Roster)
         {
-            if(!State.Squad(Book.PlayerId,Seat.User))continue;
+            if(!State.Squad(P.CombatId(),Seat.User))continue;
             if(const auto* B=P.Signals.Find(Seat.User); B && (Big || !NightRules::GroundMarker(Stand,B->Spot)))
                 PlacePin(Seat.User,Chart(B->Spot));
         }
     }
-    else if(P.HasMark && (Big || !NightRules::GroundMarker(Stand,P.Mark)))PlacePin(Book.PlayerId,Flag);
+    else if(P.HasMark && (Big || !NightRules::GroundMarker(Stand,P.Mark)))PlacePin(P.CombatId(),Flag);
     for(int I=0;I<Pins.Num();++I)
     {
         auto& Marker=Pins[I];
@@ -997,10 +997,10 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         int Row=0;
         for(const auto& Seat:State.Roster)
         {
-            if(!State.Squad(Book.PlayerId,Seat.User))continue;
+            if(!State.Squad(P.CombatId(),Seat.User))continue;
             const C Tone=SignalColor(Seat.User);
             const double At=Y+453+Row*42.;
-            const bool Own=Seat.User==Book.PlayerId;
+            const bool Own=Seat.User==P.CombatId();
             SquadBadge(Point(CX+14,At),SignalIndex(Seat.User),Tone);
             Text(Seat.Alias,CX+39,At,21,Paper,Bold,Left,CW-164);
             if(DropCaptain && Seat.User==DropCaptain->User && Group)
@@ -1116,12 +1116,12 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
             int Row=0;
             for(const auto& Seat:State.Roster)
             {
-                if(!State.Squad(Book.PlayerId,Seat.User))continue;
+                if(!State.Squad(P.CombatId(),Seat.User))continue;
                 const auto* Beacon=P.Signals.Find(Seat.User);
                 const double At=Y+90.+Row++*86.;
                 const C Tone=SignalColor(Seat.User);
                 SquadBadge(Point(LeftEdge+14,At),SignalIndex(Seat.User),Tone);
-                Text(Seat.User==Book.PlayerId?TEXT("You"):Seat.Alias,LeftEdge+37,At,21,Paper,Bold,Left,144.);
+                Text(Seat.User==P.CombatId()?TEXT("You"):Seat.Alias,LeftEdge+37,At,21,Paper,Bold,Left,144.);
                 Text(Beacon?Reference(Beacon->Spot)+TEXT("   ")+Metres((Beacon->Spot-Stand).Size()):FString(TEXT("No pin")),
                      LeftEdge+37,At+27.,19,Beacon?Tone:Soft,Bold,Left,144.);
             }
@@ -1268,7 +1268,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
     }
     for(const auto& Entry:P.Signals)
     {
-        if(Entry.Key==Book.PlayerId)continue;
+        if(Entry.Key==P.CombatId())continue;
         const Point Q=Focus(Entry.Value.Spot);
         if(Q.Size()<Rim-8.)
         {

@@ -44,7 +44,9 @@ func (a *party) squadOf(id string) int {
 func (a *party) openSquad() int {
 	var sizes [fullField + 1]int
 	for _, m := range a.Members {
-		sizes[m.Squad]++
+		if !m.Observer {
+			sizes[m.Squad]++
+		}
 	}
 	for i := 1; i <= fullField; i++ {
 		if sizes[i] < maxSquad {
@@ -60,6 +62,36 @@ func (a *party) rebalance() {
 	}
 	if !a.Manual {
 		a.arrange("auto", nil)
+	} else {
+		a.attachObservers()
+	}
+}
+
+// Observers occupy separate seats. Keep an explicit choice until that squad
+// dissolves, then prefer a populated squad with the fewest observers.
+func (a *party) attachObservers() {
+	var active [fullField + 1]bool
+	var watching [fullField + 1]int
+	for _, m := range a.Members {
+		if !m.Observer {
+			active[m.Squad] = true
+		} else {
+			watching[m.Squad]++
+		}
+	}
+	for i := range a.Members {
+		m := &a.Members[i]
+		if !m.Observer || active[m.Squad] {
+			continue
+		}
+		best := 0
+		for j := 1; j <= fullField; j++ {
+			if active[j] && (best == 0 || watching[j] < watching[best]) {
+				best = j
+			}
+		}
+		m.Squad, m.Ready, m.wire, m.AutoSub = best, false, "", false
+		watching[best]++
 	}
 }
 
@@ -90,6 +122,7 @@ func (a *party) arrange(mode string, ratings map[string]float64) {
 		}
 		v.Squad = team + 1
 	}
+	a.attachObservers()
 }
 
 func (a *party) move(id string, dest int, observe bool) string {
@@ -100,24 +133,34 @@ func (a *party) move(id string, dest int, observe bool) string {
 			continue
 		}
 		if observe {
-			if m.Observer {
-				return "Already observing."
-			}
-			if watchers >= maxObservers || players <= 1 {
+			if !m.Observer && (watchers >= maxObservers || players <= 1) {
 				return "Keep one player and at most eight observers."
 			}
-			m.Observer, m.Squad = true, 0
+			if m.Observer && (dest == 0 || dest == m.Squad) {
+				return "Choose a different squad to watch."
+			}
+			if dest != 0 {
+				if !slices.ContainsFunc(a.Members, func(v member) bool {
+					return v.ID != id && !v.Observer && v.Squad == dest
+				}) {
+					return "Choose a squad with a player."
+				}
+				m.Squad = dest
+				// An explicit destination fixes the current squads in place.
+				a.Manual = true
+			}
+			m.Observer, m.AutoSub = true, false
 			a.rebalance()
 		} else {
 			if m.Observer && players >= fullField {
 				return "All player seats are taken."
 			}
-			if dest < 1 || dest > fullField || dest == m.Squad {
+			if dest < 1 || dest > fullField || (!m.Observer && dest == m.Squad) {
 				return "Choose a different squad."
 			}
 			size := 0
 			for _, v := range a.Members {
-				if v.Squad == dest {
+				if !v.Observer && v.Squad == dest {
 					size++
 				}
 			}
@@ -125,7 +168,8 @@ func (a *party) move(id string, dest int, observe bool) string {
 				return "That squad is full."
 			}
 			a.Manual = true
-			m.Observer, m.Squad = false, dest
+			m.Observer, m.Squad, m.AutoSub = false, dest, false
+			a.attachObservers()
 		}
 		return ""
 	}

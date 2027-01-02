@@ -155,7 +155,20 @@ public:
     bool HasDrop=false;
     double PreviousSignal=-10.;
     uint8 SquadId=0;
-    bool Observer=false;
+    // An observer keeps their own transport and locker identity for the
+    // whole match. Only the identity used for combat can change.
+    bool Observer=false,AutoSub=false;
+    uint8 WatchSide=0;
+    FString PlayingFor;
+    const FString& CombatId() const;
+    FString Vacancy,VacantName;
+    float VacancyUntil=0.f;
+    UFUNCTION(Client,Reliable) void ClientSquadOut(const FString& Ticket);
+    UFUNCTION(Client,Reliable) void ClientVacancy(const FString& Ticket,const FString& Seat,const FString& Alias,float Until);
+    UFUNCTION(Server,Reliable) void ServerSubstitute(const FString& Ticket,const FString& Seat);
+    UFUNCTION(Client,Reliable) void ClientSubstitute(const FString& Ticket,const FString& Seat);
+    UFUNCTION(Server,Reliable) void ServerDepart(const FString& Ticket);
+    UFUNCTION(Client,Reliable) void ClientDepart(const FString& Ticket,bool HandedOff);
     FNightScopeSway ScopeSway;
     void FieldControls(float Dt);
     void Focus();

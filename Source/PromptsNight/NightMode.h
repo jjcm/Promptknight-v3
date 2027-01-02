@@ -37,7 +37,9 @@ public:
     void Start(ANightPilot* Pilot,bool Training=false);
     bool Visit(ANightPilot* Pilot,int Destination);
     void Weather(ANightPilot* Pilot,bool Rain);
-    void Leave(ANightPilot* Pilot);
+    bool Leave(ANightPilot* Pilot); // True when the fighter stays on the island.
+    bool CanOffer(const ANightPilot& Pilot) const;
+    bool Substitute(ANightPilot& Pilot,const FString& Seat);
     bool Retire(ANightPilot* Pilot,const FString& Ticket);
     bool ReturnPlayer(ANightFighter& Patient,ANightFighter& Medic,FVector At,FRotator Face);
     void Death(ANightFighter* Victim,ANightFighter* Attacker,int Cause,int ShotModel=INDEX_NONE);
@@ -72,6 +74,19 @@ public:
     TMap<FString,FString> Public;
     bool Online=false;
 private:
+    struct FVacancy
+    {
+        TWeakObjectPtr<ANightFighter> Body;
+        uint8 Side=0,Team=0;
+        float Until=0;
+        bool Owned=false;
+        FString Title,Rival,Recovered;
+        FRotator Look=FRotator::ZeroRotator;
+    };
+    TMap<FString,FVacancy> Vacancies;
+    bool Offer(ANightPilot& Departing,ANightFighter& Body);
+    void RefreshOffers();
+    void CheckOffers();
     // A match can outlive a teammate's pawn and its live lobby seat.
     TMultiMap<uint8,FNightRoundLine> DepartedRows;
     static FNightRoundLine ResultLine(const ANightFighter& Member);

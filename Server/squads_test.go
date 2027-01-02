@@ -53,7 +53,7 @@ func TestPartySeatsAndObservers(t *testing.T) {
 	}
 	teams := map[int]int{}
 	for i, v := range m.seats {
-		if v.ID != users[i].ID || v.Slot != i || v.Party != 1 || v.Observer != (i >= 100) || (v.Team == 0) != v.Observer {
+		if v.ID != users[i].ID || v.Slot != i || v.Party != 1 || v.Observer != (i >= 100) || v.Team == 0 || (v.Observer && teams[v.Team] != 4) {
 			t.Fatalf("role or slot mismatch at %d", i)
 		}
 		if !v.Observer {
@@ -113,9 +113,11 @@ func TestPartyFormationAndBreakaway(t *testing.T) {
 		act(200, 0, "arrange", mode, 0)
 		sizes := map[int]int{}
 		for _, m := range g.Members {
-			sizes[m.Squad]++
+			if !m.Observer {
+				sizes[m.Squad]++
+			}
 		}
-		if sizes[0] != 1 || sizes[1] != 3 || sizes[2] != 3 || !g.Members[0].Observer {
+		if sizes[g.Members[0].Squad] == 0 || sizes[1] != 3 || sizes[2] != 3 || !g.Members[0].Observer {
 			t.Fatal(mode, sizes)
 		}
 	}
@@ -135,7 +137,7 @@ func TestPartyFormationAndBreakaway(t *testing.T) {
 	a.step.Add(12)
 	a.lobby.tick()
 	m := a.lobby.current[extra.ID]
-	if m == nil || len(m.seats) != 8 || m.seats[0].ID != users[1].ID || m.seats[7].ID != users[0].ID || m.seats[6].Party == 1 || m.seats[6].Team <= 2 {
+	if m == nil || len(m.seats) != 8 || m.seats[0].ID != users[1].ID || m.seats[7].ID != users[0].ID || m.seats[7].Team != m.seats[0].Team || m.seats[6].Party == 1 || m.seats[6].Team <= 2 {
 		t.Fatal("reservation or team remapping")
 	}
 	act(409, 2, "split", "", 0)
@@ -522,5 +524,88 @@ func TestPartyStartRechecksUnreadySkin(t *testing.T) {
 	g.Members[1].Skin = "changed"
 	if why := a.lobby.action(users[0], player{}, "force", skins[0], "", false, "", fullWire, plan); why == "" {
 		t.Fatal("stale selection")
+	}
+}
+
+func TestPartyObserverSquadAssignment(t *testing.T) {
+	a := testServer(t)
+	users, tokens, _ := friendsParty(t, a, 7)
+	party := a.lobby.groups[users[0].ID]
+	change := func(code, actor int, action string, team int, target ...int) {
+		t.Helper()
+		req := obj{"action": action, "squad": team}
+		if len(target) != 0 {
+			req["username"] = users[target[0]].Name
+		}
+		a.call(code, tokens[actor], partyRoute, req)
+	}
+	change(409, 2, "observe", 99)
+	change(200, 2, "observe", 2)
+	change(200, 2, "observe", 1)
+	change(200, 1, "join", 1) // Watchers do not consume a playable seat.
+	change(409, 2, "join", 1)
+	change(200, 2, "join", 2)
+	change(200, 0, "bench", 1, 2)
+	a.call(200, tokens[0], partyRoute, obj{"action": "policy", "mode": "managed"})
+	change(409, 2, "observe", 2)
+	change(409, 4, "bench", 2, 2)
+	change(200, 0, "bench", 2, 2)
+	if m := party.Members[2]; !m.Observer || m.Squad != 2 {
+		t.Fatal("observer did not follow assignment")
+	}
+	change(200, 0, "assign", 3, 3)
+	change(200, 0, "bench", 3, 2)
+	change(200, 3, "leave", 0)
+	if party.squadOf(users[2].ID) != 1 {
+		t.Fatal("observer left on a dissolved squad")
+	}
+	change(200, 0, "assign", 2, 2)
+	change(200, 0, "bench", 2, 2)
+	change(200, 0, "assign", 2, 2)
+	if party.Members[2].Observer {
+		t.Fatal("could not start playing on watched squad")
+	}
+}
+
+func TestPartyAutoSubConsent(t *testing.T) {
+	a := testServer(t)
+	users, tokens, skins := friendsParty(t, a, 6)
+	change := func(code, who, team int, mode string) {
+		t.Helper()
+		a.call(code, tokens[who], partyRoute, obj{"action": "autosub", "mode": mode, "squad": team})
+	}
+	change(409, 0, 1, "on")
+	a.call(200, tokens[1], partyRoute, obj{"action": "observe", "squad": 1})
+	a.call(200, tokens[0], partyRoute, obj{"action": "policy", "mode": "managed"})
+	a.call(400, tokens[0], partyRoute, obj{"action": "autosub", "mode": "on", "squad": 1, "username": users[1].Name})
+	group := a.lobby.groups[users[0].ID]
+	change(409, 1, 2, "on")
+	change(200, 1, 1, "on")
+	change(200, 1, 1, "off")
+	if group.Members[1].AutoSub {
+		t.Fatal("observer could not withdraw")
+	}
+	change(200, 1, 1, "on")
+	a.call(200, tokens[0], partyRoute, obj{"action": "bench", "username": users[1].Name, "squad": 2})
+	if group.Members[1].AutoSub {
+		t.Fatal("consent followed a reassignment")
+	}
+	change(200, 1, 2, "on")
+	for i := 1; i < len(tokens); i++ {
+		a.call(200, tokens[i], partyRoute, obj{"action": "ready", "skin": skins[i], "ready": true})
+	}
+	a.call(200, tokens[0], partyRoute, obj{"action": "queue", "skin": skins[0]})
+	change(409, 1, 2, "off")
+	a.step.Add(13)
+	a.lobby.tick()
+	m := a.lobby.current[users[0].ID]
+	if m == nil || !m.seats[5].AutoSub || !m.seats[5].Observer || m.seats[5].Team != m.seats[2].Team || group.Members[1].AutoSub {
+		t.Fatal("volunteer must be attached to exactly one match and squad")
+	}
+	for i := range tokens {
+		view := a.call(200, tokens[i], "social?game=1", nil)["match"].(obj)
+		if (view["seats"].([]any)[5].(obj)["autoSub"] == true) != (i == 0 || i == 1) {
+			t.Fatal("volunteer grant visibility", i)
+		}
 	}
 }

@@ -13,6 +13,7 @@ const (
 )
 
 type partyPermissions struct {
+	AutoSub    bool `json:"autoSub"`
 	ForceStart bool `json:"forceStart"`
 	Screening  bool `json:"screening"`
 	Invite     bool `json:"invite"`
@@ -57,6 +58,7 @@ func (l *lobby) access(a *party, id string) partyAccess {
 		idle := a.Since == 0 && !l.playing(a)
 		coordinate := idle && (role == partyHost || role == partyModerator)
 		return partyAccess{group: a, viewer: id, role: role, idle: idle, partyPermissions: partyPermissions{
+			AutoSub: idle && m.Observer && m.Squad > 0,
 			Invite:  idle && len(a.Members) < maxParty,
 			Arrange: coordinate, Policy: coordinate, Screening: coordinate && len(a.Members) > 1,
 			SelfAssign: idle && (!a.Managed || coordinate),
@@ -179,6 +181,15 @@ func (l *lobby) manage(v partyAccess, target, op string, plan formation) string 
 	a := v.group
 	subject, grants := v.target(target)
 	switch {
+	case op == "autosub" && v.AutoSub && target == "":
+		for i := range a.Members {
+			m := &a.Members[i]
+			if m.ID == v.viewer && plan.Squad == m.Squad && (plan.Mode == "on" || plan.Mode == "off") {
+				m.AutoSub = plan.Mode == "on"
+				return ""
+			}
+		}
+		return "Check your current squad before volunteering."
 	case op == "promote" && grants.CanPromote:
 		subject.moderator = true
 	case op == "demote" && grants.CanDemote:
@@ -191,7 +202,7 @@ func (l *lobby) manage(v partyAccess, target, op string, plan formation) string 
 		}
 		if enable := plan.Mode == "on"; a.screening != enable {
 			a.screening = enable
-			a.reset() // Everyone readies again with the new visibility rule.
+			a.reset() // Clear ready indicators for the new visibility rule.
 		}
 	case op == "policy" && v.Policy:
 		if plan.Mode != "open" && plan.Mode != "managed" {

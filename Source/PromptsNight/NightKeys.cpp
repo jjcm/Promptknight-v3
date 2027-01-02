@@ -969,6 +969,8 @@ bool ANightPilot::InputKey(const FInputKeyEventArgs& Params)
         }
         if(Watching)
         {
+            if(K==EKeys::E && !Repeated && !Vacancy.IsEmpty() && Service && Service->Observing() &&
+               NightRules::Now(GetWorld())<VacancyUntil)ServerSubstitute(MatchTicket,Vacancy);
             const bool Previous=K==EKeys::Left || K==EKeys::A;
             const bool Next=K==EKeys::Right || K==EKeys::D || K==EKeys::SpaceBar;
             if(Wheel || (!Repeated && (Previous || Next)))Watch(Previous || Wheel<0?-1:1);
@@ -1646,6 +1648,14 @@ void ANightPilot::Invoke(FString Tag)
     else if(Tag==TEXT("quitround"))
     {
         if(CanLeaveEarly())RequestRetirement();
+        else if(Service && Service->Matched() && InBattle() && Fighter() && Fighter()->Alive() && !MatchTicket.IsEmpty())
+        {
+            if(!LeavingEarly)
+            {
+                LeavingEarly=true;
+                ServerDepart(MatchTicket);
+            }
+        }
         else if(GetNetMode()!=NM_Standalone)ExitRoom();
         else if(InBattle())ServerLeave();
         else UKismetSystemLibrary::QuitGame(GetWorld(),this,EQuitPreference::Quit,false);
