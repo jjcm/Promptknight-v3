@@ -18,10 +18,12 @@ namespace
     {
         uint8 Wishes=0;
     public:
+        bool SavedWantsDash=false;
         virtual void Clear() override
         {
             FSavedMove_Character::Clear();
             Wishes=0;
+            SavedWantsDash=false;
         }
         virtual void SetMoveFor(ACharacter* C,float Dt,const FVector& Input,FNetworkPredictionData_Client_Character& Data) override
         {
@@ -30,11 +32,19 @@ namespace
             const auto* Travel=Hero->Travel();
             Wishes=(Hero->Sprinting?FLAG_Custom_0:0) | (Travel->Reach?FLAG_Custom_1:0) |
                    (Hero->Walking?FLAG_Custom_2:0) | (Hero->IsAiming?FLAG_Custom_3:0);
+            SavedWantsDash=Travel->WantsDash;
             // Combining winds the capsule back to the first move. Only do so
             // during ordinary movement when no step has changed a timer.
             const auto& M=Travel->Motion;
-            if(Hero->Zipline() || Hero->CableJump || Wishes || Travel->bWantsToCrouch || M.Energy<100 || M.Lockout>0 ||
+            if(Hero->Zipline() || Hero->CableJump || Wishes || SavedWantsDash || Travel->bWantsToCrouch ||
+               M.Energy<NightRules::StaminaMax || M.Lockout>0 || M.DashTime>0 || M.DashCooldown>0 ||
+               M.AirJumps>0 || M.AirDashes>0 || M.DashJumped || M.WasJump || M.WasDash ||
                M.SlideQueued || M.WasLow || M.Pulling() || M.Slide>0 || M.Running)bForceNoCombine=true;
+        }
+        virtual void PrepMoveFor(ACharacter* C) override
+        {
+            FSavedMove_Character::PrepMoveFor(C);
+            if(auto* Hero=Cast<ANightFighter>(C))Hero->Travel()->WantsDash=SavedWantsDash;
         }
         virtual uint8 GetCompressedFlags() const override
         {
@@ -50,8 +60,30 @@ namespace
     };
 }
 
+bool FNightTraverseState::InDashJumpWindow() const
+{
+    if(DashTime<=0.f || DashAir || Energy<NightRules::StaminaBar)return false;
+    const float Elapsed=NightRules::DashDuration-DashTime;
+    return Elapsed>=NightRules::DashJumpWindowStart;
+}
+
+void FNightNetworkMoveData::ClientFillNetworkMoveData(const FSavedMove_Character& ClientMove,ENetworkMoveType MoveType)
+{
+    FCharacterNetworkMoveData::ClientFillNetworkMoveData(ClientMove,MoveType);
+    bWantsDash=static_cast<const FNightSavedMove&>(ClientMove).SavedWantsDash;
+}
+bool FNightNetworkMoveData::Serialize(UCharacterMovementComponent& CharacterMovement,FArchive& Ar,UPackageMap* PackageMap,ENetworkMoveType MoveType)
+{
+    if(!FCharacterNetworkMoveData::Serialize(CharacterMovement,Ar,PackageMap,MoveType))return false;
+    uint8 Extra=bWantsDash?1:0;
+    Ar.SerializeBits(&Extra,1);
+    if(Ar.IsLoading())bWantsDash=(Extra&1)!=0;
+    return !Ar.IsError();
+}
+
 UNightMovement::UNightMovement(const FObjectInitializer& Init):Super(Init)
 {
+    SetNetworkMoveDataContainer(MoveContainer);
     SetMoveResponseDataContainer(Reply);
     // A coach carries the chest before it carries each rider. After a
     // long frame the chest can be *between* the old and new world-space
@@ -68,10 +100,15 @@ bool UNightMovement::DoJump(bool Replaying,float Dt)
     // agreement, and lets the entire crew jump without a shared cooldown.
     auto* Hero=Cast<ANightFighter>(CharacterOwner);
     auto* Pad=Hero?ANightEvent::Springboard(*Hero):nullptr;
+    const bool WasGroundDash=Motion.DashTime>0.f && !Motion.DashAir;
+    const bool CanDashJump=WasGroundDash && Motion.InDashJumpWindow();
+    const FVector SavedDashDir=Motion.DashDir;
     if(!Super::DoJump(Replaying,Dt))return false;
     if(Pad)
     {
-        Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=false;
+        Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=Motion.DashJumped=false;
+        Motion.DashTime=0.f;
+        Motion.AirJumps=Motion.AirDashes=0;
         const FVector Direction=Acceleration.IsNearlyZero()?Hero->GetActorForwardVector():Acceleration.GetSafeNormal2D();
         constexpr double Lift=1960.;
         Velocity=Direction*885.+FVector(0,0,Lift);
@@ -80,6 +117,31 @@ bool UNightMovement::DoJump(bool Replaying,float Dt)
         Hero->SpringCredit=Lift*Lift/(2.*FMath::Max(1.,double(FMath::Abs(GetGravityZ()))));
         if(!Replaying && Hero->HasAuthority())Pad->JumpFlash();
         return true;
+    }
+    if(WasGroundDash)
+    {
+        Motion.DashTime=0.f;
+        Motion.DashAir=false;
+        Motion.SlideQueued=false;
+        if(CanDashJump)
+        {
+            Motion.Energy=FMath::Max(0.f,Motion.Energy-NightRules::StaminaBar);
+            Motion.Recovery=NightRules::Rest;
+            Motion.DashJumped=true;
+            Motion.SprintJump=true;
+            Motion.JumpArc=true;
+            const FVector Dir=SavedDashDir.IsNearlyZero()?Hero->GetActorForwardVector().GetSafeNormal2D():SavedDashDir;
+            Velocity=Dir*NightRules::DashJumpSpeed+FVector(0,0,NightRules::DashJumpLift);
+            return true;
+        }
+        // Early jump cancel before the sweet spot: normal jump, no extra stamina cost.
+        const double Speed2D=Velocity.Size2D();
+        if(Speed2D>NightRules::SprintSpeed)
+        {
+            const FVector Dir=Velocity.GetSafeNormal2D();
+            Velocity.X=Dir.X*NightRules::SprintSpeed;
+            Velocity.Y=Dir.Y*NightRules::SprintSpeed;
+        }
     }
     if(!Motion.JumpArc)
     {
@@ -92,7 +154,9 @@ bool UNightMovement::DoJump(bool Replaying,float Dt)
 bool UNightMovement::HandlePendingLaunch()
 {
     if(!Super::HandlePendingLaunch())return false;
-    Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=false;
+    Motion.JumpArc=Motion.SprintJump=Motion.SlideQueued=Motion.DashJumped=false;
+    Motion.DashTime=0.f;
+    Motion.AirJumps=Motion.AirDashes=0;
     return true;
 }
 // Keep a held interact live when running under a low section. The normal
@@ -137,6 +201,11 @@ void UNightMovement::OnMovementModeChanged(EMovementMode Previous,uint8 Custom)
     {
         if(!Motion.JumpArc || !IsMovingOnGround())Motion.SlideQueued=false;
         Motion.JumpArc=false;
+        Motion.DashJumped=false;
+        Motion.AirJumps=0;
+        Motion.AirDashes=0;
+        if(Motion.DashAir)Motion.DashTime=0.f;
+        Motion.DashAir=false;
     }
     // Mantling onto a shelf can enter walking without a normal Landed hit.
     if(IsMovingOnGround())
@@ -149,6 +218,7 @@ float UNightMovement::GetGravityZ() const
     if(!IsFalling())return Base;
     const auto* Hero=Cast<ANightFighter>(CharacterOwner);
     if(!Hero || Hero->Gliding)return Base;
+    if(Motion.DashTime>0.f && Motion.DashAir)return Base*NightRules::DashAirGravityScale;
     const bool Jump=Hero->GetLocalRole()==ROLE_SimulatedProxy?Hero->JumpHint:Motion.JumpArc;
     return Jump?Base*NightRules::JumpPull:Base;
 }
@@ -192,19 +262,26 @@ bool FNightMoveReply::Serialize(UCharacterMovementComponent& Move,FArchive& Ar,U
     if(!FCharacterMoveResponseDataContainer::Serialize(Move,Ar,Map))return false;
     if(IsCorrection())
     {
-        Ar<<State.Energy<<State.Recovery<<State.Lockout<<State.Slide<<State.Duration;
-        uint8 Bits=uint8(State.Exhausted)|(uint8(State.Running)<<1)|(uint8(State.WasLow)<<2)|(uint8(State.JumpArc)<<3)|
-            (uint8(State.SprintJump)<<4)|(uint8(State.SlideQueued)<<5);
-        Ar.SerializeBits(&Bits,6);
+        Ar<<State.Energy<<State.Recovery<<State.Lockout<<State.Slide<<State.Duration<<State.DashTime<<State.DashCooldown
+          <<State.AirJumps<<State.AirDashes;
+        uint16 Bits=uint16(State.Exhausted)|(uint16(State.Running)<<1)|(uint16(State.WasLow)<<2)|(uint16(State.JumpArc)<<3)|
+            (uint16(State.SprintJump)<<4)|(uint16(State.SlideQueued)<<5)|(uint16(State.DashAir)<<6)|
+            (uint16(State.DashJumped)<<7)|(uint16(State.WasJump)<<8)|(uint16(State.WasDash)<<9);
+        Ar.SerializeBits(&Bits,10);
         if(Ar.IsLoading())
         {
-            State.Exhausted=Bits&1;
-            State.Running=Bits&2;
-            State.WasLow=Bits&4;
-            State.JumpArc=Bits&8;
-            State.SprintJump=Bits&16;
-            State.SlideQueued=Bits&32;
+            State.Exhausted=(Bits&1)!=0;
+            State.Running=(Bits&2)!=0;
+            State.WasLow=(Bits&4)!=0;
+            State.JumpArc=(Bits&8)!=0;
+            State.SprintJump=(Bits&16)!=0;
+            State.SlideQueued=(Bits&32)!=0;
+            State.DashAir=(Bits&64)!=0;
+            State.DashJumped=(Bits&128)!=0;
+            State.WasJump=(Bits&256)!=0;
+            State.WasDash=(Bits&512)!=0;
         }
+        if(State.DashTime>0.f)Ar<<State.DashDir;
         if(State.Slide>0)Ar<<State.Heading;
         if(State.Pulling())Ar<<State.Pull<<State.Start<<State.Lip<<State.Landing;
     }
@@ -230,12 +307,16 @@ bool UNightMovement::ForcePositionUpdate(float Dt)
     if(Moved && HasValidData())TraceStep(*this,TEXT("forced"),GetPredictionData_Server_Character()->CurrentClientTimeStamp,Dt);
     return Moved;
 }
+#endif
 void UNightMovement::MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FVector& Input)
 {
+    if(const auto* Data=static_cast<const FNightNetworkMoveData*>(GetCurrentNetworkMoveData()))
+        WantsDash=Data->bWantsDash;
     Super::MoveAutonomous(Stamp,Dt,Flags,Input);
+#if !UE_BUILD_SHIPPING
     if(HasValidData())TraceStep(*this,CharacterOwner->HasAuthority()?TEXT("server"):TEXT("replay"),Stamp,Dt);
-}
 #endif
+}
 
 void UNightMovement::ClientHandleMoveResponse(const FCharacterMoveResponseDataContainer& Response)
 {
@@ -279,6 +360,7 @@ bool UNightMovement::ClientUpdatePositionAfterServerUpdate()
     auto* Hero=Cast<ANightFighter>(CharacterOwner);
     if(!Hero)return Super::ClientUpdatePositionAfterServerUpdate();
     TGuardValue<bool> RestoreReach(Reach,Reach);
+    TGuardValue<bool> RestoreDash(WantsDash,WantsDash);
     TGuardValue<bool> RestoreSprint(Hero->Sprinting,Hero->Sprinting);
     TGuardValue<bool> RestoreWalk(Hero->Walking,Hero->Walking);
     TGuardValue<bool> RestoreAim(Hero->IsAiming,Hero->IsAiming);
@@ -289,12 +371,14 @@ uint16 UNightMovement::Hint() const
     int Progress=0;
     if(Motion.Pulling())Progress=64+FMath::Clamp(FMath::RoundToInt(63.f*Motion.Pull/Motion.Duration),0,63);
     else if(Motion.Slide>0)Progress=NightSlide::Encode(1.f-Motion.Slide/SlideTime);
-    return uint16(FMath::RoundToInt(Motion.Energy) | (Motion.Exhausted?128:0) | (Motion.Running?256:0) | (Progress<<9));
+    const int PackedEnergy=FMath::Clamp(FMath::RoundToInt(Motion.Energy*120.f/NightRules::StaminaMax),0,120);
+    return uint16(PackedEnergy | (Motion.Exhausted?128:0) | (Motion.Running?256:0) | (Progress<<9));
 }
 void UNightMovement::ResetMotion()
 {
     Motion={};
     Reach=false;
+    WantsDash=false;
     if(auto* Hero=Cast<ANightFighter>(CharacterOwner)){Hero->TravelHint=Hint();Hero->JumpHint=false;}
 }
 
@@ -311,19 +395,72 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
     if(Hero->Downed)
     {
         Reach=false;
+        WantsDash=false;
         Motion.Slide=0.f;
+        Motion.DashTime=0.f;
+        Motion.DashAir=false;
+        Motion.DashJumped=false;
         Motion.Running=false;
         Motion.SlideQueued=false;
         Motion.WasLow=true;
+        Motion.WasJump=false;
+        Motion.WasDash=false;
         if(Motion.Pulling())EndPull(false);
         bWantsToCrouch=true;
         Super::UpdateCharacterStateBeforeMovement(Dt);
         return;
     }
     Motion.Lockout=FMath::Max(0.f,Motion.Lockout-Dt);
+    Motion.DashCooldown=FMath::Max(0.f,Motion.DashCooldown-Dt);
+    const bool DashEdge=WantsDash && !Motion.WasDash;
+    Motion.WasDash=WantsDash;
+    const bool JumpEdge=Hero->bPressedJump && !Motion.WasJump;
+    Motion.WasJump=Hero->bPressedJump;
     const bool Low=bWantsToCrouch;
     const bool Enter=Low && !Motion.WasLow;
     Motion.WasLow=Low;
+    // Ground & Air Dash: costs 1 full stamina bar. Max 1 air dash per airtime.
+    if(DashEdge && Motion.DashTime<=0.f && Motion.DashCooldown<=0.f && Motion.Energy>=NightRules::StaminaBar &&
+       !Motion.Pulling() && !Hero->Ride && !Hero->Zipline() &&
+       (IsMovingOnGround() || (IsFalling() && Motion.AirDashes==0)))
+    {
+        Motion.Energy=FMath::Max(0.f,Motion.Energy-NightRules::StaminaBar);
+        Motion.Recovery=NightRules::Rest;
+        Motion.DashAir=IsFalling();
+        if(Motion.DashAir)
+        {
+            ++Motion.AirDashes;
+            if(Velocity.Z<0.f)Velocity.Z=0.f;
+        }
+        Motion.Slide=0.f;
+        Motion.DashTime=NightRules::DashDuration;
+        Motion.DashCooldown=NightRules::DashCooldown;
+        Motion.DashDir=Acceleration.SizeSquared2D()>1.f?Acceleration.GetSafeNormal2D():Hero->GetActorForwardVector().GetSafeNormal2D();
+        if(Motion.DashDir.IsNearlyZero())Motion.DashDir=FVector::ForwardVector;
+        const float Peak=Motion.DashAir?NightRules::DashAirSpeed:NightRules::DashGroundSpeed;
+        Velocity.X=Motion.DashDir.X*Peak;
+        Velocity.Y=Motion.DashDir.Y*Peak;
+    }
+    // Mid-air Double Jump: costs 1 full stamina bar. Max 1 double jump per airtime.
+    if(JumpEdge && IsFalling() && !Motion.Pulling() && Motion.DashTime<=0.f && Motion.AirJumps==0 &&
+       Motion.Energy>=NightRules::StaminaBar && !Hero->Ride && !Hero->Zipline())
+    {
+        Motion.Energy=FMath::Max(0.f,Motion.Energy-NightRules::StaminaBar);
+        Motion.Recovery=NightRules::Rest;
+        ++Motion.AirJumps;
+        Motion.JumpArc=true;
+        Motion.SlideQueued=false;
+        Velocity.Z=NightRules::DoubleJumpLift;
+        if(Acceleration.SizeSquared2D()>1.f)
+        {
+            const FVector Redirect=Acceleration.GetSafeNormal2D();
+            const double AirSpeed=FMath::Max(Velocity.Size2D(),double(NightRules::RunSpeed*1.15f));
+            Velocity.X=Redirect.X*AirSpeed;
+            Velocity.Y=Redirect.Y*AirSpeed;
+        }
+    }
+    // ADS pauses during an active dash, while hipfire remains available.
+    if(Motion.DashTime>0.f)Hero->IsAiming=false;
     if(Motion.Slide>0 && !IsMovingOnGround())Motion.Slide=0;
     const double Speed=Velocity.Size2D();
     // Buffer a fresh tap through an accepted jump only. Consume it once,
@@ -331,7 +468,9 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
     if(Enter && Motion.JumpArc && IsFalling())Motion.SlideQueued=true;
     const bool Landing=Motion.SlideQueued && IsMovingOnGround();
     if(!IsFalling())Motion.SlideQueued=false;
-    if((Enter || Landing) && Motion.Slide<=0 && IsMovingOnGround() && Speed>=285 && Motion.Lockout<=0 &&
+    // Allow chaining Crouch at the tail of a ground dash straight into a Slide.
+    if(Enter && Motion.DashTime>0.f && !Motion.DashAir && IsMovingOnGround())Motion.DashTime=0.f;
+    if((Enter || Landing) && Motion.Slide<=0 && Motion.DashTime<=0.f && IsMovingOnGround() && Speed>=285 && Motion.Lockout<=0 &&
        Hero->HealAt<0 && Hero->SwingPhase()<0 && !Hero->Walking)
     {
         Motion.Slide=SlideTime;
@@ -349,18 +488,18 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
             Bonus=Motion.SprintJump?55.:55.*FMath::SmoothStep(.065,.185,Grade);
         }
         Velocity=Motion.Heading*(Entry+Bonus);
-        Motion.Recovery=.84f;
+        Motion.Recovery=NightRules::Rest;
     }
     bWantsToCrouch=(Low && !IsFalling()) || Motion.Slide>0;
     Super::UpdateCharacterStateBeforeMovement(Dt);
     bWantsToCrouch=Low;
     if(Motion.Slide>0 && !IsCrouching())Motion.Slide=0;
-    if(Reach && !Low && !IsCrouching() && !Motion.Pulling() && Motion.Lockout<=0 && (IsFalling() || IsMovingOnGround()) &&
-       Hero->SwingPhase()<0 && Hero->HealAt<0 && Hero->ReloadAt<0 && Hero->SwapAt<0)
+    if(Reach && !Low && !IsCrouching() && !Motion.Pulling() && Motion.DashTime<=0.f && Motion.Lockout<=0 &&
+       (IsFalling() || IsMovingOnGround()) && Hero->SwingPhase()<0 && Hero->HealAt<0 && Hero->ReloadAt<0 && Hero->SwapAt<0)
         TryLedge(*Hero);
 
     // Walking against a solid wall and holding Shift while still are free.
-    const bool Trying=Hero->CanBurst() && !Motion.Exhausted && !Motion.Pulling() && Motion.Slide<=0;
+    const bool Trying=Hero->CanBurst() && !Motion.Exhausted && !Motion.Pulling() && Motion.Slide<=0 && Motion.DashTime<=0.f;
     Motion.Running=Trying && (IsMovingOnGround() || IsFalling()) && Acceleration.SizeSquared2D()>1;
     if(Motion.Running && Speed>NightRules::RunSpeed*.92f)
     {
@@ -373,9 +512,9 @@ void UNightMovement::UpdateCharacterStateBeforeMovement(float Dt)
         }
     }
     else if(Motion.Recovery>0)Motion.Recovery=FMath::Max(0.f,Motion.Recovery-Dt);
-    else if(Motion.Slide<=0 && !Motion.Pulling() && IsMovingOnGround())
+    else if(Motion.Slide<=0 && !Motion.Pulling() && Motion.DashTime<=0.f)
     {
-        Motion.Energy=FMath::Min(100.f,Motion.Energy+(Hero->Relic==4?1.5f:1.f)*NightRules::Restore*Dt);
+        Motion.Energy=FMath::Min(NightRules::StaminaMax,Motion.Energy+(Hero->Relic==4?1.5f:1.f)*NightRules::Restore*Dt);
         if(Motion.Energy>=NightRules::Rejoin)Motion.Exhausted=false;
     }
 }
@@ -446,6 +585,11 @@ void UNightMovement::UpdateCharacterStateAfterMovement(float Dt)
             else Motion.Slide=FMath::Max(Downhill?Hold:0.f,Motion.Slide-Dt);
         }
     }
+    if(Motion.DashTime>0.f)
+    {
+        Motion.DashTime=FMath::Max(0.f,Motion.DashTime-Dt);
+        if(Motion.DashTime<=0.f)Motion.DashAir=false;
+    }
     if(Motion.Pulling() && (MovementMode!=MOVE_Custom || CustomMovementMode!=ClimbMode))Motion.Duration=0;
     Hero->TravelHint=Hint();
     Hero->JumpHint=Motion.JumpArc;
@@ -454,6 +598,16 @@ void UNightMovement::UpdateCharacterStateAfterMovement(float Dt)
 
 void UNightMovement::CalcVelocity(float Dt,float Friction,bool Fluid,float Braking)
 {
+    if(Motion.DashTime>0.f)
+    {
+        const float Alpha=1.f-FMath::Clamp(Motion.DashTime/NightRules::DashDuration,0.f,1.f);
+        const float Peak=Motion.DashAir?NightRules::DashAirSpeed:NightRules::DashGroundSpeed;
+        const float End=Motion.DashAir?NightRules::DashAirEndSpeed:NightRules::DashGroundEndSpeed;
+        const float DashSpeed=FMath::Lerp(Peak,End,Alpha*Alpha);
+        Velocity.X=Motion.DashDir.X*DashSpeed;
+        Velocity.Y=Motion.DashDir.Y*DashSpeed;
+        return;
+    }
     if(Motion.Slide<=0 || !IsMovingOnGround() || !CurrentFloor.IsWalkableFloor())
     {
         Super::CalcVelocity(Dt,Friction,Fluid,Braking);

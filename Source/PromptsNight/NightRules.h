@@ -183,9 +183,18 @@ namespace NightRules
     // Hold through the second 30 Hz input sample for consistent ledge clearance.
     constexpr float JumpTempo=1.20f, JumpLift=502.f*JumpTempo, JumpHold=.067f;
     constexpr float JumpPull=JumpTempo*JumpTempo;
-    // Energy stays a 0..100 percentage in saved moves, remote hints and HUD.
-    // Increase the distance of a full tank by half at the same pace and recharge time.
-    constexpr float Burn=22.f/1.5f, Rest=1.22f, Restore=22.4f, Rejoin=50.f;
+    // Three discrete stamina bars (100 units each, 300 total). Sprint drains
+    // continuously while Dash, Double Jump and Dash-Jump spend one full bar.
+    constexpr int StaminaBars=3;
+    constexpr float StaminaBar=100.f, StaminaMax=StaminaBar*StaminaBars;
+    constexpr float Burn=22.f/1.5f, Rest=.65f, Restore=22.2f, Rejoin=50.f;
+    constexpr float DashDuration=.24f, DashCooldown=.55f;
+    constexpr float DashGroundSpeed=1280.f, DashGroundEndSpeed=620.f;
+    constexpr float DashAirSpeed=1150.f, DashAirEndSpeed=520.f;
+    constexpr float DashAirGravityScale=.15f;
+    constexpr float DashJumpWindowStart=.11f;
+    constexpr float DashJumpSpeed=1080.f, DashJumpLift=JumpLift*1.12f;
+    constexpr float DoubleJumpLift=620.f;
     // Conservative route planning speed allows for turns and inclines.
     constexpr float DistancePace=505;
     constexpr float CollectRadius=229, HealSeconds=2.05f, SwapSeconds=.49f;

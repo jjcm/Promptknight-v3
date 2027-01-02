@@ -74,15 +74,29 @@ void FUI::Vitals(ANightFighter* Who)
     Meter(Y-37,Who->Shield,Sea,Shield,Who->WardFlash,Who->WardEcho);
     Meter(Y,Who->Health,Who->Health>30?Lime:Red,Heart,Who->HealthFlash,Who->HealthEcho);
     Cut(X,Y-97,87,46,Tint(Night,.75),6,8);
-    if(!Who->Gliding && (Who->Stamina()<100 || Who->Bursting()))
+    if(!Who->Gliding && !Who->Downed)
     {
         const double LeftEdge=X+219;
-        const C Energy=Who->Winded()?Sun:(Who->Bursting()?Lime:Paper);
+        const float Bars=Who->StaminaBars();
+        const bool DashJumpReady=Who->InDashJumpWindow();
+        const C Energy=DashJumpReady?Sun:(Who->Winded()?Sun:(Who->Dashing() || Who->Bursting()?Lime:Paper));
         Cut(LeftEdge,Y-94,162,40,Tint(Night,.79),6,5);
-        Text(Who->Winded()?TEXT("RECOVER"):TEXT("STAMINA"),LeftEdge+10,Y-81,15,Energy,Bold,Left,119);
-        Cut(LeftEdge+10,Y-69,142,7,Tint(Paper,.2),2,2);
-        if(Who->Stamina()>0)Cut(LeftEdge+10,Y-69,1.42*Who->Stamina(),7,Energy,2,2);
-        if(Who->Winded())Rect(LeftEdge+80,Y-70,2,9,Paper);
+        Text(DashJumpReady?TEXT("DASH JUMP"):Who->Winded()?TEXT("RECOVER"):TEXT("STAMINA"),LeftEdge+10,Y-81,15,Energy,Bold,Left,119);
+        const int FullCount=FMath::FloorToInt(Bars);
+        constexpr double SegW=44.,SegGap=5.;
+        for(int I=0;I<NightRules::StaminaBars;++I)
+        {
+            const double SX=LeftEdge+10.+I*(SegW+SegGap);
+            const float Fill=FMath::Clamp(Bars-float(I),0.f,1.f);
+            Cut(SX,Y-69,SegW,7,Tint(Paper,.2),2,2);
+            if(Fill>0.f)
+            {
+                const bool Full=Fill>=.999f;
+                const bool Highlight=DashJumpReady && I==FullCount-1;
+                const C Tone=Highlight?Sun:(Full?Energy:Tint(Sea,.88));
+                Cut(SX,Y-69,SegW*Fill,7,Tone,2,2);
+            }
+        }
     }
     const int Quick=Who->QuickToken();
     const bool Shell=Quick==Who->ShellToken;

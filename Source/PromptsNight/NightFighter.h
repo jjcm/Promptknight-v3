@@ -152,7 +152,15 @@ public:
     float Speed() const;
     UNightMovement* Travel() const {return CastChecked<UNightMovement>(GetCharacterMovement());}
     uint16 Pace() const {return GetLocalRole()==ROLE_SimulatedProxy?TravelHint:Travel()->Hint();}
-    int Stamina() const {return Pace()&127;}
+    float StaminaBars() const
+    {
+        return GetLocalRole()==ROLE_SimulatedProxy?float(TravelHint&127)/40.f:
+            FMath::Clamp(Travel()->Motion.Energy/NightRules::StaminaBar,0.f,float(NightRules::StaminaBars));
+    }
+    int Stamina() const {return FMath::Clamp(FMath::RoundToInt(StaminaBars()*100.f/NightRules::StaminaBars),0,100);}
+    bool Dashing() const {return GetLocalRole()!=ROLE_SimulatedProxy && Travel()->Motion.Dashing();}
+    bool DashJumping() const {return GetLocalRole()!=ROLE_SimulatedProxy && Travel()->Motion.DashJumped;}
+    bool InDashJumpWindow() const {return GetLocalRole()!=ROLE_SimulatedProxy && Travel()->Motion.InDashJumpWindow();}
     bool Winded() const {return (Pace()&128)!=0;}
     bool Bursting() const {return (Pace()&256)!=0;}
     float SlideProgress() const {int Code=Pace()>>9;return Code>0 && Code<64?(Code-1)/62.f:-1.f;}
@@ -468,6 +476,9 @@ private:
     float LastCell=0,LastSlide=0,LastHeal=-1.f;
     float SkidClock=0,SkidAge=0,LastPull=-1,LastSkid=-1;
     bool WasWinded=false;
+    bool WasDashing=false,WasDashJumped=false;
+    uint8 LastAirJumps=0;
+    int LastFullBars=NightRules::StaminaBars;
     bool Drawing=false,WasAiming=false;
     uint16 LoadedFeet=0;
     uint32 ContactSerial=0;

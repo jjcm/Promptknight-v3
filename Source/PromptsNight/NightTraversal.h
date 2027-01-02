@@ -11,14 +11,20 @@ class ANightFighter;
 // missed move must never give us an extra jump, free sprint or second slide.
 struct FNightTraverseState
 {
-    float Energy=100, Recovery=0, Lockout=0;
+    float Energy=300.f, Recovery=0, Lockout=0;
     bool Exhausted=false, Running=false, WasLow=false, JumpArc=false;
     bool SprintJump=false, SlideQueued=false;
+    bool DashAir=false, DashJumped=false, WasJump=false, WasDash=false;
+    uint8 AirJumps=0, AirDashes=0;
+    float DashTime=0.f, DashCooldown=0.f;
+    FVector DashDir=FVector::ZeroVector;
     float Slide=0;
     FVector Heading=FVector::ZeroVector;
     float Pull=0, Duration=0;
     FVector Start=FVector::ZeroVector, Lip=FVector::ZeroVector, Landing=FVector::ZeroVector;
     bool Pulling() const {return Duration>0;}
+    bool Dashing() const {return DashTime>0.f;}
+    bool InDashJumpWindow() const;
     static constexpr float RiseEnd=.612f;
     float CrossEnd(double Half) const;
     FVector PositionAt(float Phase,double Half) const;
@@ -33,6 +39,26 @@ struct FNightCatchTrack
 private:
     FVector Grip=FVector::ZeroVector, Anchor=FVector::ZeroVector;
     FVector Target=FVector::ZeroVector, Last=FVector::ZeroVector;
+};
+
+// Extra client input beyond FSavedMove_Character's four custom flag bits.
+struct FNightNetworkMoveData final : FCharacterNetworkMoveData
+{
+    bool bWantsDash=false;
+    virtual void ClientFillNetworkMoveData(const FSavedMove_Character& ClientMove,ENetworkMoveType MoveType) override;
+    virtual bool Serialize(UCharacterMovementComponent& CharacterMovement,FArchive& Ar,UPackageMap* PackageMap,ENetworkMoveType MoveType) override;
+};
+
+struct FNightNetworkMoveDataContainer final : FCharacterNetworkMoveDataContainer
+{
+    FNightNetworkMoveDataContainer()
+    {
+        NewMoveData=&MoveData[0];
+        PendingMoveData=&MoveData[1];
+        OldMoveData=&MoveData[2];
+    }
+private:
+    FNightNetworkMoveData MoveData[3];
 };
 
 // Standard UE good-move acknowledgements are unchanged. A correction also
@@ -56,6 +82,7 @@ public:
 
     FNightTraverseState Motion;
     bool Reach=false;
+    bool WantsDash=false;
     uint32 CorrectionSequence=0;
 
     using Super::DoJump;
@@ -71,8 +98,8 @@ public:
     virtual bool ClientUpdatePositionAfterServerUpdate() override;
 #if !UE_BUILD_SHIPPING
     virtual bool ForcePositionUpdate(float Dt) override;
-    virtual void MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FVector& Input) override;
 #endif
+    virtual void MoveAutonomous(float Stamp,float Dt,uint8 Flags,const FVector& Input) override;
     using Super::ServerMoveHandleClientError;
     virtual void ServerMoveHandleClientError(float Stamp,float Dt,const FVector& Input,const FVector& Location,
         FMovementBaseInterfaceData* Base,FName Bone,uint8 Mode) override;
@@ -88,6 +115,7 @@ public:
     void ResetMotion();
     uint16 Hint() const;
 private:
+    FNightNetworkMoveDataContainer MoveContainer;
     FNightMoveReply Reply;
     TOptional<FVector> CableFrom;
     void TryLedge(const ANightFighter& Hero);
