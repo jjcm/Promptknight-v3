@@ -330,6 +330,11 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.locator('[data-op=policy]').click()
     expect(page.locator('#social')).to_contain_text('Squads set by host')
     assert not visitor.request.get('/v1/social').json()['permissions']['selfAssign']
+    page.locator('[data-op=screening][data-mode=on]').click()
+    expect(page.locator('#social')).to_contain_text('Screening on')
+    assert visitor.request.get('/v1/social').json()['screening']
+    page.locator('[data-op=screening][data-mode=off]').click()
+    expect(page.locator('#social')).to_contain_text('Watch squadmates until your squad is out')
     menu.click()
     page.locator(f'[data-op=add][data-name="{contact}"]').click()
     expect(page.locator('dialog')).not_to_be_visible()

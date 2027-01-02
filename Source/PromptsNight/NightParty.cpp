@@ -66,6 +66,8 @@ bool UNightOnline::Handle(const FString& Tag)
     else if(Tag==TEXT("net.squadNext"))++SquadPage;
     else if(Tag==TEXT("net.observe") && CanAssignSelf)PartyAction(TEXT("observe"));
     else if(Tag.StartsWith(TEXT("net.policy.")) && CanSetPolicy)PartyAction(TEXT("policy"),Tag.RightChop(11));
+    else if(Tag==TEXT("net.screening.on") && CanSetScreening)PartyAction(TEXT("screening"),TEXT("on"));
+    else if(Tag==TEXT("net.screening.off") && CanSetScreening)PartyAction(TEXT("screening"),TEXT("off"));
     else if(Tag==TEXT("net.split"))PartyAction(TEXT("split"));
     else if(Tag.StartsWith(TEXT("net.join.")) && CanAssignSelf)PartyAction(TEXT("join"),Tag.RightChop(9));
     else if(Tag.StartsWith(TEXT("net.arrange.")) && CanArrange)PartyAction(TEXT("arrange"),Tag.RightChop(12));
@@ -328,15 +330,23 @@ void FUI::Social()
                  Net.Managed?TEXT("Managed by host and moderators"):TEXT("Open • Members choose their squad"),
                  Net.CanSetPolicy && !Moving?333:94,741,20,Paper,Bold,Left,Net.CanSetPolicy && !Moving?393:625);
             Text(!Net.LastError.IsEmpty()?Net.LastError:Busy?TEXT("Friends are still playing. Return to the party to split off."):
-                 Net.Queued?TEXT("Cancel search to change squads."):TEXT("Changing squads clears ready checks."),94,806,19,Sun,Bold,Left,620);
+                 Net.Queued?TEXT("Cancel search to change squads."):TEXT("Changing teams or screening clears ready checks."),94,806,19,Sun,Bold,Left,620);
             if(Net.CanArrange && !Moving)
             {
                 Button(TEXT("net.arrange.auto"),TEXT("Auto group"),745,715,227,53,false,People,Editable);
                 Button(TEXT("net.arrange.shuffle"),TEXT("Shuffle"),992,715,222,53,false,Shuffle,Editable);
                 Button(TEXT("net.arrange.balance"),TEXT("Balance skill"),1234,715,266,53,false,Star,Editable);
-                Text(TEXT("Auto groups by join order. Skill uses recent eliminations and placement."),1500,807,18,Soft,Normal,Right,765);
             }
             else Text(TEXT("First in each squad chooses the drop."),1499,741,21,Sea,Bold,Right);
+            if(!Moving && !Busy)
+            {
+                if(Net.CanSetScreening)
+                    Button(Net.Screening?TEXT("net.screening.off"):TEXT("net.screening.on"),
+                           Net.Screening?TEXT("Disable screening"):TEXT("Allow screening"),745,782,269,50,false,Eye,Editable);
+                Text(Net.Screening?TEXT("Watch party rivals before a wipe • Next match only"):
+                     TEXT("Watch squadmates until your squad is out"),
+                     1500,807,18,Net.Screening?Sun:Soft,Bold,Right,Net.CanSetScreening?474:740);
+            }
             return;
         }
         Text(TEXT("PARTY"),X,148,51,Paper,Tall);
@@ -386,7 +396,9 @@ void FUI::Social()
             Text(TEXT("Invite a friend"),X+65,Y,18,Hot(TEXT("net.friends"))?Lime:Paper,Bold);
         }
         if(List.Num()>1 && !Net.Queued && !Net.CanSplit)
-            Text(Net.Managed?TEXT("Teams set by host and moderators."):TEXT("Choose Squads to change teams or watch."),X,524,16,Paper,Bold,Left,342);
+            Text(Net.Screening?TEXT("Screening on • Watch party rivals early"):
+                 Net.Managed?TEXT("Teams set by host and moderators."):TEXT("Choose Squads to change teams or watch."),
+                 X,524,16,Net.Screening?Sun:Paper,Bold,Left,342);
         if(Pages>1)
         {
             if(Net.PartyPage)Small(TEXT("net.partyPrev"),Prev,End-174,523,36);

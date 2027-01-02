@@ -347,3 +347,77 @@ func TestPartyAutoRechecksPlayersChangingSides(t *testing.T) {
 		}
 	}
 }
+
+func TestPartyScreeningConsent(t *testing.T) {
+	a := testServer(t)
+	users, tokens, skins := friendsParty(t, a, 5)
+	call := func(status, i int, op, mode string) obj {
+		t.Helper()
+		return a.call(status, tokens[i], partyRoute, obj{"action": op, "mode": mode, "ready": true, "skin": skins[i]})
+	}
+	screen := func(status, i int, mode string) obj { t.Helper(); return call(status, i, "screening", mode) }
+	view := func(i int) obj { t.Helper(); return a.call(200, tokens[i], "social?game=1", nil) }
+	if view(1)["screening"] != false || view(1)["permissions"].(obj)["screening"] != false {
+		t.Fatal("expected squad-only default")
+	}
+	screen(409, 1, "on")
+	screen(409, 0, "")
+	a.call(200, tokens[0], partyRoute, obj{"action": "promote", "username": users[1].Name})
+	if view(1)["permissions"].(obj)["screening"] != true {
+		t.Fatal("moderator missing permission")
+	}
+	call(200, 3, "ready", "")
+	screen(200, 0, "on")
+	if v := view(3); v["screening"] != true || v["party"].([]any)[3].(obj)["ready"] != false {
+		t.Fatal("a new disclosure requires a new ready check")
+	}
+	screen(200, 1, "off")
+	if view(2)["screening"] != false {
+		t.Fatal("disable failed")
+	}
+	screen(200, 1, "on")
+	call(200, 0, "policy", "managed")
+	if view(2)["screening"] != true {
+		t.Fatal("changing team policy changed screening")
+	}
+	for i := 1; i < len(tokens); i++ {
+		call(200, i, "ready", "")
+	}
+	call(200, 0, "queue", "")
+	screen(409, 1, "off")
+	a.step.Add(1)
+	outsider, tok := a.account("Unrelated")
+	a.call(200, tok, "social?game=1", nil)
+	a.call(200, tok, partyRoute, obj{"action": "queue", "skin": a.drawKey(tok)})
+	a.step.Add(13)
+	a.lobby.tick()
+	m := a.lobby.current[users[0].ID]
+	if m == nil || a.lobby.current[outsider.ID] != m {
+		t.Fatal("expected one shared match")
+	}
+	for i := range tokens {
+		v := view(i)
+		if v["screening"] != false || v["match"].(obj)["screening"] != true {
+			t.Fatal("missing reservation or stale lobby consent")
+		}
+	}
+	other := a.call(200, tok, "social?game=1", nil)["match"].(obj)
+	if other["screening"] != nil {
+		t.Fatal("unrelated party inherited screening")
+	}
+	for _, entry := range other["seats"].([]any) {
+		if _, ok := entry.(obj)["screening"]; ok {
+			t.Fatal("screening exported through public seat")
+		}
+	}
+	a.call(200, tokens[1], partyRoute, obj{"action": "finish", "match": m.id})
+	screen(409, 1, "on")
+	call(200, 1, "split", "")
+	if view(1)["screening"] != false || view(2)["match"].(obj)["screening"] != true {
+		t.Fatal("split should leave the old policy only with the live match")
+	}
+	a.call(200, tokens[0], partyRoute, obj{"action": "finish", "match": m.id})
+	if view(0)["screening"] != false {
+		t.Fatal("screening carried into the next lobby")
+	}
+}

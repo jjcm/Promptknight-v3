@@ -109,6 +109,7 @@ void UNightOnline::NewReservation(const Json& Match)
         if(TeamSizes.FindRef(Member.Team)==1)Member.Team=0;
     }
     MatchId=Id;
+    MatchScreening=Flag(Match,TEXT("screening"));
     Slot=Index;
     Seats=MoveTemp(Roster);
     SquadsOpen=false;
@@ -337,6 +338,7 @@ void UNightOnline::ClearMatch()
     PendingExit=false;
     Slot=INDEX_NONE;
     HostAway=false;
+    MatchScreening=false;
     MatchId.Reset();Ticket.Reset();Seats.Reset();ReservedSkin.Reset();Progress.Reset();
 }
 void UNightOnline::EndSession(bool Travel)

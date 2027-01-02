@@ -67,6 +67,7 @@ type member struct {
 	turnLaunch string
 }
 type party struct {
+	screening bool // Consent for the next reservation only.
 	Managed   bool
 	Manual    bool
 	split     *party
@@ -93,8 +94,9 @@ type invite struct {
 	limit   int
 }
 type seat struct {
-	Party    int  `json:"party,omitempty"`
-	Observer bool `json:"observer,omitempty"`
+	screening bool // Immutable for this seat. Never broadcast another party's policy.
+	Party     int  `json:"party,omitempty"`
+	Observer  bool `json:"observer,omitempty"`
 	player
 	Slot     int     `json:"slot"`
 	Team     int     `json:"team"`
@@ -156,6 +158,9 @@ func (l *lobby) remove(uid string) {
 	}
 	a.Members = slices.DeleteFunc(a.Members, func(m member) bool { return m.ID == uid })
 	if len(a.Members) > 0 {
+		if len(a.Members) == 1 {
+			a.screening = false
+		}
 		a.Members[0].moderator = false
 	}
 	a.reset()
@@ -250,7 +255,7 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		v.group.rebalance()
 		l.groups[p.ID] = v.group
 		delete(l.invites, p.ID)
-	case "arrange", "join", "observe", "split", "policy", "assign", "bench", "promote", "demote", "kick":
+	case "arrange", "join", "observe", "split", "policy", "screening", "assign", "bench", "promote", "demote", "kick":
 		if op != "kick" && wire != fullWire && wire != "" {
 			return "Update the game to manage squads."
 		}
@@ -371,6 +376,7 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 	result := obj{"user": p, "friends": contacts, "party": members, "partyLimit": maxParty, "squadLimit": maxSquad, "observerLimit": maxObservers, "canSplit": l.canSplit(a, p.ID), "leader": a.leader(), "invites": invitations, "queued": a.Since > 0, "queueSeconds": int64(0)}
 	result["permissions"] = access.partyPermissions
 	result["teamPolicy"] = a.teamPolicy()
+	result["screening"] = a.screening
 	if a.Since > 0 {
 		result["queueSeconds"] = now - a.Since
 	}
@@ -386,6 +392,9 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 			return result
 		}
 		i := m.index(p.ID)
+		if m.seats[i].screening {
+			status["screening"] = true
+		}
 		seats := slices.Clone(m.seats)
 		for j := range seats {
 			if i != 0 && i != j {
@@ -629,12 +638,14 @@ func (l *lobby) tick() {
 					slot := seat{player: v.player, Slot: len(m.seats), Team: teams[v.Squad], Skin: v.Skin, Proof: id(16), ticket: id(32), Observer: observers}
 					if strings.HasPrefix(a.Pool, fullWire+"/") {
 						slot.Party = pi + 1
+						slot.screening = a.screening
 					}
 					m.seats = append(m.seats, slot)
 					l.current[v.ID] = m
 				}
 				if observers {
 					a.reset()
+					a.screening = false
 					a.split = nil
 					for i := range a.Members {
 						a.Members[i].returned = false

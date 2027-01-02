@@ -102,6 +102,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     }
     if(!Net.Username.StartsWith(TEXT("pkqa_"))){Fail(TEXT("reserved for test accounts"));return true;}
     const bool PartyTest=TestMatch && NightRemote::LocalPort() && FParse::Param(Cmd,TEXT("NightPartyTest"));
+    const bool ExpectScreening=PartyTest && FParse::Param(Cmd,TEXT("NightScreeningTest"));
     if(PartyTest && Step>=20)
     {
         // Exercise guest return and voluntary regrouping through real
@@ -118,7 +119,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         if(Step==21 && Net.Party.Num()==2 && !Net.CanSplit)
         {
-            if(Net.Managed || Net.Self()->Role==TEXT("moderator")){Fail(TEXT("authority followed split"));return true;}
+            if(Net.Managed || Net.Screening || Net.Self()->Role==TEXT("moderator")){Fail(TEXT("authority followed split"));return true;}
             if(!Net.PartyHost() && !Net.Self()->Ready && Net.CanPlay())Net.Handle(TEXT("net.queue"));
             if(Net.PartyHost() && Net.CanPlay()){Net.Handle(TEXT("net.queue"));++Step;}
             if(!Net.PartyHost() && Net.Queued)++Step;
@@ -534,19 +535,22 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             if(Time-At<2.3 || Net.Requesting)return true;
             if(!Net.SquadsOpen){Net.Handle(TEXT("net.squads"));return true;}
             if(Time-At<3.)return true;
-            if(Net.Self() && Net.Self()->Role==TEXT("moderator") && !Net.Managed)
+            const bool AwaitingPolicy=!Net.Managed || Net.Screening!=ExpectScreening;
+            if(Net.Self() && Net.Self()->Role==TEXT("moderator") && AwaitingPolicy)
             {
                 if(Time-At>20.){Fail(TEXT("moderator could not lock squads"));return true;}
-                if(!FApp::CanEverRender()){Net.Handle(TEXT("net.policy.managed"));return true;}
+                const FString Key=!Net.Managed?TEXT("net.policy.managed"):TEXT("net.screening.on");
+                if(!ExpectScreening && Net.Screening){Fail(TEXT("unexpected screening"));return true;}
+                if(!FApp::CanEverRender()){Net.Handle(Key);return true;}
                 auto* HUD=Cast<ANightHUD>(P.GetHUD());
-                const auto* Control=HUD?HUD->Buttons.FindByPredicate([](const auto& B){return B.Name==TEXT("net.policy.managed");}):nullptr;
+                const auto* Control=HUD?HUD->Buttons.FindByPredicate([&](const auto& B){return B.Name==Key;}):nullptr;
                 if(!Control)return true;
                 P.LastMouse=(Control->Lo+Control->Hi)*.5;
                 if(HUD->Target(P.LastMouse)!=Control->Name || !P.PointerPress()){Fail(TEXT("team policy hitbox"));return true;}
                 P.Pointer(false);
                 return true;
             }
-            if(Net.PartyHost() && !Net.Managed)
+            if(AwaitingPolicy)
             {
                 if(Time-At>40.)Fail(TEXT("host did not receive moderator policy"));
                 return true;
@@ -570,6 +574,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(PartyTest)
     {
         const auto& Mine=Net.Seats[Net.Slot];
+        if(Net.MatchScreening!=ExpectScreening){Fail(TEXT("reservation screening mismatch"));return true;}
         if(Step<5){Shot(TEXT("Matched"));Step=5;}
         if(State->Phase==ENightPhase::Countdown && State->LaunchAt>0 && State->UntilLaunch()<4 && Step==5)
         {
@@ -609,15 +614,49 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
                 if(!F->Bot)
                 {
                     ++Humans;
-                    if(!State->Squad(F->User,Net.Account))Mode->Death(F,nullptr,NightRules::StormElimination);
+                    if(F->User==Net.Seats[1].Id)Mode->Death(F,nullptr,NightRules::StormElimination);
                 }
             }
             if(Field!=NightRules::FieldSize || Humans!=Count-1){Fail(TEXT("observer counted in field"));return true;}
             UE_LOG(LogTemp,Display,TEXT("Night party field %d players %d bots %d"),Field,Humans,Field-Humans);
             ++Step;
         }
-        if(!Mine.Observer && Mine.Team!=Net.Seats[0].Team && Step==7 && Time-Since>5.)
+        // Eliminate one member first. Cycle both directions with two live
+        // teammates, three party opponents and 94 unrelated bots.
+        static bool Checked=false;
+        if(Net.Slot==1 && Step==7 && !Checked && P.SquadWatching && P.Spectating.IsValid())
         {
+            if(P.Position || P.ScreeningOpponent()){Fail(TEXT("initial camera must follow a teammate"));return true;}
+            TSet<FString> Seen;
+            for(int I=0;I<12;++I)
+            {
+                P.Watch(I<6?1:-1);
+                const auto* View=P.Viewing();
+                if(!View || View->Bot || View->User==Net.Account || (!ExpectScreening && P.ScreeningOpponent()))
+                {Fail(TEXT("ineligible pre-wipe target"));return true;}
+                Seen.Add(View->User);
+            }
+            if(Seen.Num()!=(ExpectScreening?5:2)){Fail(TEXT("wrong pre-wipe camera set"));return true;}
+            if(ExpectScreening)
+            {
+                for(int I=0;I<5 && !P.ScreeningOpponent();++I)P.Watch(1);
+                if(!P.ScreeningOpponent()){Fail(TEXT("screening unavailable"));return true;}
+            }
+            UE_LOG(LogTemp,Display,TEXT("Night verified pre-wipe screening %d targets %d"),int(ExpectScreening),Seen.Num());
+            Shot(TEXT("BeforeWipe"));
+            Checked=true;
+        }
+        if(!Net.Slot && Step==8 && Time-Since>11.)
+        {
+            auto* Mode=P.GetWorld()->GetAuthGameMode<ANightMode>();
+            for(ANightFighter* F:Mode->Fighters)
+                if(!F->Bot && !F->Guardian && F->Alive() && !State->Squad(F->User,Net.Account))
+                    Mode->Death(F,nullptr,NightRules::StormElimination);
+            ++Step;
+        }
+        if(!Mine.Observer && Mine.Team!=Net.Seats[0].Team && Step==7 && Time-Since>13.)
+        {
+            if(Net.Slot==1 && !Checked){Fail(TEXT("missed the pre-wipe interval"));return true;}
             if(!P.Position || P.ReportRows.Num()!=3){Fail(TEXT("squad result size"));return true;}
             P.Invoke(TEXT("spectate"));
             if(!P.Viewing() || P.Viewing()->Bot || !State->Squad(P.Viewing()->User,Net.Seats[0].Id))
@@ -625,7 +664,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             UE_LOG(LogTemp,Display,TEXT("Night wiped squad watching opposing friends"));
             ++Step;
         }
-        if(Step==8 && (Net.Slot==1 || Net.Slot==3) && Time-Since>7.)
+        if(Step==8 && (Net.Slot==1 || Net.Slot==3) && Time-Since>15.)
         {
             P.Invoke(TEXT("back"));
             if(P.Screen!=ENightScreen::Result){Fail(TEXT("spectator return"));return true;}

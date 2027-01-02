@@ -372,6 +372,7 @@ void UNightOnline::Reset(bool Erase)
     FriendName.Reset();Party.Reset();Invites.Reset();Friends.Reset();Seats.Reset();
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendOffset=PartyPage=SquadPage=0;
     CanSplit=SquadsOpen=false;
+    CanSetScreening=Screening=MatchScreening=false;
     QueueAllowed=InviteAllowed=CanArrange=CanAssignSelf=CanSetPolicy=Managed=false;
     PendingKick.Reset();MovingMember.Reset();
     StatsReady=false;
@@ -621,6 +622,8 @@ void UNightOnline::ReceiveSocial(const Json& Data)
     CanArrange=Flag(Grants,TEXT("arrange"));
     CanAssignSelf=Flag(Grants,TEXT("selfAssign"));
     CanSetPolicy=Flag(Grants,TEXT("policy"));
+    CanSetScreening=Flag(Grants,TEXT("screening"));
+    Screening=Flag(Data,TEXT("screening"));
     Managed=Str(Data,TEXT("teamPolicy"))==TEXT("managed");
     if(!Party.ContainsByPredicate([&](const auto& V){return V.Id==MovingMember && V.CanMove;}))MovingMember.Reset();
     if(!Party.ContainsByPredicate([&](const auto& V){return V.Id==PendingKick && V.CanKick;}))PendingKick.Reset();
@@ -678,7 +681,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready,int Destin
     auto Body=New();
     Body->SetStringField(TEXT("action"),Action);
     if(Action==TEXT("join"))Body->SetNumberField(TEXT("squad"),FCString::Atoi(*Name));
-    else if(Action==TEXT("arrange") || Action==TEXT("policy"))Body->SetStringField(TEXT("mode"),Name);
+    else if(Action==TEXT("arrange") || Action==TEXT("policy") || Action==TEXT("screening"))Body->SetStringField(TEXT("mode"),Name);
     else if(!Name.IsEmpty())Body->SetStringField(TEXT("username"),Name);
     if(Action==TEXT("assign"))Body->SetNumberField(TEXT("squad"),Destination);
     if(Action==TEXT("queue") || Action==TEXT("ready"))

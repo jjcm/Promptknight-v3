@@ -13,6 +13,7 @@ const (
 )
 
 type partyPermissions struct {
+	Screening  bool `json:"screening"`
 	Invite     bool `json:"invite"`
 	Arrange    bool `json:"arrange"`
 	Policy     bool `json:"policy"`
@@ -56,7 +57,7 @@ func (l *lobby) access(a *party, id string) partyAccess {
 		coordinate := idle && (role == partyHost || role == partyModerator)
 		return partyAccess{group: a, viewer: id, role: role, idle: idle, partyPermissions: partyPermissions{
 			Invite:  idle && len(a.Members) < maxParty,
-			Arrange: coordinate, Policy: coordinate,
+			Arrange: coordinate, Policy: coordinate, Screening: coordinate && len(a.Members) > 1,
 			SelfAssign: idle && (!a.Managed || coordinate),
 			Queue:      idle && role == partyHost,
 		}}
@@ -102,7 +103,7 @@ func (a *party) teamPolicy() string {
 }
 
 func (a *party) needsPartyWire() bool {
-	if a.Managed || a.Manual || len(a.Members) > maxSquad {
+	if a.screening || a.Managed || a.Manual || len(a.Members) > maxSquad {
 		return true
 	}
 	for _, m := range a.Members {
@@ -123,6 +124,14 @@ func (l *lobby) manage(v partyAccess, target, op string, plan formation) string 
 		subject.moderator = false
 	case op == "kick" && grants.CanKick:
 		l.remove(target)
+	case op == "screening" && v.Screening:
+		if plan.Mode != "on" && plan.Mode != "off" {
+			return "Choose whether to allow early party viewing."
+		}
+		if enable := plan.Mode == "on"; a.screening != enable {
+			a.screening = enable
+			a.reset() // Everyone readies again with the new visibility rule.
+		}
 	case op == "policy" && v.Policy:
 		if plan.Mode != "open" && plan.Mode != "managed" {
 			return "Choose open or managed squads."

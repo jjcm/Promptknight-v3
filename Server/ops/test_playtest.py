@@ -209,6 +209,10 @@ class PartyChecks(unittest.TestCase):
             playtest.cli(['crew','--large-party'])
         args=playtest.cli(['crew','--loopback','--large-party'])
         self.assertEqual((args.party,args.clients,args.render),(7,7,3))
+        self.assertFalse(args.screening)
+        self.assertTrue(playtest.cli(['crew','--loopback','--large-party','--screening']).screening)
+        with self.assertRaises(SystemExit):
+            playtest.cli(['crew','--screening'])
 
     def test_full_field_uses_a_distinct_identity_per_client(self):
         names = playtest.fixture_names(100)

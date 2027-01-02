@@ -79,6 +79,7 @@ def cli(argv=None):
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
     parser.add_argument('--large-party',action='store_true',
                         help='Seven loopback clients, an observing leader, two trios, a wipe and a breakaway queue')
+    parser.add_argument('--screening',action='store_true',help='Test moderator consent to watch other party squads before a wipe')
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
     parser.add_argument('--peer-app',type=Path,help='Use a second Mac Development build for the second client')
@@ -119,6 +120,7 @@ def cli(argv=None):
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args(argv)
+    if args.screening and not args.large_party:parser.error('--screening requires --large-party')
     if args.large_party:
         if not args.loopback or args.mode!='online' or any((args.timing,args.closing,args.retire,args.group_aid,
                 args.weapon_check,args.medic,args.fast_return,args.interrupt_relay,args.report)):
@@ -455,6 +457,7 @@ def run_game(opts,dest,accounts):
                 command.append('-NightRetire')
                 if opts.retire=='guest':command.append('-NightRetireGuest')
             if opts.large_party:command.append('-NightPartyTest')
+            if opts.screening:command.append('-NightScreeningTest')
             if opts.road_test:command.append('-NightRoadTest')
             if opts.group_aid:command.append('-NightGroupAid')
             if opts.medic:command.append('-NightMedic')
@@ -499,7 +502,9 @@ def run_game(opts,dest,accounts):
                     assert 'team 0 pins 0' in raw and 'observer 1' in raw
                     assert request(s,'stats')['matches']==stats[i]
                 if i==1:assert 'Night party field 100 players 6 bots 94' in raw
-                if i==2:assert any(f['relation']=='sent' for f in request(s,'social')['friends'])
+                if i==2:
+                    assert any(f['relation']=='sent' for f in request(s,'social')['friends'])
+                    assert f'Night verified pre-wipe screening {int(opts.screening)} targets {5 if opts.screening else 2}' in raw
                 if i in (2,4,6):assert 'Night wiped squad watching opposing friends' in raw
                 if i in (2,4):assert 'passed after requeue' in raw
                 continue
@@ -610,7 +615,7 @@ def run_game(opts,dest,accounts):
             print('Confirmed',i,rank,row['sent'],row['received'],flush=True)
             summary.append(row)
         if opts.large_party:
-            proof=dict(loopback=True,fighters=100,humans=6,bots=94,observers=1,squads=[3,3],requeued=2)
+            proof=dict(loopback=True,fighters=100,humans=6,bots=94,observers=1,squads=[3,3],requeued=2,screening=opts.screening)
             (dest/'verified.json').write_text(json.dumps(proof,indent=2)+'\n')
             print('Verified two trios, one observer, a friend request and a two-player requeue',flush=True)
         if opts.closing:

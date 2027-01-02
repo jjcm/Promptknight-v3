@@ -428,25 +428,41 @@ void ANightPilot::LookAt(ANightFighter* To)
             FVector::DistSquared(It->GetActorLocation(),To->GetActorLocation())<FMath::Square(ANightChest::ArtWakeRange))
             It->PrimaryActorTick.UpdateTickIntervalAndCoolDown(0.f);
 }
+bool ANightPilot::ScreeningOpponent() const
+{
+    if(!SquadWatching || !Spectating.IsValid())return false;
+    const auto* State=StateOfPlay();
+    return !State || !Book || !State->Squad(Book->PlayerId,Spectating->User);
+}
+
 void ANightPilot::Watch(int By)
 {
     if(Position==0 && !SquadWatching && !(Service && Service->Observing()))return;
+    // Only the server's squad result ends the restriction. Missing pawns
+    // during replication or an ambulance return never imply a wipe.
+    const auto* State=StateOfPlay();
+    TSet<FString> Friends;
+    if(Service && Service->Matched() && Service->Seats.IsValidIndex(Service->Slot))
+        for(const auto& Seat:Service->Seats)
+            if(!Seat.Observer && Seat.Party==Service->Seats[Service->Slot].Party)Friends.Add(Seat.Id);
+    const bool Screening=SquadWatching && Service && Service->MatchScreening;
+    TSet<FString> Mates;
     TArray<ANightFighter*> Live;
     for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
         if(It->Alive() || It->Winner)
         {
-            if(SquadWatching && (!StateOfPlay() || !StateOfPlay()->Squad(Book->PlayerId,It->User)))continue;
+            if(SquadWatching)
+            {
+                if(!State || !Book || It->User==Book->PlayerId)continue;
+                if(State->Squad(Book->PlayerId,It->User))Mates.Add(It->User);
+                else if(!Screening || !Friends.Contains(It->User))continue;
+            }
             Live.Add(*It);
         }
     if(Live.IsEmpty()){Spectating.Reset();return;}
-    // The match reservation survives party changes. Prefer friends after
-    // a wipe, but never widen the view while a squad is still in play.
-    TSet<FString> Friends;
-    if(Service && Service->Seats.IsValidIndex(Service->Slot))
-        for(const auto& Seat:Service->Seats)
-            if(Seat.Party==Service->Seats[Service->Slot].Party)Friends.Add(Seat.Id);
     Live.Sort([&](const ANightFighter& A,const ANightFighter& B)
     {
+        if(Mates.Contains(A.User)!=Mates.Contains(B.User))return Mates.Contains(A.User);
         if(Friends.Contains(A.User)!=Friends.Contains(B.User))return Friends.Contains(A.User);
         if(A.Bot!=B.Bot)return !A.Bot;
         return A.User<B.User;
@@ -592,7 +608,8 @@ void ANightPilot::ClientSquadWatching_Implementation(const FString& Ticket)
     SquadWatching=Watching=true;
     MiniHeld=InputMap=false;
     Blur();
-    Toast(TEXT("Your squad is still in. Stay to share the result."),5.f);
+    Toast(Service && Service->MatchScreening?TEXT("Screening on. A / D cycles through your party."):
+          TEXT("Your squad is still in. Stay to share the result."),5.f);
 }
 void ANightPilot::ClientResult_Implementation(const FString& Ticket,int32 Place,int32 Field,int32 Takedowns,const FString& Responsible,const TArray<FNightRoundLine>& Rows,int32 Seconds,const FString& Recovered)
 {

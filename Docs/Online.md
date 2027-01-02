@@ -24,6 +24,7 @@ A **party** is an invitation group of up to 100 players and eight observers that
 | Join a squad or observe in an open party | Yes | Yes | Yes |
 | Choose own seat in a managed party | Yes | Yes | No |
 | Open or lock squads, auto group, shuffle or balance | Yes | Yes | No |
+| Allow early viewing across party squads for the next match | Yes | Yes | No |
 | Move someone, send them to observers or kick them | Any other member | Ordinary members only | No |
 | Grant or revoke moderator | Yes | No | No |
 | Start matchmaking | Yes | No | No |
@@ -41,6 +42,7 @@ The server computes `permissions` for the viewer and `role`, `canPromote`, `canD
 | Action | Input | Effect |
 | --- | --- | --- |
 | `policy` | `mode` of `open` or `managed` | Change who can move themselves. Existing teams stay put. |
+| `screening` | `mode` of `on` or `off` | Allow or disable early party viewing for the next match. A change clears ready checks. |
 | `promote`, `demote` | `username` | Grant or revoke moderation. |
 | `kick` | `username` | Remove another membership. No ban. |
 | `join`, `assign` | `squad` from 1 to 100, plus `username` for assign | Move yourself or another person. An unused number creates a squad. |
@@ -48,15 +50,19 @@ The server computes `permissions` for the viewer and `role`, `canPromote`, `canD
 | `arrange` | `mode` of `auto`, `shuffle` or `balance` | Regroup all players, including host and moderators. Preserve observers. Auto spreads players by join order. Shuffle randomizes order. Balance sorts recent form and reverses direction on each pass. |
 | `split` | Returned from a still-live match | Start or join a new party with other volunteers. Queuing or accepting an outside invitation closes that group to later volunteers. |
 
-Auto updates when membership changes. Manual choices and one-time arrangements persist until another choice. To stay together, join the same squad. The host or a moderator can regroup all players. Explicit moves, regrouping and departures clear ready checks. On a new arrival, existing players who change squads must ready up again. Setting policy or changing a role preserves readiness. Skill uses the latest 20 recorded rounds across modes. For each, add up to eight eliminations and (100 − placement) / 100, then average with five prior rounds worth one point each. The estimate stays on the server. It has no effect on public matchmaking.
+Auto updates when membership changes. Manual choices and one-time arrangements persist until another choice. To stay together, join the same squad. The host or a moderator can regroup all players. Explicit moves, regrouping and departures clear ready checks. On a new arrival, existing players who change squads must ready up again. Changing open or managed placement or a membership role preserves readiness. Skill uses the latest 20 recorded rounds across modes. For each, add up to eight eliminations and (100 − placement) / 100, then average with five prior rounds worth one point each. The estimate stays on the server. It has no effect on public matchmaking.
 
 A reservation freezes match membership and player or observer seats. The party number groups social contacts within that match. The team number is unique across the match and governs combat. The first playing seat hosts the simulation, even when the party host observes. Player slots precede observers, whose team is zero. Observers have a normal authenticated connection, receive the cast and load the map. They never possess a fighter or submit a placement. In the game, singleton teams use the existing solo rules. A party and a squad can be separate audiences for future chat. No chat channels are created here.
+
+**Death view.** Until the squad result arrives, an eliminated player can cycle only through surviving teammates. A missing pawn never counts as a wipe. A party host or moderator can explicitly enable screening before matchmaking. This adds living players from other squads in the same party to the cycle. The initial camera still prefers a teammate. Pings are disabled while screening a party opponent. Chat, scoring, revives and team information retain their usual boundaries. Once the squad is wiped, normal spectating starts with surviving party members. Dedicated observers can watch from the start.
+
+The service sends `permissions.screening` and the pending `screening` choice to the lobby. A change requires everyone to ready up again. At reservation, the lobby consumes the choice, freezes it for that party alone and sends `match.screening` on full snapshots. An absent flag means off. Splitting or editing another party has no effect on live seats. Match clients enforce target selection and ping controls on the normal camera and input paths. This does not prevent sharing information in external calls.
 
 The lobby admits a party only when player and observer seats both fit. Legacy game clients keep their four-person limit and separate queues. The game host still has to serve live guests. Observers can see opponents, so account for outside voice calls in competitive sessions.
 
 ### Local playtest
 
-Run `.venv/bin/python -Bu Server/ops/playtest.py large_party_01 --loopback --large-party --timeout 240` with a fresh tag and a built Development editor. Seven temporary accounts share a private relay. One observes, two trios drop separately, one trio is eliminated, and two guests return to queue together. The test exercises promotion through the host menu, a friend request and a squad lock by the new moderator, squad-only drop markers, spectating, the 100-fighter field, fresh roles on split and unchanged observer stats. It stops after confirming the new search. For the full service limit, TestPartySeatsAndObservers uses 108 real local relay connections without running 108 copies of Unreal.
+Run `.venv/bin/python -Bu Server/ops/playtest.py large_party_01 --loopback --large-party --timeout 240` with a fresh tag and a built Development editor. Seven temporary accounts share a private relay. One observes, two trios drop separately, one trio is eliminated, and two guests return to queue together. The test exercises promotion through the host menu, a friend request and a squad lock by the new moderator, squad-only drop markers, spectating, the 100-fighter field, fresh roles on split and unchanged observer stats. It stops after confirming the new search. Run again with a new tag and `--screening` for the moderator opt-in. Before the wipe, the eliminated client cycles in both directions through two teammates by default, or five party players with screening. Both runs also check after the wipe. For the full service limit, TestPartySeatsAndObservers uses 108 real local relay connections without running 108 copies of Unreal.
 
 ## Canceling a party search
 

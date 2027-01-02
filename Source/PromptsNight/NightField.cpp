@@ -1175,9 +1175,11 @@ void FUI::InGame()
                 return Member.Id==Who->User && Member.Party==P.Service->Seats[P.Service->Slot].Party;
             });
         Box(559,Y1-132,482,93,Tint(Night,.90),16);
-        Text((Friend && !P.SquadWatching?TEXT("PARTY   /   "):TEXT("WATCHING   /   "))+Who->Alias.ToUpper(),
+        const bool Screening=P.ScreeningOpponent();
+        Text((Screening?TEXT("SCREENING   /   "):Friend && !P.SquadWatching?TEXT("PARTY   /   "):TEXT("WATCHING   /   "))+Who->Alias.ToUpper(),
              800,Y1-102,27,Sea,Tall,Center,453);
-        Text(Leave?TEXT("A / D   Switch player        Esc   Leave match"):TEXT("A / D   Switch player        Esc   Results"),
+        Text(Screening?TEXT("A / D   Switch player     •     Pings disabled"):
+             Leave?TEXT("A / D   Switch player        Esc   Leave match"):TEXT("A / D   Switch player        Esc   Results"),
              800,Y1-65,19,Paper,Bold,Center,453);
         return;
     }

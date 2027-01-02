@@ -137,6 +137,7 @@ public:
     bool CanLeaveEarly() const;
     void RequestRetirement();
     void Watch(int Step);
+    bool ScreeningOpponent() const;
     void LookAt(ANightFighter* Target);
     ANightFighter* Fighter() const;
     ANightFighter* Viewing() const;

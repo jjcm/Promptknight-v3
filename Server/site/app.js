@@ -625,6 +625,7 @@ function friends(){
  const grants=s.permissions||{}
  const capacity=s.partyLimit||4
  const manage=grants.policy?act('party','policy','',s.teamPolicy==='managed'?'Open squads':'Lock squads',s.teamPolicy==='managed'?'open':'managed'):''
+ const screening=grants.screening?act('party','screening','',s.screening?'Disable screening':'Allow screening',s.screening?'off':'on'):''
  const arrange=grants.arrange?['auto','shuffle','balance'].map((mode,i)=>act('party','arrange','',['Auto group','Shuffle','Balance skill'][i],mode)).join(''):''
  function member(f){
    const me=f.id===s.user.id
@@ -639,7 +640,8 @@ function friends(){
  return `<h2>Friends <em>${people.length}</em></h2>
  ${s.invites.map(f=>row(f,'Party invite',act('party','accept',f.username,'Join')+act('party','decline',f.username,'Decline'))).join('')}
  ${s.party.length>1?`<h3>Your party · ${s.party.length}/${capacity}</h3><p>${s.teamPolicy==='managed'?'Squads set by host and moderators':'Open squads'} · Ready up in game</p>
- ${manage||arrange?`<div class="teamTools">${manage}${arrange}</div>`:''}${ordered.map(member).join('')}`:''}
+ ${s.party.some(p=>p.inMatch)?'':`<p class="subtle">${s.screening?'Screening on · Watch party rivals before a wipe next match.':'Watch squadmates until your squad is out.'}</p>`}
+ ${manage||arrange||screening?`<div class="teamTools">${manage}${arrange}${screening}</div>`:''}${ordered.map(member).join('')}`:''}
  ${s.friends.length?s.friends.map(f=>{
  const kind=f.relation, joined=s.party.some(x=>x.id===f.id)
  if(kind==='received')return row(f,'Friend request',act('friends','accept',f.username,'Accept')+act('friends','decline',f.username,'Decline'))
@@ -916,7 +918,7 @@ async function socialAction(kind,action,username,mode,squad){
  await api(kind,{action,username,...(mode?{mode}:{}),...(Number(squad)?{squad:Number(squad)}:{})})
  userState.social=await api('social')
  if($('#social'))$('#social').innerHTML=friends()
- const notices={promote:'Moderator appointed.',demote:'Moderator removed.',kick:'Member removed from party.',assign:'Squad changed.',bench:'Moved to observers.',add:'Friend request sent.',invite:'Party invitation sent.',remove:'Removed.',leave:'You left the party.',accept:'Accepted.'}
+ const notices={screening:'Screening updated. Ready up again in game.',promote:'Moderator appointed.',demote:'Moderator removed.',kick:'Member removed from party.',assign:'Squad changed.',bench:'Moved to observers.',add:'Friend request sent.',invite:'Party invitation sent.',remove:'Removed.',leave:'You left the party.',accept:'Accepted.'}
  if(notices[action])notify(notices[action])
 }
 async function action(el){

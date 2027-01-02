@@ -151,6 +151,8 @@ public:
     FString FriendName,FriendSearch,LastSearch,FriendOptions,PartyContact,SendingInvite,JoiningInvite;
     bool ContactInList=false;
     bool CanSplit=false,SquadsOpen=false;
+    // Lobby consent expires when the service freezes this party's reservation.
+    bool CanSetScreening=false,Screening=false,MatchScreening=false;
     bool QueueAllowed=false,InviteAllowed=false,CanArrange=false,CanAssignSelf=false,CanSetPolicy=false,Managed=false;
     FString PendingKick,MovingMember;
     int PartyPage=0,SquadPage=0;
