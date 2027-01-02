@@ -225,6 +225,17 @@ class PartyChecks(unittest.TestCase):
                 playtest.cli(flags)
             self.assertEqual(playtest.cli(flags+['--large-party']).substitution,choice)
 
+    def test_contested_handoff_only_kills_local_test_client(self):
+        flags=['crew','--loopback','--large-party']
+        stress=['--contested','--abrupt','--lag-ms','150']
+        with self.assertRaises(SystemExit):playtest.cli(flags+stress)
+        flags+=['--substitution','manual']
+        args=playtest.cli(flags+stress)
+        self.assertEqual(playtest.cli(flags+stress+['--interrupt-relay']).relay_outage_ms,1300)
+        self.assertEqual((args.party,args.clients,args.lag_ms,args.abrupt),(9,9,150,True))
+        for extra in (['--app','build'],['--lag-ms','-1'],['--lag-ms','301']):
+            with self.assertRaises(SystemExit):playtest.cli(flags+stress+extra)
+
     def test_full_field_uses_a_distinct_identity_per_client(self):
         names = playtest.fixture_names(100)
         self.assertEqual(len(names),100)

@@ -316,6 +316,33 @@ void UNightOnline::PumpSession(ANightPilot& Local,ANightState& State)
     }
 }
 
+// A relay slot is permanently closed after its reconnect grace period.
+// Close just that transport and let Unreal run its ordinary pawn departure
+// and logout path. A substitute still owns their own observer transport.
+void UNightOnline::CloseDepartedGuests(const Json& Match)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Departed=nullptr;
+    if(!Match->TryGetArrayField(TEXT("departed"),Departed) || !Pilot.IsValid())return;
+    auto* Mode=Pilot->GetWorld()->GetAuthGameMode<ANightMode>();
+    if(!Mode || !Mode->Online || !Mode->Match || Mode->Match->Match!=MatchId || !Mode->Match->OnIsland())return;
+    TSet<FString> Gone;
+    for(const auto& Item:*Departed)
+    {
+        double Index=0.;
+        if(Item && Item->TryGetNumber(Index) && Index>=1 && Index<Seats.Num() && Index==int(Index))
+            Gone.Add(Seats[int(Index)].Id);
+    }
+    for(ANightPilot* Guest:Mode->Pilots)
+    {
+        if(!IsValid(Guest) || Guest->IsLocalController() || !Guest->HasSeat || !Gone.Contains(Guest->User))continue;
+        auto* Link=Guest->GetNetConnection();
+        if(!Link || Link->GetConnectionState()!=USOCK_Open)continue;
+        Guest->Retired=true;
+        UE_LOG(LogTemp,Display,TEXT("Night relay confirmed guest departure"));
+        Link->Close();
+    }
+}
+
 void UNightOnline::Failed(const FString& Why)
 {
     if(Failure.IsEmpty())

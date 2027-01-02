@@ -12,6 +12,7 @@
 #include "NightSupply.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
 #include "InputKeyEventArgs.h"
 #include "NightBook.h"
 #include "NightRules.h"
@@ -108,6 +109,10 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(PartyTest && SubTest.IsEmpty())FParse::Value(Cmd,TEXT("NightSubTest="),SubTest);
     const bool Substitute=PartyTest && !SubTest.IsEmpty();
     const bool Auto=SubTest==TEXT("auto"),Expire=SubTest==TEXT("expire");
+    // Six combat seats, observers 6 and 7 on side two, and a control
+    // observer on the other side. Screening grants no substitution rights.
+    const bool Contested=Substitute && Count==9;
+    const bool Abrupt=Substitute && FParse::Param(Cmd,TEXT("NightDropClient"));
     static int RecordsBeforeExit=0;
     if(Substitute && Step==19)
     {
@@ -572,7 +577,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
                 if(Time-At>40.)Fail(TEXT("host did not receive moderator policy"));
                 return true;
             }
-            if(Auto && Net.PartyHost() && !Net.Self()->AutoSub)
+            if(Auto && Net.Self()->Observer && !Net.Self()->AutoSub)
             {
                 if(!Net.CanVolunteer){Fail(TEXT("observer cannot volunteer"));return true;}
                 if(!FApp::CanEverRender()){Net.Handle(TEXT("net.autosub.on"));return true;}
@@ -592,12 +597,12 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         }
         // Leave the listen host and the moderator unready. Both must deploy
         // with their actual selections under an observing party host.
-        if(ForceTest && Step==4 && Net.Party.Num()==7)
+        if(ForceTest && Step==4 && Net.Party.Num()==Count)
         {
             if(Net.PartyHost())
             {
                 if(!Net.CanPlay(true) || Net.Requesting || Net.Queued)return true;
-                for(int I=3;I<7;++I)if(!Net.Party[I].Ready)return true;
+                for(int I=3;I<Count;++I)if(!Net.Party[I].Ready)return true;
                 if(Net.CanPlay() || Net.Party[1].Ready || Net.Party[2].Ready)
                 {Fail(TEXT("ready bypass precondition"));return true;}
                 auto* HUD=Cast<ANightHUD>(P.GetHUD());
@@ -627,7 +632,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         {
             if(ForceTest && Net.PartyHost())
             {
-                if(Net.Party.Num()!=7 || Net.Party[1].Ready || Net.Party[2].Ready)
+                if(Net.Party.Num()!=Count || Net.Party[1].Ready || Net.Party[2].Ready)
                 {Fail(TEXT("override changed ready flags"));return true;}
                 UE_LOG(LogTemp,Display,TEXT("Night verified host override with two unready members"));
             }
@@ -641,6 +646,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(PartyTest)
     {
         const auto& Mine=Net.Seats[Net.Slot];
+        const bool Eligible=Mine.Observer && Mine.Side==Net.Seats[5].Side;
         if(ForceTest && Mine.Skin!=Skin){Fail(TEXT("override changed skin"));return true;}
         if(Net.MatchScreening!=ExpectScreening){Fail(TEXT("reservation screening mismatch"));return true;}
         if(Step<5){Shot(TEXT("Matched"));Step=5;}
@@ -661,7 +667,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             {
                 if(P.Fighter() || !P.Watching || !P.Viewing() || P.Viewing()->Bot || P.Book->Committed())
                 {Fail(TEXT("observer acquired a pawn, trial or wrong camera"));return true;}
-                if(!P.SquadWatching || P.ScreeningOpponent() || Mine.AutoSub!=Auto || Mine.Side!=Net.Seats[1].Side)
+                if(!P.SquadWatching || P.ScreeningOpponent() || Mine.AutoSub!=Auto || Eligible!=(Net.Slot!=8))
                 {Fail(TEXT("observer assignment"));return true;}
                 TSet<FString> Seen;
                 for(int I=0;I<14;++I)
@@ -678,6 +684,8 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             }
             else if(!P.Fighter() || !P.Book->Committed() || !State->FindSeat(Net.Account) || State->FindSeat(Net.Account)->Team!=Mine.Team)
             {Fail(TEXT("wrong player team"));return true;}
+            if(auto* Info=P.GetPlayerState<APlayerState>())
+                UE_LOG(LogTemp,Display,TEXT("Night deployment ping slot %d %.0f ms"),Net.Slot,Info->GetPingInMilliseconds());
             UE_LOG(LogTemp,Display,TEXT("Night verified deployment slot %d team %d observer %d"),Net.Slot,Mine.Team,Mine.Observer);
             Step=7;
         }
@@ -702,7 +710,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
                     if(F->User==Net.Seats[1].Id)Mode->Death(F,nullptr,NightRules::StormElimination);
                 }
             }
-            if(Field!=NightRules::FieldSize || Humans!=Count-1){Fail(TEXT("observer counted in field"));return true;}
+            if(Field!=NightRules::FieldSize || Humans!=6){Fail(TEXT("observer counted in field"));return true;}
             UE_LOG(LogTemp,Display,TEXT("Night party field %d players %d bots %d"),Field,Humans,Field-Humans);
             ++Step;
         }
@@ -738,26 +746,38 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
                 if(F->User==Vacated.Id)PreviousBody=F;
         if(Substitute && Net.Slot==5 && Step==7 && Time-Since>6.)
         {
+            // The private harness kills this process from outside Unreal, so
+            // neither the Leave RPC nor the normal exit path can run.
+            if(Abrupt)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Night ready for abrupt disconnect slot 5"));
+                Step=18;
+                return true;
+            }
             RecordsBeforeExit=P.Book->Games;
             Step=19;
             P.Invoke(TEXT("quitround"));
             return true;
         }
-        if(Mine.Observer && Step==7 && Substitute)
+        if(Mine.Observer && !Eligible && (!P.Vacancy.IsEmpty() || P.Fighter() || !P.PlayingFor.IsEmpty()))
+        {Fail(TEXT("unrelated squad received a vacancy"));return true;}
+        if(Eligible && Step==7 && Substitute)
         {
             if(!P.Vacancy.IsEmpty() && !Verified)
             {
                 if(Auto || P.Vacancy!=Vacated.Id || P.Fighter() || P.VacancyUntil<=NightRules::Now(P.GetWorld()))
                 {Fail(TEXT("unexpected substitute offer"));return true;}
+                UE_LOG(LogTemp,Display,TEXT("Night substitute offer slot %d %.2fs left"),Net.Slot,P.VacancyUntil-NightRules::Now(P.GetWorld()));
                 Shot(TEXT("Offer"));
                 Verified=true;
                 At=Time;
             }
-            if(!Expire && Verified && !Settled && Time-At>1.2)
+            if(!Expire && Verified && !Settled && !P.Vacancy.IsEmpty() && Time-At>1.2)
             {
                 FInputKeyEventArgs Args{};
                 Args.Key=EKeys::E;Args.Event=IE_Pressed;P.InputKey(Args);
                 Args.Event=IE_Released;P.InputKey(Args);
+                UE_LOG(LogTemp,Display,TEXT("Night substitute E slot %d"),Net.Slot);
                 Settled=true;
             }
             auto* Body=P.Fighter();
@@ -766,16 +786,21 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
                 if(Expire || (!Auto && !Settled) || Net.Observing() || P.Book->Committed() ||
                    Body->User!=Vacated.Id || Body->Skin!=Vacated.Skin || !P.Playing())
                 {Fail(TEXT("substitute seat or locker"));return true;}
+                At=Time;
                 P.Signal(FVector2D(1200.,300.));
                 Shot(TEXT("Takeover"));
                 UE_LOG(LogTemp,Display,TEXT("Night verified substitute controls %s"),*SubTest);
                 ++Step;
             }
         }
-        if(Mine.Observer && Substitute && !Expire && Step==8 && Time-Since>13. && Time-Since<15. &&
-           (!P.Signals.Contains(Vacated.Id) || P.Signals.Contains(Net.Account)))
-        {Fail(TEXT("substitute squad ping"));return true;}
-        const double WipeAt=Substitute?18.:11.;
+        static bool Echoed=false;
+        if(Eligible && Step==8 && !Echoed && P.Signals.Contains(Vacated.Id))
+        {
+            if(P.Signals.Contains(Net.Account)){Fail(TEXT("substitute ping attributed to observer"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night substitute ping echo slot %d %.0f ms"),Net.Slot,(Time-At)*1000.);
+            Echoed=true;
+        }
+        const double WipeAt=Abrupt?41.:Substitute?18.:11.;
         if(!Net.Slot && Step==8 && Time-Since>WipeAt)
         {
             auto* Mode=P.GetWorld()->GetAuthGameMode<ANightMode>();
@@ -783,33 +808,51 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             {
                 auto* Body=PreviousBody.Get();
                 if(!Body || (Expire?(!Body->ScoreIssued || Body->Alive() || Body->Pilot):
-                    (!Body->Alive() || !Body->Pilot || Body->Pilot->User!=Net.Seats[6].Id ||
+                    (!Body->Alive() || !Body->Pilot ||
+                     (Body->Pilot->User!=Net.Seats[6].Id && (!Contested || Auto || Body->Pilot->User!=Net.Seats[7].Id)) ||
                      Body->Pilot->Fighter()!=Body || Body->Pilot->PlayingFor!=Vacated.Id ||
                      Body->Health!=83 || Body->Shield!=37 || Body->Takedowns!=2 ||
                      !Body->Gear[NightRules::Pistol].Equipped || Body->Gear[NightRules::Pistol].Loaded!=7 ||
                      Body->Gear[NightRules::Pistol].Spare!=29)))
                 {Fail(TEXT("vacant body state or expiry"));return true;}
-                UE_LOG(LogTemp,Display,TEXT("Night verified vacancy outcome %s"),*SubTest);
+                int Owners=0;
+                for(ANightPilot* Peer:Mode->Pilots)if(Peer->PlayingFor==Vacated.Id || Peer->Fighter()==Body)++Owners;
+                if(Owners!=(Expire?0:1)){Fail(TEXT("wrong controller count"));return true;}
+                UE_LOG(LogTemp,Display,TEXT("Night verified vacancy outcome %s owners %d"),*SubTest,Owners);
             }
             for(ANightFighter* F:Mode->Fighters)
                 if(!F->Bot && !F->Guardian && F->Alive() && !State->Squad(F->User,Net.Account))
                     Mode->Death(F,nullptr,NightRules::StormElimination);
             ++Step;
         }
-        if(Mine.Observer && Time-Since>WipeAt+2. && Step<9)
+        if(Mine.Observer && !Eligible && Time-Since>WipeAt+2. && Step<9)
+        {
+            if(!P.SquadWatching || !Net.Observing() || P.Position || P.Book->Committed() ||
+               !P.Viewing() || !State->Squad(P.Viewing()->User,Net.Seats[0].Id))
+            {Fail(TEXT("other squad wipe unlocked observer"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night verified opposing observer still restricted"));
+            Step=9;
+        }
+        if(Eligible && Time-Since>WipeAt+2. && Step<9)
         {
             if(P.Book->Committed() || P.SquadWatching || !P.Vacancy.IsEmpty())
             {Fail(TEXT("observer stuck after wipe"));return true;}
-            if(Substitute && !Expire)
+            if(!Expire && Substitute && Step==8)
             {
-                if(!P.Position || P.ReportRows.Num()!=3 || P.Eliminations!=2 || Step!=8)
+                if(!Echoed || !P.Position || P.ReportRows.Num()!=3 || P.Eliminations!=2 || Step!=8)
                 {Fail(TEXT("substitute result"));return true;}
                 static double ResultShot=-1.;
                 if(ResultShot<0.){Shot(TEXT("SubResult"));ResultShot=Time;}
                 if(Time-ResultShot<.45)return true;
                 P.Invoke(TEXT("spectate"));
             }
-            else if(Expire && !Verified){Fail(TEXT("missed expiry offer"));return true;}
+            else
+            {
+                if(P.Fighter() || !Net.Observing() || !P.PlayingFor.IsEmpty() || P.Position ||
+                   (Substitute && !Auto && (!Verified || (!Expire && !Settled))))
+                {Fail(TEXT("unexpected spectator state after handoff"));return true;}
+                UE_LOG(LogTemp,Display,TEXT("Night verified spectator retained slot %d"),Net.Slot);
+            }
             if(!P.Viewing() || !State->Squad(P.Viewing()->User,Net.Seats[0].Id))
             {Fail(TEXT("observer after wipe"));return true;}
             UE_LOG(LogTemp,Display,TEXT("Night verified observer after wipe"));
@@ -833,9 +876,9 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             P.Invoke(TEXT("home"));
             return true;
         }
-        if(Time-Since>(Net.Slot?46.:52.))
+        if(Time-Since>WipeAt+(Net.Slot?28.:34.))
         {
-            if(Step<7){Fail(TEXT("missed deployment"));return true;}
+            if(Step<7 || (Mine.Observer && Step!=9)){Fail(TEXT("missed deployment or wipe"));return true;}
             UE_LOG(LogTemp,Display,TEXT("Night party rehearsal passed"));
             FPlatformMisc::RequestExit(false);
         }

@@ -664,6 +664,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
         if(Str(Match,TEXT("id"))==MatchId && Flag(Match,TEXT("hosting")))
         {
             ReadyToHost=true;
+            if(Slot==0 && StartedRound && !Departing)CloseDepartedGuests(Match);
             const bool HostMissing=Slot>0 && Flag(Match,TEXT("hostAway"));
             if(HostMissing!=HostAway)NightDiagnostics::Event(HostMissing?"match host disconnected":"match host reconnected");
             HostAway=HostMissing;

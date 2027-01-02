@@ -415,6 +415,20 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 		if m.ready && m.peers[0] == nil && m.seats[0].lostAt != 0 {
 			status["hostAway"] = true
 		}
+		// Only the simulation host needs final guest departures. A missing
+		// socket is recoverable until depart has actually retired its slot.
+		// Include this even on compact polls for an already known roster.
+		if m.ready && m.seats[0].ID == p.ID {
+			var departed []int
+			for i := 1; i < len(m.seats); i++ {
+				if m.seats[i].left {
+					departed = append(departed, i)
+				}
+			}
+			if len(departed) > 0 {
+				status["departed"] = departed
+			}
+		}
 		result["match"] = status
 		// The full-field roster is immutable. Only skip it for a client that
 		// already has this exact reservation. Hosting can change every poll.

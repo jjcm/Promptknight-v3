@@ -219,6 +219,7 @@ private:
     void InstallResults(ANightPilot& Local);
     void PumpSession(ANightPilot& Local,ANightState& State);
     void NewReservation(const Json& Match);
+    void CloseDepartedGuests(const Json& Match);
     void Failed(const FString& Why);
     void ClearMatch();
     void SubmitScores();

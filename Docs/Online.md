@@ -65,6 +65,8 @@ The service sends `permissions.screening` and the pending `screening` choice to 
 
 **Substitution.** On a live human departure during deployment or battle, the simulation host checks for connected observers of the original squad. An observer who enabled **Auto sub** gets control immediately, in reservation order if several volunteered. Otherwise those observers have six server seconds to press **E**. The first valid request takes possession. Screening never extends eligibility. The unattended fighter remains vulnerable, stops firing and keeps their equipment. Death, timeout or losing all candidates ends the offer. Without candidates, departure resolves immediately. This cannot revive an eliminated player.
 
+For a dropped connection, the relay allows 20 seconds to reconnect before it marks a seat as departed. The simulation host learns about final departures on its next lobby poll, including polls that skip an unchanged roster. The host closes the corresponding guest connection and runs the usual departure logic. This keeps a short network interruption from opening a substitution offer. Transport seats stay fixed even while an observer controls someone else's character.
+
 Automatic consent clears on a change of squad, a return to playing or a reservation. The service sends the reserved flag only to its owner and the simulation host. The original combat seat keeps its identity, trial and result. The substitute gets no separate score or locker change. A simulation host who leaves play must still serve the match. Losing the host process ends the session.
 
 The lobby admits a party only when player and observer seats both fit. Legacy game clients keep their four-person limit and separate queues. The game host still has to serve live guests. Screening is a camera policy. The simulation host remains trusted and external voice calls are outside the game.
@@ -72,6 +74,15 @@ The lobby admits a party only when player and observer seats both fit. Legacy ga
 ### Local playtest
 
 Run `.venv/bin/python -Bu Server/ops/playtest.py large_party_01 --loopback --large-party --timeout 240` with a fresh tag and a built Development editor. Seven temporary accounts share a private relay. One observes, two trios drop separately, one trio is eliminated, and two guests return to queue together. The test exercises promotion through the host menu, a friend request and a squad lock by the new moderator, squad-only drop markers, spectating, the 100-fighter field, fresh roles on split and unchanged observer stats. It stops after confirming the new search. Run again with a new tag and `--screening` for the moderator opt-in. Before the wipe, the eliminated client cycles in both directions through two teammates by default, or five party players with screening. Both runs also check after the wipe. Add `--force-start` to either run to leave the moderator and simulation host unready. The observing party host uses **Start anyway**. The rehearsal checks their ready flags and selected skins. Add `--substitution manual`, `--substitution auto` or `--substitution expire` to exercise the **E** prompt, advance consent or timeout. Each verifies the observer’s camera set before and after the wipe. For the full service limit, TestPartySeatsAndObservers uses 108 real local relay connections without running 108 copies of Unreal.
+
+To test a crash under contention, use a new tag for each run and choose `auto`, `manual` or `expire`.
+
+```sh
+.venv/bin/python -Bu Server/ops/playtest.py contested_01 --loopback --large-party --timeout 260 \
+  --substitution manual --contested --abrupt --lag-ms 150
+```
+
+Two observers on the departing fighter’s squad compete for one seat. A third watches from the opposite squad. Add `--screening` to allow cross-squad viewing while keeping substitution squad-only. The harness kills only the designated local editor child after deployment. It checks the original fighter’s score, the observer accounts, the number of controllers and the substitute’s map ping. The lag setting adds packet delay in each direction on every guest. Measured round trips also include simulation and replication time. To test recovery before the handoff, add `--interrupt-relay`. The service cuts the host and first guest connections in turn and the harness checks that both return to their own seats.
 
 ## Canceling a party search
 

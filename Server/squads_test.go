@@ -609,3 +609,36 @@ func TestPartyAutoSubConsent(t *testing.T) {
 		}
 	}
 }
+
+func TestPartyConfirmedGuestDeparture(t *testing.T) {
+	a := testServer(t)
+	users, tokens, skins := friendsParty(t, a, 4)
+	for i := 1; i < len(tokens); i++ {
+		a.call(200, tokens[i], partyRoute, obj{"action": "ready", "skin": skins[i], "ready": true})
+	}
+	a.call(200, tokens[0], partyRoute, obj{"action": "queue", "skin": skins[0]})
+	a.step.Add(13)
+	a.lobby.tick()
+	m := a.lobby.current[users[0].ID]
+	a.call(200, tokens[0], partyRoute, obj{"action": "hosting", "match": m.id})
+	check := func(who int, known, want string) {
+		t.Helper()
+		view := a.lobby.snapshot(users[who], nil, true, "", known)["match"].(obj)
+		if got := fmt.Sprint(view["departed"]); got != want || (view["seats"] == nil) != (known == m.id) {
+			t.Fatalf("user %d compact %t departures %s, want %s", who, known == m.id, got, want)
+		}
+	}
+	m.seats[1].lostAt, m.seats[2].lostAt = a.sec(), a.sec()
+	a.step.Add(20)
+	a.lobby.tick()
+	check(0, m.id, "<nil>")
+	m.seats[1].lostAt = 0 // Resumed. Seat three has yet to connect.
+	a.step.Add(1)
+	a.lobby.tick()
+	check(0, m.id, "[2]")
+	check(0, "", "[2]")
+	check(1, m.id, "<nil>")
+	a.lobby.depart(m, users[3].ID)
+	check(0, m.id, "[2 3]")
+	check(0, m.id, "[2 3]")
+}
