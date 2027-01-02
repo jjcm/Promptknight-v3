@@ -164,7 +164,7 @@ Press **Tab** for the full breakdown. The first row is yours. The squad total co
 
 ## Getting around
 
-**Slop Radio** plays six tracks with breaks from DJ Dipstick. The mix includes *Siren Stabs* and *Bless the Foil x Quantum Hologram 6000 (Mashup)*, which contains explicit lyrics. The driver controls the radio with **R**. Everyone in the car hears the same part of the show. People nearby can hear it too, but the sound fades out within ten metres of the car. It stops when the driver gets out.
+**Slop Radio** plays nine tracks, six of them with breaks from DJ Dipstick. The mix includes *Siren Stabs*, *Eviction Protocol*, *Quantum Hologram 6000*, *Retro-Sci-Fi Edit x Quantum Hologram 6000 (Mashup)* and *Bless the Foil x Quantum Hologram 6000 (Mashup)*, which contains explicit lyrics. The driver controls the radio with **R**. Everyone in the car hears the same part of the show. People nearby can hear it too, but the sound fades out within ten metres of the car. It stops when the driver gets out.
 
 **Launch pads** have a bright ring and floating arrows. Stand on the pad and jump with **Space** to launch.
 

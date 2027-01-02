@@ -7,7 +7,8 @@ home=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 files=sorted(p for p in (home/'Saved/AudioSource').glob('*.wav')
              if p.stem not in ('HouseLightsLong','Debut'))
 lobby={'HarborLights','Sailcloth','LanternCircuit'}
-radio={'SlopTide','SlopSwitch','SlopSiren','SlopQuarry','SlopFoil','SlopLagoon'}
+radio={'SlopTide','SlopSwitch','SlopSiren','SlopQuarry','SlopFoil','SlopLagoon',
+       'SlopEviction','SlopHologram','SlopRetro'}
 workshop={'Anvil','Rush','Splinter','Rubble','Coffer','Shard'}
 habitats={f'Vale{i}' for i in range(8)}|{"Brook"}
 ground=('Soil','Frost','Leaf','Sand','Salt','Bog','Deck','Tile','Grass','Trail','Surf','Wade',
