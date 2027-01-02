@@ -266,6 +266,14 @@ bash Tools/ue.sh exercise -NightSandbox -NightExercise=survey -NightVisit=30 \
 
 Expect eight `Night visit passed` lines. In each `Saved/Shots/<tag>_<walk>_<skin>/walk.csv`, subtract the feet from the eye and undo yaw and pitch for each frame before comparing consecutive offsets. Measure the length of the change in the two transverse components and the absolute change in depth separately. Check the `hidden` count as well. For a film use a single `-NightVisit`, omit the itinerary, `-nullrhi` and `-NightNoFrames`, and set `-NightSampleEvery=2` for 30 fps.
 
+Repeat with `tag=stairs02` after rebuilding. Run `python3 Tools/Art/check_shoulder.py Saved/Shots/stairs01 Saved/Shots/stairs02` to compare matching walks. It checks the 60 Hz frame sequence, chest opening and player poses before comparing camera motion. Review both the peaks and the number of steps over 10 cm. A better average can hide a series of sharp corrections. Repeat the itinerary with `kiko` and `kite` in place of `sol` and `sumi` for different silhouettes.
+
+For a wider sample, repeat the comparison with the itinerary below. In particular, check the rapid turn on walk 63 with a wide rig.
+
+`-NightItinerary=414.sol+429.sumi+447.kiko+463.kite+481.sol+507.sumi+43.kiko+63.kite+86.sol+41.sumi+50.kiko+55.kite+46.sol+77.sumi+22.kiko+563.kite`
+
+Watch the post on walk 373 and the turns on walk 30. A gap between pillars can clear the arm briefly. Keep some of the shoulder tucked while near a wall, and recover less distance when the view is squeezed. A longer recovery can put the lens behind the next post just before a turn. When the player stops, let the shoulder open if the lens and shoulder paths both have room. The hard collision sweeps and the check for the wearer blocking the reticle still take priority.
+
 Run [the balcony rail check](../Tools/Art/check_porch.py) with a fresh tag after building the editor.
 
 ```sh

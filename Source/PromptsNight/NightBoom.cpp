@@ -8,7 +8,7 @@
 // may still have several metres of space. Slide the shoulder toward the
 // body and recover that length before deciding the lens is inside the rig.
 // Both the fire ray and the local player derive the same position.
-FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye)
+FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye,float Ads)
 {
     if(Hero.Gliding || !Hero.Alive() || Hero.Winner || !Hero.Body || !Hero.Body->Rig)return Eye;
     const FVector Forward=Look.Vector();
@@ -37,7 +37,11 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     const double Head=Hero.Body->Rig->Dimensions.Z+Hero.Body->Rig->NaturalLift()-Plan.Height;
     const double Lift=FMath::Clamp(Head+20.,45.,86.);
     const FVector Shoulder=Right*Room+FVector(0,0,Plan.Raise);
-    const double Length=FMath::Min(Plan.Arm,FMath::Max(Depth,Plan.Arm*.88));
+    // A clear diagonal through a door can disappear in a fraction of
+    // a turn. Recover enough arm for framing without immediately pushing
+    // the camera to the far side of the jamb.
+    const double Reach=Vault || Hero.UsingTool()?.88:FMath::Lerp(.58,.88,FMath::SmoothStep(0.,1.,double(Ads)));
+    const double Length=FMath::Min(Plan.Arm,FMath::Max(Depth,Plan.Arm*Reach));
     auto Result=[&](FVector Shift,double Arm)
     {
         const FVector Start=Clear(Top,Top+Shift,15.);
@@ -90,7 +94,11 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
     const auto* Movement=Hero.GetCharacterMovement();
     const bool Landing=Dt>0. && Hero.LocalZoom>.08f && Movement && Movement->IsFalling() && Movement->Velocity.Z<=0.;
     const bool Scoped=Hero.Scoped();
-    const double Step=Dt*749.;
+    // Slow the return through gaps between pillars. Clear and Usable
+    // can still exceed this step to clear a wall or the wearer's head.
+    const bool Hip=Hero.LocalZoom==0.f && !Hero.UsingTool() &&
+        Hero.RailView<=0.f && Hero.ReachView<=0.f;
+    const double Step=Dt*(Hip?550.:749.);
     // Keep space for the silhouette as the lens opens back up. Trying
     // to squeeze the entire rig into the magnified optic can push the
     // camera several metres off its shoulder. The actual FOV is unchanged.
@@ -497,8 +505,20 @@ FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNi
             const double Gap=1.+((Hit.Location-Wanted)|Hit.Normal);
             const double Margin=FMath::Abs(Hit.Normal|Forward)<.72?6.:0.;
             const FVector Slide=Wanted+Hit.Normal*FMath::Max(1.,Gap-Margin);
+            // A grazing wall normal can put the slide far across the
+            // screen. Prefer a shorter step up or down the stairwell.
             if(Gap<28. && FVector::DistSquared(Previous,Slide)<FVector::DistSquared(Previous,Solved) &&
-                Safe(Slide))return Slide;
+                Safe(Slide))
+            {
+                const FVector Up=FRotationMatrix(Look).GetUnitAxis(EAxis::Z);
+                if(FVector::VectorPlaneProject(Slide-Previous,Forward).Size()>2.*Budget)
+                    for(double Sign:{-1.,1.})
+                    {
+                        const FVector Near=Wanted+Up*(Sign*Budget);
+                        if(Safe(Near))return Near;
+                    }
+                return Slide;
+            }
         }
         // The straight path can cut a corner of the animated shoulder.
         // Try a short detour around it before giving up the entire offset.

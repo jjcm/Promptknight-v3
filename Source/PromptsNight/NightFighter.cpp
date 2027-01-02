@@ -1523,7 +1523,7 @@ FVector ANightFighter::ShoulderCamera(FRotator R,float Ads) const
         Plan.Raise+=Amount*18.;
     }
     const FVector Bare=NightBoom::Position(*this,R,Plan,{},Ads);
-    const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare);
+    const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare,Ads);
     // Trial shots and AI convergence must never advance the player's camera.
     if(Gliding || IsValid(Ride) || Winner || !Alive() || !Body || !Body->Rig ||
         !FMath::IsNearlyEqual(Ads,LocalZoom,.005f) ||
