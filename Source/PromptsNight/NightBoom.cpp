@@ -8,7 +8,7 @@
 // may still have several metres of space. Slide the shoulder toward the
 // body and recover that length before deciding the lens is inside the rig.
 // Both the fire ray and the local player derive the same position.
-FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye)
+FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,FVector Eye,float Ads)
 {
     if(Hero.Gliding || !Hero.Alive() || Hero.Winner || !Hero.Body || !Hero.Body->Rig)return Eye;
     const FVector Forward=Look.Vector();
@@ -37,7 +37,11 @@ FVector NightBoom::KeepFrame(const ANightFighter& Hero,FRotator Look,const FNigh
     const double Head=Hero.Body->Rig->Dimensions.Z+Hero.Body->Rig->NaturalLift()-Plan.Height;
     const double Lift=FMath::Clamp(Head+20.,45.,86.);
     const FVector Shoulder=Right*Room+FVector(0,0,Plan.Raise);
-    const double Length=FMath::Min(Plan.Arm,FMath::Max(Depth,Plan.Arm*.88));
+    // A clear diagonal through a door can disappear in a fraction of
+    // a turn. Recover enough arm for framing without immediately pushing
+    // the camera to the far side of the jamb.
+    const double Reach=Vault || Hero.UsingTool()?.88:FMath::Lerp(.58,.88,FMath::SmoothStep(0.,1.,double(Ads)));
+    const double Length=FMath::Min(Plan.Arm,FMath::Max(Depth,Plan.Arm*Reach));
     auto Result=[&](FVector Shift,double Arm)
     {
         const FVector Start=Clear(Top,Top+Shift,15.);
@@ -90,7 +94,11 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
     const auto* Movement=Hero.GetCharacterMovement();
     const bool Landing=Dt>0. && Hero.LocalZoom>.08f && Movement && Movement->IsFalling() && Movement->Velocity.Z<=0.;
     const bool Scoped=Hero.Scoped();
-    const double Step=Dt*749.;
+    // Slow the return through gaps between pillars. Clear and Usable
+    // can still exceed this step to clear a wall or the wearer's head.
+    const bool Hip=Hero.LocalZoom==0.f && !Hero.UsingTool() &&
+        Hero.RailView<=0.f && Hero.ReachView<=0.f;
+    const double Step=Dt*(Hip?550.:749.);
     // Keep space for the silhouette as the lens opens back up. Trying
     // to squeeze the entire rig into the magnified optic can push the
     // camera several metres off its shoulder. The actual FOV is unchanged.
@@ -402,22 +410,34 @@ FVector NightBoom::Dolly(const ANightFighter& Hero,FRotator Look,const FNightVie
 // Filter shoulder displacement relative to the current view. Turning the
 // mouse or moving the pivot is immediate, even when rounding an obstruction.
 FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNightView& Plan,
-    FVector Previous,FVector Solved,double Dt,double ZoomChange)
+    FVector Previous,FVector Solved,double Dt,double ZoomChange,double Turn)
 {
-    if(Previous.Equals(Solved,.22) || Dt<=0.)return Solved;
+    if(Dt<=0.)return Solved;
+    const bool Hip=Hero.LocalZoom==0.f && ZoomChange==0. && !Hero.UsingTool() &&
+        Hero.RailView<=0.f && Hero.ReachView<=0.f;
+    const double Lead=Hip?FMath::Clamp(Turn*.085/Dt,-18.,18.):0.;
+    const bool Turning=FMath::Abs(Lead)>1. && FMath::Abs(Turn)<14.;
+    if(!Turning && Previous.Equals(Solved,.22))return Solved;
     const FVector Top=Hero.GetMesh()->GetComponentLocation()+FVector(0,0,Plan.Height);
     const FVector Forward=Look.Vector();
-    const double Inward=(Solved-Previous)|Forward;
+    const FVector Delta=Solved-Previous;
+    const double Inward=Delta|Forward;
     // A fast entry keeps the near plane ahead of a wall. Returning to full
     // length is deliberately slower to bridge small gaps in a row of posts.
     const double Zoom=FMath::SmoothStep(0.,2.5,ZoomChange/Dt);
     const double Speed=FMath::Lerp(10.5+9.*FMath::SmoothStep(1.,36.,Inward),55.,Zoom);
-    const double Alpha=1.-FMath::Exp(-Speed*Dt);
-    FVector Wanted=FMath::Lerp(Previous,Solved,Alpha);
-    // Do not build up a correction debt against a fast approaching wall.
-    // A long lag here would be paid in a single frame at the next jamb.
-    const double Gap=(Solved-Wanted)|Forward;
-    if(Gap>7.)Wanted+=Forward*(Gap-7.);
+    // A wall behind the player must be cleared immediately. It should
+    // not also accelerate the shoulder sideways or lift it over a jamb.
+    const double Along=FMath::Max(Inward*(1.-FMath::Exp(-Speed*Dt)),Inward-7.);
+    const FVector Across=Delta-Forward*Inward;
+    // Follow the physical arm more closely when squeezed. A long
+    // trailing offset has to be paid back in one frame at the next wall.
+    const double Tight=1.-FMath::SmoothStep(.55,1.,((Top-Solved)|Forward)/FMath::Max(1.,Plan.Arm));
+    const double Response=Hip?10.5+7.*Tight:Speed;
+    const double Budget=Dt*255.;
+    const FVector Drift=Across*(1.-FMath::Exp(-Response*Dt));
+    const FVector Step=Hip?Drift.GetClampedToMaxSize(Budget):Drift;
+    const FVector Wanted=Previous+Forward*Along+Step;
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(ShoulderEase),false,&Hero);
     const FCollisionShape Room=FCollisionShape::MakeSphere(11.f);
     FVector Pivot=Top;
@@ -429,7 +449,7 @@ FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNi
         if(!Hero.GetWorld()->SweepTestByChannel(Top,Raised,FQuat::Identity,ECC_Camera,Room,Query))
             Pivot=Raised;
     }
-    auto Safe=[&](const FVector& To)
+    auto Safe=[&](const FVector& To,FHitResult* Contact=nullptr)
     {
         FHitResult Hit;
         if(Hero.GetWorld()->SweepSingleByChannel(Hit,Pivot,To,FQuat::Identity,ECC_Camera,Room,Query))
@@ -439,11 +459,80 @@ FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNi
             if(Hit.bStartPenetrating || FMath::Abs(Hit.ImpactNormal.Z)>.72 ||
                 FMath::Abs(Hit.ImpactNormal|Forward)>.72 ||
                 Hero.GetWorld()->SweepTestByChannel(Pivot,To,FQuat::Identity,ECC_Camera,
-                    FCollisionShape::MakeSphere(3.5f),Query))return false;
+                    FCollisionShape::MakeSphere(3.5f),Query))
+            {
+                if(Contact)*Contact=Hit;
+                return false;
+            }
         }
         return !Hero.ClipsWearer(To,Look);
     };
-    if(Safe(Wanted))return Wanted;
+    // As the player turns, the outside end of the boom travels much
+    // faster than the pivot. Look a fraction of a turn ahead and start
+    // sliding away from a jamb before it cuts through the camera arm.
+    // This never rotates the view. A quick reversal cancels the lead.
+    if(Turning)
+    {
+        const FQuat Orbit(FVector::UpVector,FMath::DegreesToRadians(Lead));
+        const FVector Ahead=Pivot+Orbit.RotateVector(Wanted-Pivot);
+        FHitResult Wall;
+        if(Hero.GetWorld()->SweepSingleByChannel(Wall,Pivot,Ahead,FQuat::Identity,ECC_Camera,Room,Query) &&
+            !Wall.bStartPenetrating && Wall.Time>.18f)
+        {
+            const FVector Away=Orbit.UnrotateVector(Wall.Normal);
+            const double Closing=(Wanted-Ahead)|Wall.Normal;
+            const double Depth=((Wall.Location-Ahead)|Wall.Normal)+2.;
+            const double RoomNeeded=FMath::Min(Closing,Depth)/FMath::Max(.4,double(Wall.Time));
+            if(RoomNeeded>0.)
+            {
+                const double Push=FMath::Min(RoomNeeded*(1.-FMath::Exp(-17.*Dt)),470.*Dt);
+                const FVector Offset=Step+FVector::VectorPlaneProject(Away,Forward)*Push;
+                const double Limit=Budget+Dt*230.*FMath::SmoothStep(22.,76.,RoomNeeded);
+                const FVector Early=Previous+Offset.GetClampedToMaxSize(Limit)+Forward*(Along+(Away|Forward)*Push);
+                if(Safe(Early))return Early;
+            }
+        }
+    }
+    FHitResult Hit;
+    if(Safe(Wanted,&Hit))return Wanted;
+    // At a grazing contact the path to Solved may run nearly parallel
+    // to the wall. Clear its normal first. Safe still tests the full arm
+    // and the animated wearer, even at the edge of the lens.
+    if(Hip && FVector::DistSquared(Solved,Wanted)>FMath::Square(4.))
+    {
+        if(Hit.IsValidBlockingHit())
+        {
+            const double Gap=1.+((Hit.Location-Wanted)|Hit.Normal);
+            const double Margin=FMath::Abs(Hit.Normal|Forward)<.72?6.:0.;
+            const FVector Slide=Wanted+Hit.Normal*FMath::Max(1.,Gap-Margin);
+            // A grazing wall normal can put the slide far across the
+            // screen. Prefer a shorter step up or down the stairwell.
+            if(Gap<28. && FVector::DistSquared(Previous,Slide)<FVector::DistSquared(Previous,Solved) &&
+                Safe(Slide))
+            {
+                const FVector Up=FRotationMatrix(Look).GetUnitAxis(EAxis::Z);
+                if(FVector::VectorPlaneProject(Slide-Previous,Forward).Size()>2.*Budget)
+                    for(double Sign:{-1.,1.})
+                    {
+                        const FVector Near=Wanted+Up*(Sign*Budget);
+                        if(Safe(Near))return Near;
+                    }
+                return Slide;
+            }
+        }
+        // The straight path can cut a corner of the animated shoulder.
+        // Try a short detour around it before giving up the entire offset.
+        if(Across.SizeSquared()>FMath::Square(12.))
+        {
+            const FVector Side=(Forward^Across).GetSafeNormal();
+            const double Radius=FMath::Min(6.,Budget*1.4);
+            for(FVector Direction:{Forward,Side,-Side,-Forward})
+            {
+                const FVector Near=Wanted+Direction*Radius;
+                if(FMath::Abs((Near-Previous)|Forward)<Dt*950. && Safe(Near))return Near;
+            }
+        }
+    }
     // Keep as much of the filter as can fit on the near side of a corner.
     // Never trade a clipped fighter or a blind shot for a slower correction.
     FVector Best=Solved,Blocked=Wanted;

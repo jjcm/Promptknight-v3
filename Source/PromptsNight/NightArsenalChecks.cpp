@@ -315,7 +315,8 @@ struct FArsenalCourse
         case 11:
             if(Age<.75)return;
             Key(false);
-            if(!Loot || Slot.Variant==Model || Hero.ClosestSupply())return Fail(TEXT("through cover"));
+            if(!Loot || Slot.Variant==Model || Hero.ClosestSupply() || FNightUse(Hero,Loot).Item)
+                return Fail(TEXT("through cover"));
             if(auto* Wall=Cover.Get())Wall->DestroyComponent();
             Key(true);
             To(12);

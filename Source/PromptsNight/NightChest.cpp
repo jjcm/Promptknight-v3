@@ -293,6 +293,7 @@ bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
     auto* Vehicle=Cast<ANightEvent>(GetAttachParentActor());
     if(Vehicle && Vehicle->Mobile())Ground.AddObjectTypesToQuery(ECC_WorldDynamic);
     const FVector Hand=Car?Base+Up:Fighter->GetActorLocation();
+    const bool Moving=Vehicle && Vehicle->Mobile();
     FVector FirstDrop=Base;
     for(int J=0;J<2;++J)
     {
@@ -320,6 +321,7 @@ bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
         // The normal pickup display hovers 50 cm over its anchor.
         // Float both on the surface of the lake, inside hand reach.
         if(Sunken())Target.Z=Base.Z+Waterline-20.;
+        else if(!Moving && !Car)Target=Host->SpreadLoot(Target,Hand,Filter);
         if(!J)FirstDrop=Target;
         auto* Drop=Host->Supply(Target,Prizes[J],nullptr,J==0?Dice.RandRange(0,NightRules::Variants-1):0,
                                J==0?WeaponTier:0);
@@ -328,8 +330,10 @@ bool ANightChest::Spill(ANightFighter* Fighter,ANightBuggy* Car)
             UE_LOG(LogTemp,Display,TEXT("Chest parcel %d %s car=%d bot=%d"),Socket,*Drop->GetName(),int(Car!=nullptr),int(Fighter->Bot));
 #endif
         if(Car && Drop)Drop->TossFrom(Base+Up,J?535.f:650.f);
-        if(Vehicle && Vehicle->Mobile() && Drop)
+        else if(Drop && Moving)
             Drop->AttachToActor(Vehicle,FAttachmentTransformRules::KeepWorldTransform);
+        else if(Drop)
+            Drop->TossFrom(Base+FVector(0,0,Waterline+31.),J?131.f:167.f);
     }
     if(!Car && Fighter->Pilot)Fighter->Pilot->ClientNotice(TEXT("Chest opened"));
     return true;
@@ -357,6 +361,8 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
     if(Counts[2] || FMath::Abs(Counts[4]+Counts[3]-5000)>400 ||
        FMath::Abs(Counts[1]-28500)>900 || FMath::Abs(Counts[4]-1250)>170)return false;
     int OpenedByRank[5]={};
+    int Separated=0,Airborne=0;
+    double MinGap=MAX_dbl;
     int Tests=0;
     for(auto& Candidate:Mode->Chests)
     {
@@ -378,6 +384,10 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
         const auto& Supply=Mode->Items[Before+1];
         if(!Weapon || !Supply || Weapon->Kind>=NightRules::Ammo || Supply->Kind<NightRules::Ammo ||
            Weapon->Cargo.Recovered() || Weapon->Cargo.Tier!=Want || Supply->Cargo.Tier!=0)return false;
+        const double Gap=FVector::Dist2D(Weapon->GetActorLocation(),Supply->GetActorLocation());
+        MinGap=FMath::Min(MinGap,Gap);
+        Separated+=Gap>=85.;
+        Airborne+=Weapon->InFlight() && Supply->InFlight();
         FRandomStream Original(Box->Salt),Local(Box->Salt);
         const int Equal=Original.RandRange(NightRules::Pistol,NightRules::Sniper);
         const int Expected=Box->Legendary?Equal:Island->RoomLoot->Weapon(Local,Box->Socket);
@@ -395,6 +405,7 @@ bool ANightChest::CheckFortune(ANightFighter& Hero)
         ++OpenedByRank[Want];++Tests;
         if(Tests>=100 && OpenedByRank[0] && OpenedByRank[1] && OpenedByRank[3] && OpenedByRank[4])break;
     }
+    UE_LOG(LogTemp,Display,TEXT("Chest openings %d airborne pairs, %d clear of 85 cm, minimum %.1f cm"),Airborne,Separated,MinGap);
     UE_LOG(LogTemp,Display,TEXT("Chest openings %d weapons %d/%d/%d/%d/%d with supplies"),Tests,
         OpenedByRank[0],OpenedByRank[1],OpenedByRank[2],OpenedByRank[3],OpenedByRank[4]);
     return Tests>=100 && OpenedByRank[0] && OpenedByRank[1] && OpenedByRank[3] && OpenedByRank[4];

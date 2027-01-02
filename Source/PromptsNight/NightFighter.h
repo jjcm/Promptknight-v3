@@ -71,6 +71,7 @@ public:
     virtual void SetBase(FMovementBaseInterfaceData* Surface,const FName BoneName=NAME_None,bool Notify=true) override;
     virtual void CheckJumpInput(float DeltaTime) override;
     virtual void CalcCamera(float Delta,FMinimalViewInfo& View) override;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> SightGun;
     virtual void EndViewTarget(APlayerController* PC) override;
     void Enter(const FString& PlayerKey,const FString& Name,const FString& Costume,bool IsBot,int Seed,bool Preview=false);
     void LaunchFromSky();
@@ -267,7 +268,7 @@ public:
     void Finish(int Rank,const FString& WinnerName);
     bool Usable(int Kind) const;
     bool CanTake(const ANightSupply& Item) const;
-    ANightSupply* ClosestSupply(float Range=229,bool IncludeUse=false) const;
+    ANightSupply* ClosestSupply(float Range=229,bool IncludeUse=false,ANightSupply* Requested=nullptr) const;
     UFUNCTION(NetMulticast,Unreliable)
     void BroadcastLaunch(int32 Kind,uint8 Tier,uint8 Variant,FVector_NetQuantize Start,FVector_NetQuantizeNormal LaunchAxis,int32 Entropy,float Cone,uint8 Pellets);
     UFUNCTION(NetMulticast,Unreliable)
@@ -381,6 +382,9 @@ public:
     bool ScoreIssued=false;
 
 private:
+    void FrameSight(FMinimalViewInfo& View);
+    int SightModel=INDEX_NONE;
+    FVector SightPivot=FVector::ZeroVector;
     void AttachCable(ANightEvent& Line,bool Down,double Progress);
     TWeakObjectPtr<ANightEvent> LastCable;
     float CableLeftAt=-1.f,CableSeatAt=0.f;
@@ -411,6 +415,7 @@ private:
     void Collect(ANightSupply* Item,bool Trade,bool Automatic=false);
     void FinishPickup(ANightSupply* Item,const FString& Notice);
     void RestoreShell();
+    mutable TWeakObjectPtr<ANightSupply> FocusedLoot;
     TWeakObjectPtr<ANightSupply> GroundDrink;
     void RemoveWeapon(int Kind,int Model);
     int TradeTarget=INDEX_NONE;
@@ -432,7 +437,7 @@ private:
     {
         double Now=-1.,Dt=0.;
         FVector Previous{},Latest{},Base{},Pivot{},Shown{},Start{};
-        double Aim=0.,StartAim=0.;
+        double Aim=0.,StartAim=0.,Yaw=0.,StartYaw=0.;
     };
     mutable FLensHistory Lens;
     TOptional<FVector> PreviousPoseLocation;

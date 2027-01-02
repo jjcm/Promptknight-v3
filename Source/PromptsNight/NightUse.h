@@ -21,7 +21,7 @@ struct FNightUse
     ANightSupply* Item=nullptr;
     FNightFruit Fruit;
 
-    explicit FNightUse(const ANightFighter& Fighter)
+    explicit FNightUse(const ANightFighter& Fighter,ANightSupply* Requested=nullptr)
     {
         if(Fighter.Downed)return;
         Patient=Fighter.ReviveTarget();
@@ -33,7 +33,7 @@ struct FNightUse
         if(Van)return;
         Chest=ANightChest::Nearby(Fighter);
         if(Chest)return;
-        Item=Fighter.ClosestSupply(NightRules::CollectRadius,true);
+        Item=Fighter.ClosestSupply(NightRules::CollectRadius,true,Requested);
         const FVector Here=Fighter.GetActorLocation();
         const double ToItem=Item?FVector::DistSquared(Here,Item->GetActorLocation()+FVector(0,0,50)):MAX_dbl;
         if(ToItem<FMath::Square(159.))return;

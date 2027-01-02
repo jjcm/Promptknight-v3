@@ -89,6 +89,63 @@ namespace
 }
 #endif
 
+// Reserve the destination once, before the toss replicates. Previously
+// settled items never slide away from the crosshair during an E hold.
+FVector ANightMode::SpreadLoot(FVector Floor,FVector Hand,const FCollisionQueryParams& Query) const
+{
+    constexpr double Spacing=110.;
+    TArray<FVector,TInlineAllocator<12>> Nearby;
+    for(const auto& Other:Items)
+        if(IsValid(Other) && FVector::DistSquared(Other->GetActorLocation(),Floor)<FMath::Square(360.))
+            Nearby.Add(Other->GetActorLocation());
+    if(Nearby.IsEmpty())return Floor;
+    auto Gap=[&](FVector At)
+    {
+        double Nearest=Spacing;
+        for(const auto& Other:Nearby)
+            Nearest=FMath::Min(Nearest,FVector::Dist(Other,At+FVector(0,0,3)));
+        return Nearest;
+    };
+    FVector Best=Floor;
+    double Score=Gap(Floor);
+    if(Score>=Spacing)return Floor;
+    const FVector Up=FVector::UpVector;
+    const FVector Across=(Up^(Floor-Hand)).GetSafeNormal(SMALL_NUMBER,FVector::RightVector);
+    const FCollisionObjectQueryParams Ground(ECC_WorldStatic);
+    // Fan successive hand drops around the player. Rotating the
+    // landing point keeps each model at a comfortable aiming distance.
+    const double Lead=FVector::Dist2D(Hand,Floor);
+    auto Try=[&](FVector Spot,double Cost)
+    {
+        FHitResult Below;
+        if(!GetWorld()->LineTraceSingleByObjectType(Below,Spot+Up*59.,Spot-Up*62.,Ground,Query) ||
+            !Below.IsValidBlockingHit() || Below.ImpactNormal.Z<.60)return false;
+        const FVector At=Below.ImpactPoint,Hover=At+Up*53.;
+        const double Value=Gap(At)-Cost;
+        if(Value<=Score || FVector::DistSquared(Hand,Hover)>FMath::Square(NightRules::CollectRadius-9.) ||
+            GetWorld()->SweepTestByChannel(Hand,Hover,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(18.f),Query) ||
+            GetWorld()->LineTraceTestByChannel(Floor+Up*53.,Hover,ECC_Visibility,Query))return false;
+        Score=Value;
+        Best=At;
+        return Value+Cost>=Spacing-.2;
+    };
+    if(Lead>=145.)
+    {
+        const double Step=FMath::RadiansToDegrees(2.*FMath::Asin((Spacing+2.)/(2.*Lead)));
+        for(int I:{1,-1,2,-2})
+            if(Try(Hand+(Floor-Hand).RotateAngleAxis(I*Step,Up),3.*FMath::Abs(I)))return Best;
+    }
+    // In a tight space, try the sides of the original landing point
+    // and a shorter hop along the wall before accepting a small gap.
+    for(double Radius:{Spacing,161.,72.})
+    for(int I=0;I<12;++I)
+    {
+        const FVector Spot=Floor+Across.RotateAngleAxis(180.*(I%2)+30.*(I/2),Up)*Radius;
+        if(Try(Spot,.08*Radius))return Best;
+    }
+    return Best;
+}
+
 // Death happens on the authority. Each actor owns its actual weapon and
 // rounds. Reserve landing sites first so another death in the same frame
 // can see them even while the art is in flight.
@@ -182,12 +239,12 @@ void ANightMode::Scatter(ANightFighter& Player)
                World->OverlapBlockingTestByChannel(Hover,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(23.f),Test) ||
                World->LineTraceTestByChannel(Hand,Hover,ECC_Visibility,Test) ||
                World->LineTraceTestByChannel(Hand,Anchor+Up*12.,ECC_Visibility,Test))continue;
-            double Gap=100.;
+            double Gap=116.;
             for(const FVector& Other:Occupied)Gap=FMath::Min(Gap,FVector::Distance(Anchor,Other));
             double Score=Gap+4.*FMath::Cos(A-Bearing)-.024*FMath::Abs(R-Radius);
             if(Hit.ImpactNormal.Z<.67)Score-=12.;
             if(Score>Best){Best=Score;Spot=Anchor;}
-            if(Score>=89.)break;
+            if(Score>=109.)break;
         }
         const auto* Cargo=Gun || Kind==NightRules::Ammo?&Drop[J].Payload:nullptr;
         if(Gun)PairedGun=nullptr;

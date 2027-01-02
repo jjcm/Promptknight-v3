@@ -22,6 +22,8 @@
 #include "NightChest.h"
 #include "Performer.h"
 #include "ReefGeometry.h"
+#include "NightFiligree.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -789,24 +791,58 @@ bool ANightFighter::CanTake(const ANightSupply& Item) const
     return !Bag.Equipped || Bag.Tier<MaxTier || Item.Cargo.Rounds()>0;
 }
 
-ANightSupply* ANightFighter::ClosestSupply(float Range,bool IncludeUse) const
+ANightSupply* ANightFighter::ClosestSupply(float Range,bool IncludeUse,ANightSupply* Requested) const
 {
+    // The client names its pick. Test the exact parcel against the
+    // authoritative world, independent of the server's camera or ordering.
+    if(Requested)
+    {
+        if(!IsValid(Requested) || Requested->GetWorld()!=GetWorld() ||
+            (!CanTake(*Requested) && !(IncludeUse && !Requested->InFlight() && CanUseNow(Requested->Kind))))return nullptr;
+        return CanReachSupply(*Requested,Range)?Requested:nullptr;
+    }
     // Symmetric chest drops can differ by millimetres after replication.
     // Form one band around the actual nearest reachable parcel, then use
     // replicated fields to break ties independently of actor iteration order.
     constexpr double Tie=2.;
+    // Only the local player has the displayed camera, including collision
+    // easing and the vertical FOV. The server validates the named actor.
+    const bool Framing=IncludeUse && Pilot && Pilot->IsLocalController() && Pilot->GetViewTarget()==this;
+    FVector Eye,Axis;
+    if(Framing)
+    {
+        FRotator Look;
+        Pilot->GetPlayerViewPoint(Eye,Look);
+        Axis=Look.Vector();
+    }
     struct FChoice {ANightSupply* Item;double Distance;};
     TArray<FChoice,TInlineAllocator<4>> Choices;
     double Nearest=Range;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(NearbyLoot),false,this);
     for(TActorIterator<ANightSupply> It(GetWorld());It;++It)
     {
-        if(!IsValid(*It) || (!CanTake(**It) && !(IncludeUse && !It->InFlight() && CanUseNow(It->Kind))))continue;
+        if(!IsValid(*It))continue;
         const FVector To=It->GetActorLocation()+FVector(0,0,50);
         const double Sq=FVector::DistSquared(GetActorLocation(),To);
-        if(Sq>=FMath::Square(double(Range)) || Sq>FMath::Square(Nearest+Tie) ||
+        if(Sq>=FMath::Square(double(Range)) || (!Framing && Sq>FMath::Square(Nearest+Tie)) ||
+           (!CanTake(**It) && !(IncludeUse && !It->InFlight() && CanUseNow(It->Kind))) ||
            GetWorld()->LineTraceTestByChannel(GetActorLocation(),To,ECC_Visibility,Params))continue;
-        const double Distance=FMath::Sqrt(Sq);
+        double Distance=FMath::Sqrt(Sq);
+        if(Framing)
+        {
+            // Angular distance from the live crosshair, independent of
+            // screen resolution. Keep foot pickup when looking elsewhere.
+            const FVector Delta=To-Eye;
+            const double Depth=Delta|Axis;
+            const double Miss=Depth>1.?(Delta-Axis*Depth).Size()/Depth:MAX_dbl;
+            if(Miss<.38 && !GetWorld()->LineTraceTestByChannel(Eye,To,ECC_Visibility,Params))
+            {
+                const double Intent=1.-FMath::SmoothStep(.15,.38,Miss);
+                const double Bias=It->Kind==Ammo?10.:Gear.IsValidIndex(It->Kind)?-4.:0.;
+                const double Sticky=FocusedLoot.Get()==*It?7.:0.;
+                Distance=FMath::Lerp(Distance,470.*Miss+.065*Distance+Bias-Sticky,Intent);
+            }
+        }
         Nearest=FMath::Min(Nearest,Distance);
         Choices.Add(FChoice{*It,Distance});
     }
@@ -823,6 +859,7 @@ ANightSupply* ANightFighter::ClosestSupply(float Range,bool IncludeUse) const
     ANightSupply* Best=nullptr;
     for(const auto& Choice:Choices)
         if(Choice.Distance<=Nearest+Tie && (!Best || First(*Choice.Item,*Best)))Best=Choice.Item;
+    if(Framing)FocusedLoot=Best;
     return Best;
 }
 bool ANightFighter::CanReachSupply(const ANightSupply& Item,float Range) const
@@ -879,7 +916,7 @@ void ANightFighter::RequestTrade(ANightSupply* Item,bool Confirm)
     }
     TradeItem.Reset();
     TradeConfirmed=false;
-    if(!NeedsHold(*Item) || !CanTake(*Item) || ClosestSupply()!=Item)return;
+    if(!NeedsHold(*Item) || !CanTake(*Item) || !CanReachSupply(*Item,CollectRadius))return;
     TradeTarget=FindWeapon(Item->Kind,Item->Cargo.Variant)?INDEX_NONE:Gun+Gear[Gun].Variant*Ammo;
     TradeItem=Item;
     TradeStart=Now();
@@ -981,7 +1018,11 @@ bool ANightFighter::PlaceDrop(int Kind,const FNightSlot* Payload)
     FCollisionQueryParams Query(SCENE_QUERY_STAT(NightShare),false,this);
     const FCollisionObjectQueryParams Ground(ECC_WorldStatic);
     ANightSupply* Loot=nullptr;
-    for(const double Offset:{156.,93.,40.,0.})
+    // On a broad rig the shoulder can be farther from the centre line
+    // than the original toss. Leave room to turn the reticle onto it.
+    const auto Down=FNightView::Plan(Body?Body->Rig.Get():nullptr,-60.,0.f,CrouchAlpha);
+    const double Lead=FMath::Clamp(Down.Offset+40.,156.,207.);
+    for(const double Offset:{Lead,116.,65.,0.})
     {
         const FVector Above=Here+Forward*Offset;
         FHitResult Floor;
@@ -989,7 +1030,7 @@ bool ANightFighter::PlaceDrop(int Kind,const FNightSlot* Payload)
             !Floor.IsValidBlockingHit() || Floor.ImpactNormal.Z<.55)continue;
         if(GetWorld()->SweepTestByChannel(Here,Floor.ImpactPoint+Up*44.,FQuat::Identity,
             ECC_Visibility,FCollisionShape::MakeSphere(18.f),Query))continue;
-        Loot=Host->Supply(Floor.ImpactPoint,Kind,Payload);
+        Loot=Host->Supply(Host->SpreadLoot(Floor.ImpactPoint,Here,Query),Kind,Payload);
         break;
     }
     if(!Loot)
@@ -1482,7 +1523,7 @@ FVector ANightFighter::ShoulderCamera(FRotator R,float Ads) const
         Plan.Raise+=Amount*18.;
     }
     const FVector Bare=NightBoom::Position(*this,R,Plan,{},Ads);
-    const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare);
+    const FVector ViewGoal=NightBoom::KeepFrame(*this,R,Plan,Bare,Ads);
     // Trial shots and AI convergence must never advance the player's camera.
     if(Gliding || IsValid(Ride) || Winner || !Alive() || !Body || !Body->Rig ||
         !FMath::IsNearlyEqual(Ads,LocalZoom,.005f) ||
@@ -1495,6 +1536,7 @@ FVector ANightFighter::ShoulderCamera(FRotator R,float Ads) const
         Lens.Previous=Lens.Latest;
         Lens.Start=Lens.Shown;
         Lens.StartAim=Lens.Aim;
+        Lens.StartYaw=Lens.Yaw;
         Lens.Base=Lens.Pivot;
         Lens.Now=Time;
     }
@@ -1507,10 +1549,11 @@ FVector ANightFighter::ShoulderCamera(FRotator R,float Ads) const
     // displayed boom. Repeated sight / pose / render queries in one frame
     // always start from the previous frame's state.
     const FVector Eye=Tracking?NightBoom::EaseContact(*this,R,Plan,Top+R.RotateVector(Lens.Start),
-        Solved,Lens.Dt,FMath::Abs(Ads-Lens.StartAim)):Solved;
+        Solved,Lens.Dt,FMath::Abs(Ads-Lens.StartAim),FMath::FindDeltaAngleDegrees(Lens.StartYaw,R.Yaw)):Solved;
     Lens.Latest=R.UnrotateVector(Solved-Top);
     Lens.Shown=R.UnrotateVector(Eye-Top);
     Lens.Aim=Ads;
+    Lens.Yaw=R.Yaw;
     Lens.Pivot=Top;
     return Eye;
 }
@@ -1628,9 +1671,60 @@ float ANightFighter::WearerFov(FVector Eye,FRotator Look,float Wide,float Scene)
     return Body->ScopeFov(Eye,Look,Scene,Wide,Zoom/NightHandling::ScopeThreshold);
 }
 
+// A cosmetic receiver only for the local camera. The authoritative muzzle,
+// world weapon and aiming solution never follow its first-person transform.
+void ANightFighter::FrameSight(FMinimalViewInfo& View)
+{
+    const float Zoom=GlassProgress();
+    if(Zoom<NightHandling::HideAt || Gun==NightRules::Sniper || !Alive() || Winner || OnPodium)
+    {
+        if(SightGun)SightGun->SetVisibility(false);
+        return;
+    }
+    if(!SightGun)
+    {
+        SightGun=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
+        SightGun->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        SightGun->SetGenerateOverlapEvents(false);
+        SightGun->SetCanEverAffectNavigation(false);
+        SightGun->SetCastShadow(false);
+        SightGun->SetReceivesDecals(false);
+        SightGun->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+        SightGun->RegisterComponent();
+    }
+    const auto& Slot=Gear[Gun];
+    const int Key=(Gun*(NightRules::MaxTier+1)+Slot.Tier)*NightRules::Variants+Slot.Variant;
+    if(Key!=SightModel)
+    {
+        GetWorld()->GetSubsystem<UWardrobe>()->DressProp(SightGun,Gun,Slot.Tier,Slot.Variant);
+        SightPivot=NightFiligree::MountSight(*SightGun,Gun,Slot.Tier);
+        SightModel=Key;
+    }
+    View.bUseFirstPersonParameters=true;
+    View.FirstPersonFOV=74.f;
+    View.FirstPersonScale=.91f;
+    // The front of the gun must already be on screen when the body
+    // disappears. Never show the local receiver and world rig together.
+    const double Raise=FMath::SmoothStep(.20,.80,double(Zoom));
+    const double Relief=Gun==NightRules::Pistol?22.:Gun==NightRules::SMG?25.:29.;
+    // Pivot the draw about the opening, finishing on the same frame as
+    // the optical camera. The receiver can kick along the axis only.
+    const double Lower=1.-Raise;
+    const double Age=double(Now()-Bloom.At);
+    const auto* Book=GetGameInstance()->GetSubsystem<UNightBook>();
+    const bool Fired=Bloom.Model==Gun*NightRules::Variants+Slot.Variant && Age>=0. && Age<.16;
+    const double Slide=Fired && Book && Book->Shake?FMath::Sin(PI*Age/.16)*FMath::Exp(-Age*19.)*
+        (Gun==NightRules::Pistol?1.7:Gun==NightRules::SMG?.86:1.43):0.;
+    const FVector Aperture(Relief+Lower*4.-Slide,3.6*Lower,-(Relief*.61+3.)*Lower);
+    const FQuat Draw=View.Rotation.Quaternion()*FQuat(FVector::ForwardVector,-.21*Lower);
+    SightGun->SetWorldLocationAndRotation(View.Location+View.Rotation.RotateVector(Aperture)-Draw.RotateVector(SightPivot),Draw);
+    SightGun->SetVisibility(true);
+}
+
 void ANightFighter::EndViewTarget(APlayerController* PC)
 {
     if(Body && PC && PC->IsLocalController())Body->FrameForScope(false);
+    if(SightGun)SightGun->SetVisibility(false);
     Super::EndViewTarget(PC);
 }
 
@@ -1657,6 +1751,7 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     if(const auto* State=GetWorld()->GetGameState<ANightState>();State && State->ReplayAge()>=0.f)
     {
         if(Body)Body->FrameForScope(false);
+        if(SightGun)SightGun->SetVisibility(false);
         NightFinale::Camera(GetWorld(),State->FinalShot,State->ReplayAge(),View);
         return;
     }
@@ -1665,6 +1760,7 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     if(IsValid(Ride) && (!Passenger() || UsingTool()))
     {
         if(Body)Body->FrameForScope(false);
+        if(SightGun)SightGun->SetVisibility(false);
         Ride->DriveView(Face,View);
         return;
     }
@@ -1750,8 +1846,11 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     View.FirstPersonFOV=WearerFov(View.Location,Face,TravelFov,CameraFov);
     View.FirstPersonScale=1.f;
     View.bUseFirstPersonParameters=View.FirstPersonFOV>CameraFov;
-    if(Body && PC && PC->IsLocalController() && PC->GetViewTarget()==this)
-        Body->FrameForScope(View.bUseFirstPersonParameters);
+    if(PC && PC->IsLocalController() && PC->GetViewTarget()==this)
+    {
+        if(Body)Body->FrameForScope(View.bUseFirstPersonParameters);
+        FrameSight(View);
+    }
     View.bConstrainAspectRatio=false;
     View.AspectRatioAxisConstraint=EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
 }

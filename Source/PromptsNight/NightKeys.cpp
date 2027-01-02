@@ -126,7 +126,7 @@ void ANightPilot::ServerUseHeld_Implementation(int32 Stack,int32 Receipt,uint16 
 void ANightPilot::ServerHandleSupply_Implementation(ANightSupply* Item,bool Consume)
 {
     auto* F=Fighter();
-    if(!F || !F->Standing() || F->HandsBusy() || !IsValid(Item) || FNightUse(*F).Item!=Item)return;
+    if(!F || !F->Standing() || F->HandsBusy() || !IsValid(Item) || FNightUse(*F,Item).Item!=Item)return;
     if(Consume)F->UseNow(Item);
     else F->Pickup(Item);
 }
@@ -216,7 +216,7 @@ void ANightPilot::ServerTrade_Implementation(ANightSupply* Item,bool Confirm)
 {
     auto* F=Fighter();
     if(!F)return;
-    if(Item && !Confirm && (!IsValid(Item) || FNightUse(*F).Item!=Item))Item=nullptr;
+    if(Item && !Confirm && (!IsValid(Item) || FNightUse(*F,Item).Item!=Item))Item=nullptr;
     F->RequestTrade(Item,Confirm);
 }
 float ANightPilot::TradeProgress(const ANightSupply* Item) const

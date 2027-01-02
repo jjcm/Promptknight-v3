@@ -268,3 +268,137 @@ void NightFiligree::Fit(UProceduralMeshComponent& Part,int Index,int Tier,V Tip)
     if((Whole || Magazine) && Stats.Magazine>NightRules::Gun(Kind).Magazine)Design.MoreRounds(Kind);
     if(!Design.Form.P.IsEmpty())Design.Form.Section(&Part,1,TEXT("Enamel"));
 }
+
+// Replace the sealed third-person optic on the local receiver. Open
+// concentric bevels leave the world visible all the way down the tube.
+FVector NightFiligree::MountSight(UProceduralMeshComponent& Part,int Kind,int Tier)
+{
+    const bool Pistol=Kind==NightRules::Pistol,Small=Kind==NightRules::SMG;
+    // Arsenal models include an iron sight (a sealed carry handle on
+    // long guns). Remove it above the mounting rail on this copy only.
+    if(const auto* Whole=Part.GetProcMeshSection(0))
+    {
+        FProcMeshSection Receiver=*Whole;
+        auto& Faces=Receiver.ProcIndexBuffer;
+        const double Rail=Pistol?12.4:16.4;
+        int Out=0;
+        for(int I=0;I<Faces.Num();I+=3)
+        {
+            bool Clear=true;
+            for(int K=0;K<3;++K)
+            {
+                const auto& Point=Receiver.ProcVertexBuffer[Faces[I+K]].Position;
+                // The illuminated front post sits below the carry handle,
+                // ahead of the receiver. Remove it from the window as well.
+                if(Point.Z>Rail || (!Pistol && Point.X>18. && Point.Z>14.25))Clear=false;
+            }
+            if(Clear)for(int K=0;K<3;++K)Faces[Out++]=Faces[I+K];
+        }
+        Faces.SetNum(Out);
+        Part.SetProcMeshSection(0,Receiver);
+    }
+    const V Eye(Pistol?4.44:Small?5.48:7.58,0.,Pistol?16.72:21.24);
+    const double H=Pistol?.93:Small?1.47:3.1;
+    const double R=Pistol?2.97:Small?3.38:3.73;
+    const FQuat Axis(V::RightVector,PI*.5);
+    FInlay D(Tier);
+    auto& M=D.Form;
+    const FPaint Steel(0x45576b,.38,.44,.14),Rubber(0x111927,.68,.05,.06);
+    const FPaint Edge(0x94aabb,.32,.65,.15),Alloy(0x253347,.4,.34,.12);
+    // A low round pistol sight, a wide squarish reflex window and a
+    // deep prism. Flare the far lip to preserve the usable aperture.
+    const double Fall=Pistol?.12:Small?.24:.46;
+    const double Wall=Pistol?.40:Small?.52:.73;
+    const double Back=-H-.15;
+    auto Rim=[&](double A,double B,double Inner,double Outer,FPaint Paint)
+    {
+        M.Lathe(Eye,A,B,R+Inner,R+Outer,Paint,64,0.,2.*PI,Axis);
+    };
+    Rim(H,-H,Fall,0.,Alloy);
+    Rim(-H,Back,0.,.11,Steel);
+    Rim(Back,Back,.11,Wall-.10,Rubber);
+    Rim(Back,-H,Wall-.10,Wall,Steel);
+    Rim(-H,H,Wall,Wall+Fall,Rubber);
+    Rim(H,H,Wall+Fall,Fall,Steel);
+    Rim(H-.11,H-.11,Fall-.06,Fall,Edge);
+    if(Small)
+    {
+        // A scaled superellipse maps every bevel to the same rounded
+        // rectangle. Transform normals along with the metal.
+        for(int I=0;I<M.P.Num();++I)
+        {
+            V& Point=M.P[I];
+            V& Normal=M.N[I];
+            const V Unit=V(0,Point.Y,Point.Z-Eye.Z).GetSafeNormal();
+            const double K=1./FMath::Sqrt(FMath::Sqrt(FMath::Pow(Unit.Y,4.)+FMath::Pow(Unit.Z,4.)));
+            Point.Y*=1.24*K;
+            Point.Z=Eye.Z+(Point.Z-Eye.Z)*.93*K;
+            const double Out=Normal|Unit;
+            Normal=V(Normal.X,Out*FMath::Cube(Unit.Y*K)/1.24,Out*FMath::Cube(Unit.Z*K)/.93).GetSafeNormal();
+        }
+    }
+    else
+    {
+        M.Hoop(Eye+V(Back,0,0),R+.13,.035,D.Metal,64,6,Axis);
+        if(!Pistol)
+        {
+            // Cut registration marks into the rear collar, clear of the glass.
+            for(int I=0;I<32;++I)
+            {
+                const double A=2.*PI*I/32.;
+                const bool Major=I%8==0;
+                const FQuat Turn(V::ForwardVector,A);
+                M.Box(Eye+Turn.RotateVector(V(Back,0.,R+.383)),V(.024,Major?.085:.045,Major?.16:.075),
+                    Major?D.Highlight:Steel,Turn);
+            }
+            M.Drum(Eye+V(0,0,R+.96),1.08,.92,Rubber,24);
+            M.Drum(Eye+V(0,0,R+1.42),1.12,.17,Steel,24);
+        }
+    }
+
+    const V Foot(Eye.X,0.,Pistol?12.55:16.62);
+    const double Width=Pistol?2.67:Small?3.59:2.93;
+    M.Box(Foot,V(H+.86,Width,.46),Rubber);
+    M.Box(Foot+V(0,0,.51),V(H+.61,Width-.14,.11),D.Metal);
+    M.Box(Foot+V(0,0,.84),V(H+.44,Width-.28,.38),Alloy);
+    M.Box(Foot+V(-H-.46,0,.9),V(.08,1.15,.18),Rubber);
+    M.Box(Foot+V(-H-.55,0,.9),V(.025,.64,.057),D.Highlight);
+    for(double Side:{-1.,1.})
+    {
+        const V Pin=Foot+V(-H-.46,Side*(Width-.79),.87);
+        M.Drum(Pin,.274,.14,Steel,12,Axis);
+        M.Drum(Pin-V(.08,0,0),.157,.045,Rubber,6,Axis);
+        M.Box(Pin-V(.11,0,0),V(.018,.118,.03),Edge,FQuat(V::ForwardVector,Side*.72));
+    }
+    if(!Pistol)
+    {
+        const double Y=Small?1.24*(R+Wall):R+Wall;
+        const FQuat SideAxis(V::ForwardVector,-PI*.5);
+        M.Drum(Eye+V(0,Y,0),1.09,.96,Alloy,16,SideAxis);
+        for(int I=0;I<4;++I)
+            M.Drum(Eye+V(0,Y+.22*I,0),1.15,.105,I==2?D.Metal:Steel,16,SideAxis);
+    }
+
+    // The back of the rail fills much of the near field. Seat the clamp
+    // on the actual slide, with a ribbed pad and paired witness marks.
+    const double X0=Pistol?-3.7:Small?-5.5:-7.5;
+    const double X1=Eye.X-H-.66;
+    const double Span=X1-X0;
+    const V Deck((X0+X1)*.5,0.,Pistol?12.37:16.38);
+    M.Box(Deck,V(Span*.5,2.12,.09),Alloy);
+    M.Box(Deck+V(0,0,.09),V(Span*.47,1.52,.058),Rubber);
+    const int Ribs=Pistol?4:Small?6:8;
+    for(int I=0;I<Ribs;++I)
+    {
+        const double At=Span*(.5-(I+.5)/Ribs)*.92;
+        M.Box(Deck+V(At,0,.173),V(.17,1.39,.049),Alloy);
+        M.Box(Deck+V(At-.16,0,.218),V(.027,1.31,.014),Steel);
+    }
+    for(double Side:{-1.,1.})
+    {
+        M.Box(Deck+V(0,Side*1.87,.112),V(.47*Span,.082,.048),Steel);
+        M.Box(Deck+V(.32*Span,Side*1.87,.17),V(.106*Span,.087,.028),D.Metal);
+    }
+    M.Section(&Part,1,TEXT("Enamel"));
+    return Eye;
+}

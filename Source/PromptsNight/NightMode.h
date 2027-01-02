@@ -81,6 +81,7 @@ private:
     friend class ANightChest;
     friend class ANightFighter;
     ANightSupply* Supply(FVector Spot,int Index,const FNightSlot* Recovered=nullptr,int Variant=0,int Tier=0);
+    FVector SpreadLoot(FVector Floor,FVector Hand,const FCollisionQueryParams& Query) const;
     void Scatter(ANightFighter& Player);
     void Settle(ANightFighter* Player,int Place,const FString& By);
     bool Reviewing=false;

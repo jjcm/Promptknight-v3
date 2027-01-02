@@ -326,7 +326,14 @@ void ANightPilot::TestVisit(float Dt,int Walk)
         Hero.Gliding=false;
         Hero.GetCharacterMovement()->StopMovementImmediately();
         Hero.GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-        Hero.SelectTool(true);
+        if(FParse::Param(Cmd,TEXT("NightVisitArmed")))
+        {
+            Hero.Gun=NightRules::Shotgun;
+            Hero.Gear[Hero.Gun].Equipped=true;
+            Hero.Gear[Hero.Gun].Loaded=6;
+            Hero.Mallet=false;
+        }
+        else Hero.SelectTool(true);
         Hero.Pitch=Run.Shortcut?18.f:-8.f;
         if(Sound && Book && Book->Temporary)Book->Music=0;
         Spectating=&Hero;

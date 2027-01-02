@@ -4,6 +4,10 @@
 
 [Compare all 15 models](../Proof/Arsenal.png). Each chest rolls a weapon class and one of three models. A basic jade chest contains a Common (70%) or Uncommon (30%) weapon. Each spawned chest has a 5% chance to be a gold legendary chest with an Epic (75%) or Legendary (25%) weapon. Either chest also has supplies. Combining matching weapons can make Rare weapons and higher tiers. The five slots accept any class. Monolith and Stargazer can occupy different slots and share a sniper reserve. Only exact models combine across tiers.
 
+Loose items burst apart as they land. Hand drops fan out at a distance based on the shoulder view. In tight spaces, a reachable landing takes priority over separation. Settled items stay put during a hold.
+
+Aim at the weapon you want and check the arrow above it. The camera favours the item under the crosshair and briefly resists switching between close neighbours. Look away to pick by proximity. The host checks the selected item for availability, range and line of sight.
+
 Tap **E** to take a new model into the first free slot. Hold **E** for 0.58 seconds to upgrade a matching model anywhere in your rack or, if the rack is full, replace the selected gun with a new model. Releasing early, leaving range or losing sight interrupts the hold. Hold **Tab** and drag a row to any slot, or use **Left / Right** to swap neighbouring slots.
 
 Within 1.15 m, walkover pickup stops at two refills for a carried class and a quarter refill for an unowned class, rounded down to whole rounds. Press **E** to fill up to four refills. A class uses the largest supply size among its carried models, or the base model when unowned. Changing models never discards an existing reserve. Mixed boxes start with one base refill per class. Whatever you leave stays for teammates. Use the ammo panel to drop reserves even without a matching gun.
@@ -85,7 +89,7 @@ bash Tools/ue.sh exercise -nullrhi -NightSandbox -NightExercise=sights -NightChe
 
 ## Timing a fight
 
-* Aim with the centre dot. The inner tips of the four marks follow the spread through the current lens. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
+* Aim with the centre dot. In the shoulder view, the inner tips of the four marks follow the spread. A mounted sight keeps the centre dot and spread arcs, with a short lower sweep while the gun cycles. A small gap keeps the dot clear on precise shots. Very wide cones stop at the edge of the reticle. The outer tips kick on firing.
 * Iron sights retain the shoulder view. A scope, red dot, reflex sight or prism moves onto the firing line before the live markings appear. Release aim at any point to reverse the 140 ms transition. Landing leaves the view steady while aiming.
 * The optical centre follows your stance or passenger seat. On a rail, a clear view over the top means the centre line clears it. **BLOCKED** means something lies between the eye and the muzzle. A shot still travels and can strike it. Spread, drop and target motion still matter. The scope stays visible during a vault and the markings return when your hands are free.
 * On foot, a sniper sight moves gently with your breathing. Stand still or crouch in place and hold either **Shift** key for a quarter second. When the scope reads **Steady**, breathing stops moving your aim. You can still track with the mouse. Moving or releasing Shift brings the sway back. The shot keeps its normal spread and kick.
@@ -238,6 +242,37 @@ grep 'Aim transition passed' "Saved/$tag.log"
 ```
 
 Add `-NightAimBalcony` and use a new tag to run the same sequence beside the Grand Sunspire railing and the HOTEL sign. The hidden shoulder camera continues to resolve clearance during the move, so reversing the transition can restore it safely. The balcony test limits the largest residual step across the full zoom cycle to 3 pixels at 60 Hz, 6 at 30 and 1.5 at 120 for every sniper lens.
+
+To check picking, shoulder motion and the mounted sights together, use a fresh tag and run this exercise with the editor built. Repeat with `-NightSkin=sumi` for a wider shoulder. The exercise measures the smallest gap between four hand drops and turns to aim at each one. It taps E with a nearer competing pickup, turns through 360° beside the hotel wall, then raises, fires and lowers a pistol, SMG and rifle with optics.
+
+```sh
+tag=close01
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=sights -NightCombatVisit \
+    -NightClosePlay -NightBoreShot -NightAuditLoot -NightFly -ShowHud -NightSkin=sol \
+    -NightSeed=1324 -NightHz=60 -NightLimit=26000 -NoVSync -NightOut="$tag" -NightCache="$tag"
+```
+
+Check `Close play complete` and the `Rail launch` lines. The transverse step is the largest frame-to-frame change in side and height relative to the look direction. It excludes intentional movement along the boom. The local camera draws a separate receiver and an open sight during the optical part of the zoom. The test probes five rays through this geometry to catch occlusion even when the launch is aligned. Inspect the three `Glass` images under `Saved/Shots/<tag>` for the mount and the reticle. Add `-NightSightFrames` to capture the draw, shot and release. The `Glass` image replaces frame 35 in each sequence. Check that the weapon rises as the wearer leaves, the window stays open and the dot stays centred while the receiver kicks. Disabling camera shake also disables this cosmetic kick.
+
+Add `-NightArmTrace` to record the 240 view-relative offsets during the turn. Add `-NightCloseFrames` to save alternate frames of the drops and turn at 30 fps. Use `Take016` through `Take248` for the drops and `Take330` through `Take568` for the turn, substituting `Close0`, `Close60`, `Close120` and `Close180` at frames 330, 390, 450 and 510. To check a moving shoulder, repeat this 60 Hz route with a fresh tag for each build. `-NightVisitArmed` puts a shotgun in hand for the normal stair and chest walk. Omitting it keeps the hammer.
+
+```sh
+tag=stairs01
+bash Tools/ue.sh exercise -NightSandbox -NightExercise=survey -NightVisit=30 \
+    -NightItinerary=30.sol+30.sumi+35.sol+35.sumi+373.sol+373.sumi+396.sol+396.sumi \
+    -NightVisitArmed -NightSkin=sol -NightFly -nullrhi -NightNoFrames -NoVSync \
+    -NightHz=60 -NightLimit=40000 -NightOut="$tag" -NightCache="$tag"
+```
+
+Expect eight `Night visit passed` lines. In each `Saved/Shots/<tag>_<walk>_<skin>/walk.csv`, subtract the feet from the eye and undo yaw and pitch for each frame before comparing consecutive offsets. Measure the length of the change in the two transverse components and the absolute change in depth separately. Check the `hidden` count as well. For a film use a single `-NightVisit`, omit the itinerary, `-nullrhi` and `-NightNoFrames`, and set `-NightSampleEvery=2` for 30 fps.
+
+Repeat with `tag=stairs02` after rebuilding. Run `python3 Tools/Art/check_shoulder.py Saved/Shots/stairs01 Saved/Shots/stairs02` to compare matching walks. It checks the 60 Hz frame sequence, chest opening and player poses before comparing camera motion. Review both the peaks and the number of steps over 10 cm. A better average can hide a series of sharp corrections. Repeat the itinerary with `kiko` and `kite` in place of `sol` and `sumi` for different silhouettes.
+
+For a wider sample, repeat the comparison with the itinerary below. In particular, check the rapid turn on walk 63 with a wide rig.
+
+`-NightItinerary=414.sol+429.sumi+447.kiko+463.kite+481.sol+507.sumi+43.kiko+63.kite+86.sol+41.sumi+50.kiko+55.kite+46.sol+77.sumi+22.kiko+563.kite`
+
+Watch the post on walk 373 and the turns on walk 30. A gap between pillars can clear the arm briefly. Keep some of the shoulder tucked while near a wall, and recover less distance when the view is squeezed. A longer recovery can put the lens behind the next post just before a turn. When the player stops, let the shoulder open if the lens and shoulder paths both have room. The hard collision sweeps and the check for the wearer blocking the reticle still take priority.
 
 Run [the balcony rail check](../Tools/Art/check_porch.py) with a fresh tag after building the editor.
 
