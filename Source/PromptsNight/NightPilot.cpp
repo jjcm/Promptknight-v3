@@ -288,7 +288,8 @@ void ANightPilot::PlayerTick(float Dt)
             if(It->User==Book->PlayerId)Arrival=*It;
             if(It->InFormation())++InFormation;
         }
-        if(InFormation==Match->Field && PreparedCount==Match->Field && Arrival.IsValid() && !Match->EventSurfaces &&
+        if(InFormation==Match->Field && PreparedCount==Match->Field &&
+           (Arrival.IsValid() || (Service && Service->Observing())) && !Match->EventSurfaces &&
            Match->Island && Match->Island->Ready() && Match->Island->Open)
             ++WarmFrames;
         else WarmFrames=0;
@@ -329,7 +330,8 @@ void ANightPilot::PlayerTick(float Dt)
     if(Screen==ENightScreen::Field || Screen==ENightScreen::Result)
     {
         auto* Current=Fighter();
-        if((Position>1 || SquadWatching) && Current && Current->DownTime()>1.4f &&
+        if(((Watching && Service && Service->Observing()) ||
+            ((Position>1 || SquadWatching) && Current && Current->DownTime()>1.4f)) &&
            (!Spectating.IsValid() || !(Spectating->Alive() || Spectating->Winner)))Watch(1);
         if(Match->Phase==ENightPhase::Results && Position!=1 && !ShowingBurst() && Match->ChampionPawn())
             Spectating=Match->ChampionPawn();
@@ -374,7 +376,7 @@ bool ANightPilot::InBattle() const
 bool ANightPilot::SquadResults() const
 {
     return Screen==ENightScreen::Result && !Watching && !ShowingBurst() &&
-           ReportRows.Num()>1 && ReportRows.Num()<=NightRules::PartySize;
+           ReportRows.Num()>1 && ReportRows.Num()<=NightRules::SquadSize;
 }
 bool ANightPilot::CanTravel() const
 {
@@ -428,7 +430,7 @@ void ANightPilot::LookAt(ANightFighter* To)
 }
 void ANightPilot::Watch(int By)
 {
-    if(Position==0 && !SquadWatching)return;
+    if(Position==0 && !SquadWatching && !(Service && Service->Observing()))return;
     TArray<ANightFighter*> Live;
     for(TActorIterator<ANightFighter> It(GetWorld());It;++It)
         if(It->Alive() || It->Winner)
@@ -437,7 +439,18 @@ void ANightPilot::Watch(int By)
             Live.Add(*It);
         }
     if(Live.IsEmpty()){Spectating.Reset();return;}
-    Live.Sort([](const ANightFighter& A,const ANightFighter& B){return A.User<B.User;});
+    // The match reservation survives party changes. Prefer friends after
+    // a wipe, but never widen the view while a squad is still in play.
+    TSet<FString> Friends;
+    if(Service && Service->Seats.IsValidIndex(Service->Slot))
+        for(const auto& Seat:Service->Seats)
+            if(Seat.Party==Service->Seats[Service->Slot].Party)Friends.Add(Seat.Id);
+    Live.Sort([&](const ANightFighter& A,const ANightFighter& B)
+    {
+        if(Friends.Contains(A.User)!=Friends.Contains(B.User))return Friends.Contains(A.User);
+        if(A.Bot!=B.Bot)return !A.Bot;
+        return A.User<B.User;
+    });
     int I=Live.Find(Viewing());
     if(I<0)I=By<0?0:-1;
     Spectating=Live[(I+By+Live.Num())%Live.Num()];
@@ -488,6 +501,18 @@ void ANightPilot::UpdateStage(float Dt)
 void ANightPilot::ClientDeploy_Implementation(const FString& Ticket,const FString& Key,int32 Field)
 {
     const auto* State=StateOfPlay();
+    if(Service && Service->Observing())
+    {
+        MatchTicket=Ticket;
+        FieldSize=Field;
+        Position=0;
+        Watching=true;
+        SquadWatching=false;
+        Spectating.Reset();
+        Menu(ENightScreen::Field);
+        Watch(1);
+        return;
+    }
     const bool Tour=State && State->Practice && GetNetMode()==NM_Standalone && Field==1;
     if(!Book || (!Tour && !Book->Reserve(Ticket,Key,Field,GetNetMode()!=NM_Standalone)))
     {

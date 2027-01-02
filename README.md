@@ -47,7 +47,7 @@ To try a full car by yourself, choose **Island practice**. Press **M**, then **B
 
 ## Play together
 
-Choose **Multiplayer → Sign in or create account**. Match the game code in your browser. Add friends by username and invite up to three to [your party](Proof/Validation/Online/Party.png). Everyone picks a skin and readies up, then the leader starts the search. Each match has 100 seats. Bots fill any seats left after matchmaking. The party leader picks [one landing site](Proof/Validation/Online/SquadDrop.png) for the whole group. Middle-click a location to put a numbered pin on the map and compass. Only your party sees it. [Online play and local rooms](Docs/Play.md#play-with-friends) · [Hosting and release checks](Docs/Online.md)
+Choose **Multiplayer → Sign in or create account**. Match the game code in your browser. Add friends by username or from **•••** beside a party member. A party can bring up to 100 players and eight observers into one match. Open **Squads** to join a friend’s team, start another squad or watch. The party host can appoint moderators. Both can lock squads, move players, kick members, auto-group, shuffle or balance the teams. Everyone picks a skin and readies up, then the party host starts the search. Bots fill unclaimed player slots. The first person in each squad picks [one landing site](Proof/Validation/Online/SquadDrop.png) for up to four players. Only your squad sees your pings. Friends on another team can fight you. [Online play and local rooms](Docs/Play.md#play-with-friends) · [Hosting and release checks](Docs/Online.md)
 
 ## Create a skin
 

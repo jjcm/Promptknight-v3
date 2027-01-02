@@ -62,7 +62,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         FParse::Value(Cmd,TEXT("NightCrew="),Count);
         FParse::Value(Cmd,TEXT("NightParty="),Members);
         if(NightRemote::LocalPort())FParse::Value(Cmd,TEXT("NightRelayOutageMs="),RelayOutageMs);
-        if(!UWardrobe::IsKey(Out) || (TestMatch && (!NightRemote::Hex(Pool,32) || Count<1 || Count>NightRules::HumanSlots || Members<1 || Members>NightRules::PartySize)))
+        if(!UWardrobe::IsKey(Out) || (TestMatch && (!NightRemote::Hex(Pool,32) || Count<1 || Count>NightRules::PartySize || Members<1 || Members>NightRules::PartySize)))
         {Fail(TEXT("invalid rehearsal configuration"));return true;}
     }
     auto Shot=[&](const TCHAR* Tag)
@@ -101,6 +101,40 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
         return true;
     }
     if(!Net.Username.StartsWith(TEXT("pkqa_"))){Fail(TEXT("reserved for test accounts"));return true;}
+    const bool PartyTest=TestMatch && NightRemote::LocalPort() && FParse::Param(Cmd,TEXT("NightPartyTest"));
+    if(PartyTest && Step>=20)
+    {
+        // Exercise guest return and voluntary regrouping through real
+        // handlers. Do not release the other squad's live reservation.
+        if(Net.Matched() || !Net.LocalGame() || !Net.Self() || Net.Requesting || P.Screen!=ENightScreen::Network)return true;
+        if(Step==20 && Net.CanSplit)
+        {
+            if(!ShotAt){ShotAt=Time+.6;return true;}
+            if(Time<ShotAt)return true;
+            Shot(TEXT("Breakaway"));
+            Net.Handle(TEXT("net.split"));
+            ++Step;
+            return true;
+        }
+        if(Step==21 && Net.Party.Num()==2 && !Net.CanSplit)
+        {
+            if(Net.Managed || Net.Self()->Role==TEXT("moderator")){Fail(TEXT("authority followed split"));return true;}
+            if(!Net.PartyHost() && !Net.Self()->Ready && Net.CanPlay())Net.Handle(TEXT("net.queue"));
+            if(Net.PartyHost() && Net.CanPlay()){Net.Handle(TEXT("net.queue"));++Step;}
+            if(!Net.PartyHost() && Net.Queued)++Step;
+        }
+        if(Step==22 && Net.Queued && Net.Party.Num()==2)
+        {
+            Step=23;
+            At=Time;
+        }
+        if(Step==23 && Time-At>2.5)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Night party rehearsal passed after requeue"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return true;
+    }
     const bool Retiring=FParse::Param(Cmd,TEXT("NightRetire"));
     if(Retiring && Step>=14 && !Net.Matched())
     {
@@ -195,7 +229,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             if(!Step)
             {
                 if(Time-Started<2.5 || Net.Requesting || !Net.InParty() || !P.Patch->Available())return true;
-                if(Net.Captain()!=(UpdateRole==TEXT("leader") || UpdateRole==TEXT("queued")))
+                if(Net.PartyHost()!=(UpdateRole==TEXT("leader") || UpdateRole==TEXT("queued")))
                 {Fail(TEXT("wrong party role"));return true;}
                 P.Menu(ENightScreen::Play);
                 if(UpdateRole==TEXT("queued"))Net.PartyAction(TEXT("queue"));
@@ -227,7 +261,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
                 return true;
             }
             if(Net.Updating())return true;
-            if(!P.Patch->Installing || Net.Locked() || Net.InParty() || !Net.Captain() || Net.Saving())
+            if(!P.Patch->Installing || Net.Locked() || Net.InParty() || !Net.PartyHost() || Net.Saving())
             {Fail(TEXT("party not cleared before restart"));return true;}
             UE_LOG(LogTemp,Display,TEXT("Night online profile verified. Restart after party departure %s"),*UpdateRole);
             FPlatformMisc::RequestExit(false);
@@ -297,7 +331,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             if(Step==7)Click(TEXT("net.joininvite.")+NextId);
             if(Step==8)
             {
-                if(Net.Captain() || Net.Leader!=NextId || Net.Party.Num()!=2 || Net.FriendNotices()!=0 ||
+                if(Net.PartyHost() || Net.Leader!=NextId || Net.Party.Num()!=2 || Net.FriendNotices()!=0 ||
                    P.Screen!=ENightScreen::Network || Net.Panel!=0 || !Button(TEXT("net.friends")))
                     {Fail(TEXT("instant join wrong party or stale badge"));return true;}
                 Shot(TEXT("Joined"));
@@ -448,17 +482,165 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             Selected=true;
             At=Time;
         }
-        if(Selected && Step==0 && Time-At>.95){Shot(TEXT("Party"));++Step;}
-        if(Selected && Step==1 && Time-At>1.6 && Net.CanPlay() && !Net.Queued && !Net.Self()->Ready)
+        if(Selected && Step==0 && Time-At>.95 && (!PartyTest || !Net.Requesting))
+        {
+            if(PartyTest && Net.Party.IsValidIndex(2) && FApp::CanEverRender() &&
+               (Net.PartyHost() || Net.Account==Net.Party[2].Id))
+            {
+                // Exercise real hit testing on the observer host and a newly
+                // promoted player. Keep menus open through the screenshot frame.
+                static int Stage=0;
+                static double After=0.;
+                if(Time-At>48.){Fail(TEXT("party menu or moderator grant timed out"));return true;}
+                if(Time<After)return true;
+                const bool Host=Net.PartyHost();
+                if(!Host && (!Net.Self() || Net.Self()->Role!=TEXT("moderator") || !Net.CanArrange))return true;
+                const auto* Other=Host?&Net.Party[2]:Net.Party.FindByPredicate([&](const auto& M)
+                {
+                    return M.Id!=Net.Account && M.CanMove && !Net.Friends.ContainsByPredicate([&](const auto& V){return V.Id==M.Id;});
+                });
+                if(!Other){Fail(TEXT("missing party contact"));return true;}
+                if(Stage<3)
+                {
+                    auto* HUD=Cast<ANightHUD>(P.GetHUD());
+                    const FString Key=FString(Stage==0?TEXT("net.more."):Host?TEXT("net.promote."):TEXT("net.befriend."))+Other->Id;
+                    const auto* Button=HUD?HUD->Buttons.FindByPredicate([&](const auto& B){return B.Name==Key;}):nullptr;
+                    if(!Button)return true;
+                    if(Stage==1)Shot(Host?TEXT("LeaderMenu"):TEXT("Member"));
+                    else
+                    {
+                        P.LastMouse=(Button->Lo+Button->Hi)*.5;
+                        if(HUD->Target(P.LastMouse)!=Key || !P.PointerPress()){Fail(TEXT("party menu hitbox"));return true;}
+                        P.Pointer(false);
+                    }
+                    ++Stage;
+                    After=Time+.45;
+                    return true;
+                }
+                if(Host && Other->Role!=TEXT("moderator"))return true;
+            }
+            Shot(TEXT("Party"));
+            ++Step;
+            if(PartyTest)
+            {
+                if(Net.PartyHost() && !FApp::CanEverRender() && Net.Party.IsValidIndex(2))
+                    Net.PartyAction(TEXT("promote"),Net.Party[2].Name);
+                At=Time;
+            }
+            return true;
+        }
+        if(PartyTest && Selected && Step==1)
+        {
+            if(Time-At<2.3 || Net.Requesting)return true;
+            if(!Net.SquadsOpen){Net.Handle(TEXT("net.squads"));return true;}
+            if(Time-At<3.)return true;
+            if(Net.Self() && Net.Self()->Role==TEXT("moderator") && !Net.Managed)
+            {
+                if(Time-At>20.){Fail(TEXT("moderator could not lock squads"));return true;}
+                if(!FApp::CanEverRender()){Net.Handle(TEXT("net.policy.managed"));return true;}
+                auto* HUD=Cast<ANightHUD>(P.GetHUD());
+                const auto* Control=HUD?HUD->Buttons.FindByPredicate([](const auto& B){return B.Name==TEXT("net.policy.managed");}):nullptr;
+                if(!Control)return true;
+                P.LastMouse=(Control->Lo+Control->Hi)*.5;
+                if(HUD->Target(P.LastMouse)!=Control->Name || !P.PointerPress()){Fail(TEXT("team policy hitbox"));return true;}
+                P.Pointer(false);
+                return true;
+            }
+            if(Net.PartyHost() && !Net.Managed)
+            {
+                if(Time-At>40.)Fail(TEXT("host did not receive moderator policy"));
+                return true;
+            }
+            static double CapturedAt=0.;
+            if(!Steered){Shot(TEXT("Squads"));Steered=true;CapturedAt=Time;return true;}
+            if(Time-CapturedAt<.7)return true;
+            Net.Handle(TEXT("net.squads"));
+            Step=4;
+        }
+        if(Selected && (Step==4 || Step==1) && Time-At>1.6 && Net.CanPlay() && !Net.Queued && !Net.Self()->Ready)
         {
             Net.Handle(TEXT("net.queue"));
-            ++Step;
+            Step=2;
         }
         if(Step==2 && Net.Queued){Shot(TEXT("Searching"));++Step;}
         return true;
     }
     if(Net.Seats.Num()!=Count || Net.Seats.ContainsByPredicate([](const auto& Seat){return !Seat.Name.StartsWith(TEXT("pkqa_"));}))
     {Fail(TEXT("refuse to drive a public match"));return true;}
+    if(PartyTest)
+    {
+        const auto& Mine=Net.Seats[Net.Slot];
+        if(Step<5){Shot(TEXT("Matched"));Step=5;}
+        if(State->Phase==ENightPhase::Countdown && State->LaunchAt>0 && State->UntilLaunch()<4 && Step==5)
+        {
+            const auto* Drop=State->DropLeader(Net.Account);
+            const auto* Captain=Net.Seats.FindByPredicate([&](const auto& S){return S.Team==Mine.Team;});
+            if(Mine.Observer?(Drop || !P.Signals.IsEmpty()):
+               (!Drop || !Captain || Drop->User!=Captain->Id || P.Signals.Num()!=1 || !P.Signals.Contains(Drop->User)))
+            {Fail(TEXT("squad drop privacy"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night verified private drop team %d pins %d"),Mine.Team,P.Signals.Num());
+            Step=6;
+        }
+        if(State->Phase!=ENightPhase::Battle || Time-Since<.75)return true;
+        if(Step==6)
+        {
+            if(Mine.Observer)
+            {
+                if(P.Fighter() || !P.Watching || !P.Viewing() || P.Viewing()->Bot || P.Book->Committed())
+                {Fail(TEXT("observer acquired a pawn, trial or wrong camera"));return true;}
+                auto* Before=P.Viewing();
+                P.Watch(1);
+                if(!P.Viewing() || P.Viewing()==Before || P.Viewing()->Bot){Fail(TEXT("observer cycle"));return true;}
+                Shot(TEXT("Observer"));
+            }
+            else if(!P.Fighter() || !P.Book->Committed() || !State->FindSeat(Net.Account) || State->FindSeat(Net.Account)->Team!=Mine.Team)
+            {Fail(TEXT("wrong player team"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night verified deployment slot %d team %d observer %d"),Net.Slot,Mine.Team,Mine.Observer);
+            Step=7;
+        }
+        if(!Net.Slot && Step==7 && Time-Since>3.)
+        {
+            auto* Mode=P.GetWorld()->GetAuthGameMode<ANightMode>();
+            if(!Mode || Mode->Pilots.Num()!=Count){Fail(TEXT("missing pilots"));return true;}
+            int Field=0,Humans=0;
+            for(ANightFighter* F:Mode->Fighters)if(!F->Guardian)
+            {
+                ++Field;
+                if(!F->Bot)
+                {
+                    ++Humans;
+                    if(!State->Squad(F->User,Net.Account))Mode->Death(F,nullptr,NightRules::StormElimination);
+                }
+            }
+            if(Field!=NightRules::FieldSize || Humans!=Count-1){Fail(TEXT("observer counted in field"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night party field %d players %d bots %d"),Field,Humans,Field-Humans);
+            ++Step;
+        }
+        if(!Mine.Observer && Mine.Team!=Net.Seats[0].Team && Step==7 && Time-Since>5.)
+        {
+            if(!P.Position || P.ReportRows.Num()!=3){Fail(TEXT("squad result size"));return true;}
+            P.Invoke(TEXT("spectate"));
+            if(!P.Viewing() || P.Viewing()->Bot || !State->Squad(P.Viewing()->User,Net.Seats[0].Id))
+            {Fail(TEXT("party spectating after wipe"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night wiped squad watching opposing friends"));
+            ++Step;
+        }
+        if(Step==8 && (Net.Slot==1 || Net.Slot==3) && Time-Since>7.)
+        {
+            P.Invoke(TEXT("back"));
+            if(P.Screen!=ENightScreen::Result){Fail(TEXT("spectator return"));return true;}
+            Step=20;
+            P.Invoke(TEXT("home"));
+            return true;
+        }
+        if(Time-Since>(Net.Slot?46.:52.))
+        {
+            if(Step<7){Fail(TEXT("missed deployment"));return true;}
+            UE_LOG(LogTemp,Display,TEXT("Night party rehearsal passed"));
+            FPlatformMisc::RequestExit(false);
+        }
+        return true;
+    }
     if(Step<5)
     {
         const FString Chosen=P.Book->Selected;

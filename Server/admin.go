@@ -124,7 +124,7 @@ func (l *lobby) adminLive(now int64, tests map[string]bool) matchView {
 				status = "reconnecting"
 			}
 			v.online[r.ID] = "match"
-			roster = append(roster, obj{"name": r.Name, "team": r.Team, "status": status, "skin": r.Skin, "host": i == 0})
+			roster = append(roster, obj{"name": r.Name, "party": r.Party, "team": r.Team, "observer": r.Observer, "status": status, "skin": r.Skin, "host": i == 0})
 		}
 		if len(roster) == 0 {
 			continue

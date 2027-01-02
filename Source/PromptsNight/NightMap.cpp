@@ -235,7 +235,7 @@ namespace Ink
 {
 int FUI::SignalIndex(const FString& Sender) const
 {
-    // Count only party members, in server roster order, so two people see
+    // Count only squad members, in server roster order, so two people see
     // exactly the same identifiers even when strangers join the match.
     int Index=0;
     for(const FNightSeat& Seat:State.Roster)
@@ -989,7 +989,7 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         Text(FString::FromInt(FMath::Max(1,FMath::CeilToInt(TimeLeft))),End-20,Y+251,53.+4.*Beat,Counter,Tall,Right);
         Box(CX,Y+298,CW,5,Tint(Paper,.15),2.);
         if(TimeLeft>.1)Box(CX,Y+298,CW*TimeLeft/8.,5,Counter,2.);
-        Text(Custom?(Group?TEXT("PARTY DROP"):TEXT("YOUR PICK")):TEXT("SUGGESTED DROP"),CX,Y+348,23,Soft,Tall);
+        Text(Custom?(Group?TEXT("SQUAD DROP"):TEXT("YOUR PICK")):TEXT("SUGGESTED DROP"),CX,Y+348,23,Soft,Tall);
         Sign(Pin,CX+14,Y+387,29,Mine);
         Text(AreaName.ToUpper(),CX+39,Y+387,34,Paper,Tall,Left,CW-91.);
         Text(Reference(Stand),End,Y+387,28,Mine,Tall,Right);
@@ -1013,13 +1013,13 @@ void FUI::MapPanel(ANightFighter* Who,bool Big)
         }
         if(CanPick)
         {
-            Text(Panning?TEXT("Drag to pan. M3 picks a drop."):(Group?TEXT("Pick a spot for your party."):TEXT("Click the map to choose a spot.")),CX,Y+644,20,Paper,Bold,Left,CW);
+            Text(Panning?TEXT("Drag to pan. M3 picks a drop."):(Group?TEXT("Pick a spot for your squad."):TEXT("Click the map to choose a spot.")),CX,Y+644,20,Paper,Bold,Left,CW);
             Text(TEXT("Water picks move to dry land."),CX,Y+674,19,Soft,Bold,Left,CW);
             Button(TEXT("drop.reset"),TEXT("USE SUGGESTED DROP"),CX,Y+W-63,CW,63,false,Replay,Custom);
         }
         else if(DropCaptain)
         {
-            Text(TEXT("YOUR PARTY LEADER"),CX,Y+647,21,Soft,Tall);
+            Text(TEXT("YOUR DROP CAPTAIN"),CX,Y+647,21,Soft,Tall);
             Text(DropCaptain->Alias,CX,Y+683,26,Sun,Bold,Left,CW);
             Text(TEXT("Picks one spot for the squad."),CX,Y+722,19,Paper,Bold,Left,CW);
         }

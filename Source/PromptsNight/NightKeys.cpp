@@ -1303,7 +1303,7 @@ void ANightPilot::Menu(ENightScreen Next)
 {
     if(Next==ENightScreen::Studio && !CanUseMotionLab())return;
     if(Screen==ENightScreen::Field && Screen!=Next)Blur();
-    if(Service){Service->PartyContact.Reset();Service->FriendOptions.Reset();}
+    if(Service){Service->PartyContact.Reset();Service->FriendOptions.Reset();Service->MovingMember.Reset();Service->PendingKick.Reset();}
     const bool KeepTurn=Service && Service->InParty() &&
         (Screen==ENightScreen::Play || Screen==ENightScreen::Network) &&
         (Next==ENightScreen::Play || Next==ENightScreen::Network);
@@ -1587,13 +1587,15 @@ void ANightPilot::Invoke(FString Tag)
         if(Screen==ENightScreen::Result){Invoke(ShowReport?TEXT("report"):TEXT("home"));return;}
         if(Screen==ENightScreen::Field)
         {
-            if(SquadWatching){if(CanLeaveEarly())Popup(ENightPopup::Depart);}
+            if(Service && Service->Observing())Service->EndSession(true);
+            else if(SquadWatching){if(CanLeaveEarly())Popup(ENightPopup::Depart);}
             else if(Watching){Watching=false;Menu(ENightScreen::Result);}
             else Popup(ENightPopup::Pause);
             return;
         }
         if(Screen==ENightScreen::Network && Service)
         {
+            if(Service->SquadsOpen){Service->SquadsOpen=false;Service->MovingMember.Reset();return;}
             if(Service->Panel!=0){Service->Panel=0;Edit(ENightEdit::None);return;}
             if(Service->Matched())return;
         }
@@ -1663,6 +1665,7 @@ void ANightPilot::Invoke(FString Tag)
     {
         if(State->Phase==ENightPhase::Results)return;
         Watching=true;
+        Spectating.Reset();
         Watch(1);
         Menu(ENightScreen::Field);
     }

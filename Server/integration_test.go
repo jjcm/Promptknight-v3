@@ -523,7 +523,7 @@ func TestPlatformReleases(t *testing.T) {
 
 func TestParallelClientVersions(t *testing.T) {
 	a := testServer(t)
-	versions := [...]string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", fullWire}
+	versions := [...]string{"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", fullWire}
 	const n = len(versions)
 	var tokens, skins [2 * n]string
 	for i := range tokens {
@@ -531,7 +531,7 @@ func TestParallelClientVersions(t *testing.T) {
 		skins[i] = a.drawKey(tokens[i])
 		a.call(200, tokens[i], "social?game=1", nil)
 	}
-	a.call(409, tokens[0], "party?game=1&wire=20", obj{"action": "queue", "skin": skins[0]})
+	a.call(409, tokens[0], "party?game=1&wire=21", obj{"action": "queue", "skin": skins[0]})
 	for i := range tokens {
 		wire := versions[i%n]
 		a.call(200, tokens[i], "party?game=1&wire="+wire, obj{"action": "queue", "skin": skins[i]})
@@ -556,7 +556,7 @@ func TestParallelClientVersions(t *testing.T) {
 }
 
 func TestPartyAcrossIslandWires(t *testing.T) {
-	for _, pair := range [][2]string{{"17", "18"}, {"18", "17"}, {"18", "19"}, {"19", "18"}} {
+	for _, pair := range [][2]string{{"17", "18"}, {"18", "17"}, {"18", "19"}, {"19", "18"}, {"19", fullWire}, {fullWire, "19"}} {
 		t.Run(pair[0]+"_with_"+pair[1], func(t *testing.T) {
 			a := testServer(t)
 			lead, la := a.account("Skipper")
@@ -786,7 +786,7 @@ func TestMismatchedClientCannotEnterQueue(t *testing.T) {
 	a := testServer(t)
 	_, key := a.account("Updating")
 	skin := a.drawKey(key)
-	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=20"} {
+	for _, path := range []string{"party?game=1", "party?game=1&wire=1", "party?game=1&wire=21"} {
 		for _, action := range []string{"ready", "queue"} {
 			a.call(409, key, path, obj{"action": action, "ready": true, "skin": skin})
 		}

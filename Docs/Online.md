@@ -12,9 +12,55 @@ A player's name links to `/players/{username}`. The public profile and `GET /v1/
 
 The [skin leaderboard](https://promptknight.fun/leaderboard?view=skins) ranks skins by wins divided by appearances, breaking ties in favor of more matches. Each player's result counts once, even when two players use the same skin in one match. The board includes the original cast and played, finished skins kept or returned to the Blender. `GET /v1/leaderboard/skins` supports the same mode, period and page filters, a title fragment in `q` and an optional `min=5` for five or more appearances. Generated portraits are served through a separate route that rechecks public eligibility.
 
+## Parties, squads and spectators
+
+A **party** is an invitation group of up to 100 players and eight observers that enters a match together. A **squad** is a combat team of one to four players. Which squad you play on, whether you play at all, and what you can do in the party are independent.
+
+### Party authority
+
+| Operation | Host | Moderator | Member |
+| --- | --- | --- | --- |
+| Invite a friend, leave, cancel search | Yes | Yes | Yes |
+| Join a squad or observe in an open party | Yes | Yes | Yes |
+| Choose own seat in a managed party | Yes | Yes | No |
+| Open or lock squads, auto group, shuffle or balance | Yes | Yes | No |
+| Move someone, send them to observers or kick them | Any other member | Ordinary members only | No |
+| Grant or revoke moderator | Yes | No | No |
+| Start matchmaking | Yes | No | No |
+
+Every party starts open. Its first member is host. When the host leaves, the longest-standing remaining member succeeds them. Moderator status lasts for that membership only. A removed player needs a new invitation to return. A new group formed after a wipe starts open with its own host. The first player listed in each squad chooses its drop. The first playing seat runs the simulation. Neither job confers any party authority. The host can observe while a moderator plays on the opposing team.
+
+In the roster, **•••** opens actions for that person. Kicking requires confirmation. Friendship belongs to the two accounts. Sending or accepting a friend request requires no special party role. Removing someone from a party leaves their friend connections intact.
+
+The server computes `permissions` for the viewer and `role`, `canPromote`, `canDemote`, `canMove` and `canKick` for each row in a private social snapshot. Missing grants mean no permission. The `leader` field is the party host ID. Both UIs consume these decisions. Every operation recomputes authority under the lobby lock, including after a skill lookup. No grants come from the client. Invitations, role changes and formation controls are unavailable while searching or while anyone remains in the match. A returning member can wait, leave or split off. Live reservations stay fixed.
+
+### Party operations
+
+`POST /v1/party?game=1&wire=20` accepts the following actions alongside invitations, ready checks and queue actions. The account website uses the same service without a game heartbeat.
+
+| Action | Input | Effect |
+| --- | --- | --- |
+| `policy` | `mode` of `open` or `managed` | Change who can move themselves. Existing teams stay put. |
+| `promote`, `demote` | `username` | Grant or revoke moderation. |
+| `kick` | `username` | Remove another membership. No ban. |
+| `join`, `assign` | `squad` from 1 to 100, plus `username` for assign | Move yourself or another person. An unused number creates a squad. |
+| `observe`, `bench` | `username` for bench | Move yourself or another person to observers. At least one player must remain. |
+| `arrange` | `mode` of `auto`, `shuffle` or `balance` | Regroup all players, including host and moderators. Preserve observers. Auto spreads players by join order. Shuffle randomizes order. Balance sorts recent form and reverses direction on each pass. |
+| `split` | Returned from a still-live match | Start or join a new party with other volunteers. Queuing or accepting an outside invitation closes that group to later volunteers. |
+
+Auto updates when membership changes. Manual choices and one-time arrangements persist until another choice. To stay together, join the same squad. The host or a moderator can regroup all players. Explicit moves, regrouping and departures clear ready checks. On a new arrival, existing players who change squads must ready up again. Setting policy or changing a role preserves readiness. Skill uses the latest 20 recorded rounds across modes. For each, add up to eight eliminations and (100 − placement) / 100, then average with five prior rounds worth one point each. The estimate stays on the server. It has no effect on public matchmaking.
+
+A reservation freezes match membership and player or observer seats. The party number groups social contacts within that match. The team number is unique across the match and governs combat. The first playing seat hosts the simulation, even when the party host observes. Player slots precede observers, whose team is zero. Observers have a normal authenticated connection, receive the cast and load the map. They never possess a fighter or submit a placement. In the game, singleton teams use the existing solo rules. A party and a squad can be separate audiences for future chat. No chat channels are created here.
+
+The lobby admits a party only when player and observer seats both fit. Legacy game clients keep their four-person limit and separate queues. The game host still has to serve live guests. Observers can see opponents, so account for outside voice calls in competitive sessions.
+
+### Local playtest
+
+Run `.venv/bin/python -Bu Server/ops/playtest.py large_party_01 --loopback --large-party --timeout 240` with a fresh tag and a built Development editor. Seven temporary accounts share a private relay. One observes, two trios drop separately, one trio is eliminated, and two guests return to queue together. The test exercises promotion through the host menu, a friend request and a squad lock by the new moderator, squad-only drop markers, spectating, the 100-fighter field, fresh roles on split and unchanged observer stats. It stops after confirming the new search. For the full service limit, TestPartySeatsAndObservers uses 108 real local relay connections without running 108 copies of Unreal.
+
 ## Canceling a party search
 
-The leader can cancel a search and start another without asking everyone to ready up again. Teammates keep their selected skin and ready status. The leader can switch skins. A teammate who cancels their own ready status must ready up again. Changing the party roster still clears readiness, and a new search checks online status and game compatibility again.
+The host can cancel a search and start another without asking everyone to ready up again. Teammates keep their selected skin and ready status. The host can switch skins. A teammate who cancels their own ready status must ready up again. A new search checks online status and game compatibility again.
 
 ## One trial per match
 
@@ -55,10 +101,11 @@ PK_TEST_BROWSER=1 PK_TEST_PYTHON="$PWD/../.venv/bin/python" go test -count=1 -ru
 
 ## Multiplayer compatibility
 
-Deploy the lobby with wire 19 support before rolling out the headwaters and throwable supplies client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
+Deploy the lobby with wire 20 support before rolling out the large-party client. The lobby keeps each wire in its own 100-seat field, including private playtests. Friends on different versions can still form a party. Matchmaking requires the same wire, so after updating, ready up again in the existing party.
 
 | Client | Lobby wire | Unreal handshake | Compatibility boundary |
 | --- | --- | --- | --- |
+| Large parties | 20 | `0.9.0-island.6` | Separate combat squads, social grouping and observer roles |
 | Headwaters and throwable supplies | 19 | `0.9.0-island.5` | Terrain and harvest layout, throw input and projectiles |
 | Optical sights with waterways | 18 | `0.9.0-island.4` | Trigger input and optical launch geometry |
 | Waterways | 17 | `0.9.0-island.3` | Riverbank tree collision and damage indices |

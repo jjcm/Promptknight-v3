@@ -1057,7 +1057,7 @@ void FUI::InGame()
         if(Kick>.04)Arc(800,450,Radius-(12.-5.*Kick)*Size,Tint(Core,Kick*Alpha),A-.01*Size,A+.01*Size,2.8*Size);
     }
     Vitals(Who);
-    if(!Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);
+    if(!P.Watching && !Who->Downed && !Who->Gliding && (!Who->Ride || (Who->Passenger() && !Who->UsingTool())))GunRack(Who);
     MapPanel(Who,false);
     Compass(Who);
     if(P.DisplayOptions.Current.Counter)
@@ -1075,7 +1075,7 @@ void FUI::InGame()
     if(MySeat && MySeat->Team && State.Roster.ContainsByPredicate([&](const auto& Seat)
         {return Seat.User!=Book.PlayerId && Seat.Team==MySeat->Team;}))
     {
-        // Keep stable party order and match the color numbers used on pings.
+        // Keep stable squad order and match the color numbers used on pings.
         // An eliminated pawn stays in the list while spectating or waiting
         // for an ambulance. Do not substitute the spectated player's squad.
         int Slot=0;
@@ -1168,9 +1168,17 @@ void FUI::InGame()
     }
     if(P.Watching)
     {
-        Box(511,Y1-132,578,93,Tint(Night,.84),16);
-        Text(TEXT("WATCHING   /   ")+Who->Alias.ToUpper(),800,Y1-102,27,Sea,Tall,Center,519);
-        Text(P.SquadWatching?TEXT("A / D   or   ← / →   Switch player        Esc   Leave match"):TEXT("A / D   or   ← / →   Switch player        Esc   Results"),800,Y1-65,19,Paper,Bold,Center);
+        const bool Leave=P.SquadWatching || (P.Service && P.Service->Observing());
+        const bool Friend=P.Service && P.Service->Seats.IsValidIndex(P.Service->Slot) &&
+            P.Service->Seats.ContainsByPredicate([&](const auto& Member)
+            {
+                return Member.Id==Who->User && Member.Party==P.Service->Seats[P.Service->Slot].Party;
+            });
+        Box(559,Y1-132,482,93,Tint(Night,.90),16);
+        Text((Friend && !P.SquadWatching?TEXT("PARTY   /   "):TEXT("WATCHING   /   "))+Who->Alias.ToUpper(),
+             800,Y1-102,27,Sea,Tall,Center,453);
+        Text(Leave?TEXT("A / D   Switch player        Esc   Leave match"):TEXT("A / D   Switch player        Esc   Results"),
+             800,Y1-65,19,Paper,Bold,Center,453);
         return;
     }
     if(Who->Downed)

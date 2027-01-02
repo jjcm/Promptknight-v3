@@ -65,7 +65,7 @@ namespace
         const float Start=P.Orbit;
         const double LocalYaw=Stage->Hero->GetRelativeRotation().Yaw;
         auto Same=[](double A,double B){return FMath::Abs(FMath::FindDeltaAngleDegrees(A,B))<.02;};
-        double Before[NightRules::PartySize]={};
+        double Before[NightRules::SquadSize]={};
         for(int I=1;I<Group.Count;++I)
         {
             if(HUD->Target(At(I,390.))==TEXT("rotate") || HUD->Target(At(I,567.))==TEXT("rotate") ||

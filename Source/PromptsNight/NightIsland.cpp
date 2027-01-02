@@ -951,11 +951,11 @@ bool ANightIsland::LeavingLobby(const ANightState& State) const
     auto* Service=Game?Game->GetSubsystem<UNightOnline>():nullptr;
     if(!Service)return false;
     if(Service->Matched())return Service->Slot>0;
-    // Each party stays together, in order, with its leader first. A queued
-    // teammate can never be the listen server. The leader and solo players
-    // keep their island intact until a non-host seat is actually reserved.
+    // A leader can watch. The first playing seat is the possible listen
+    // host and must keep its island until the reservation is final.
+    const auto* Host=Service->Party.FindByPredicate([](const auto& M){return !M.Observer;});
     const bool Joining=Service->Queued && Service->InParty() && Service->SignedIn() &&
-        !Service->Captain() && Service->Party[0].Id==Service->Leader && Service->Self();
+        Host && Host->Id!=Service->Account && Service->Self();
 #if !UE_BUILD_SHIPPING
     if(Joining && !Retired)UE_LOG(LogTemp,Display,TEXT("Night travel queued teammate"));
 #endif

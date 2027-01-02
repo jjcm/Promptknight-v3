@@ -96,6 +96,7 @@ void ANightPilot::ServerEnroll_Implementation(const FString& Id,const FString& N
         const auto* Reserved=Net->Authorize(*this,Id,Key,Proof);
         if(!Reserved){ClientNotice(TEXT("This player does not match the reserved seat."));return;}
         SquadId=Reserved->Team;
+        Observer=Reserved->Observer;
         Mode->Enroll(this,Reserved->Id,Reserved->Name,Reserved->Skin,SkinLabel,Keeps);
         return;
     }

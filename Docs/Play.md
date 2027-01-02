@@ -37,11 +37,11 @@ Read how [rivals choose their routes](Bots.md), [what each sound means](Sound.md
 
 ### Pick a drop
 
-When the island is ready, the map opens for eight seconds. In solo, click to choose your landing or right-click to return to the assigned location. In a party, only the leader chooses. Everyone sees the same destination. Your squad lands nearby with room to move, and you can steer during the glide. The landing point clears automatically, leaving your personal marker free.
+When the island is ready, the map opens for eight seconds. In solo, click to choose your landing or right-click to return to the assigned location. In a squad, the first player listed chooses. Everyone in that squad sees the same destination. Your squad lands nearby with room to move, and you can steer during the glide. The landing point clears automatically, leaving your personal marker free.
 
 Middle-click in the world to mark what you’re looking at. To ping a distant point, open the map with **M** or hold **T** to use the minimap. Scroll to zoom. When zoomed in, hold the left mouse button and drag to pan. Middle-click to ping without moving the map. **Esc** closes the map or releases the minimap cursor. Releasing **T** also returns to aiming. If you’re eliminated and a squadmate is still playing, you can still mark the map or middle-click in their view. Your pings keep your own colour and squad number. The terrain hides the bottom of a distant beam, so look above the skyline if your teammate marked a spot behind a hill.
 
-Each party member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your party sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
+Each squad member gets one [marker](../Proof/Validation/Online/SquadSignals.png). Within 50 metres, its colour and squad number move from the compass and minimap to a ring on the ground. Open the [full map](../Proof/Validation/Online/SquadsSharedMap.png) to see every marker at any distance. Only your squad sees these signals. Squadmates’ names stay above them even at arm’s length. Friends on opposing teams stay hidden.
 
 Sound continues when you switch apps. Turn on **Mute when unfocused** in sound settings if you want the game to go quiet in the background.
 
@@ -102,7 +102,7 @@ A separate [pose check](../Proof/Validation/Timing/GPU/PoseSync.json) compares t
 | Q or mouse wheel | Cycle equipped guns and supplies |
 | R | Toggle Slop Radio while driving. Reload on foot or as a passenger. |
 | G or H | Use the first health item in slot order, or the first shield item at full health |
-| Middle mouse button | Place a party marker in the world or on either map |
+| Middle mouse button | Place a squad marker in the world or on either map |
 | Hold T | Move the pointer over the minimap. Scroll to zoom. |
 | Hold Tab | Drag to reorder. Hover to use or drop items, inspect guns or share ammo. Release Tab to return to play. |
 | M | Toggle the map. While spectating, you can also hold Tab to check the map briefly. |
@@ -290,10 +290,14 @@ To make a shortcut, walk up to a wall, aim at a panel and press **V**. A typical
 ### Online
 
 1. Create a [PromptKnight account](https://promptknight.fun/signup) with a unique username, email and a password of at least six characters. You can start immediately. From **Multiplayer**, select **Sign in or create account**. Approve the code that matches your game in the browser. Use a separate account on each machine.
-2. Open the people icon at the top right to see online friends and pending requests. Any party member can invite a friend. Choose **Join Party** on an incoming invitation or **Later** to leave it in Friends until it expires. To add someone new, enter an exact username and press **Add friend**. You can also right-click a teammate’s name on the lobby platform or in the party list to send a request. Scroll or search the friends list to invite players. Online friends appear first. **Sent** means the invitation is pending. To remove a friend, open the **…** menu and confirm. A party has one to four members. Solo players can queue for public games too.
-3. Pick a skin. Drag your own character on the lobby platform to turn it. Your party sees the rotation. Everyone except the leader selects **Ready up**. The leader selects **Find match**. Canceling a search or adding a teammate preserves existing ready checks. To change a skin after joining the search, cancel or unready first.
-4. Wait for the game to fetch the other players’ skins. A player hosts the Unreal simulation and the service relays the packets. Everyone connects out to the service. The host must stay connected. Matchmaking admits up to 100 people and fills remaining seats with bots. Parties stay together.
-5. [Pick a drop](#pick-a-drop) and watch your party’s bearings. Friendly fire is off. After elimination you can spectate surviving teammates. Stay through the result to share the party placement. A winning team keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
+2. Open **Multiplayer → Friends** to add by username, search or invite. In your party, choose **•••** beside a name or right-click a teammate on the lobby platform to add them or accept their request. Any party member can invite a friend. Choose **Join party** on an invitation or **Later** to leave it in Friends until it expires.
+3. Choose **Squads**. Select **Join** to play alongside a friend, **New squad** to start your own team, or **Observe** to watch without playing. Squads hold up to four. The first person on each card chooses the drop. The party host and moderators can use **Auto group**, **Shuffle** or **Balance skill**. **Lock squads** lets only the host and moderators place players. Choose **Open squads** to let everyone pick again. Changing squads clears ready checks. A new party starts in auto mode, so five friends get a trio and a duo.
+4. Pick a skin. Drag your character to turn it for your squad. Everyone except the party host selects **Ready up**, including observers. The party host selects **Find match**. A party enters one match together. There are 100 player seats and eight additional observer seats. Bots fill remaining player seats. When player seats are full, new arrivals join as observers.
+5. [Pick a drop](#pick-a-drop). Friends in other squads are opponents. Pings, revivals, friendly-fire protection and results stay within your squad. Only a winning squad keeps its trial skins. Check [your stats](https://promptknight.fun/stats) for recorded results.
+6. While your squad can still revive you, you can watch only your teammates. After a wipe, **Watch** starts with surviving party members. **A** and **D** switch views. Observers can watch from the start, leave with **Esc** and never stake a skin or record a placement.
+7. If you return while friends are still playing, stay in the lobby to wait or choose **Split off & regroup** to make a new party. Friends who choose it before you queue can join you. **Leave** lets you go solo. The player hosting the Unreal simulation must stay connected until the match closes. An observing party host can start the match while a playing member runs it.
+
+**Party roles.** The host can choose **••• → Make moderator** or **Remove moderator**. Use **Move to squad** to place a player or send them to observers. **Kick from party** asks for confirmation. Moderators can move or kick ordinary members. Only the host can do that to a moderator. The host role passes to the longest-standing remaining member when the host leaves. Moderator status ends when you leave, including when you split off.
 
 On Mac, PromptKnight saves a game session token in Keychain after you approve your browser code. Starting with 0.7.5 the game restores it only if macOS can return it silently. If you arrive as a guest, choose **Multiplayer → Sign in or create account** to reconnect. If the keychain stays locked you can still play, then sign in again next time.
 

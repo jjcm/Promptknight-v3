@@ -51,7 +51,7 @@ function matches(data){
  return `<div class="games">${data.rows.map(g=>`<article class="match">
   <header><h3>${html(g.mode)}</h3>${badge(g.status)}<time>${elapsed(data.asOf-g.started)}</time></header>
   <p>${g.field?`<b>${number(g.alive)} / ${number(g.field)}</b> remaining · `:''}${g.connected} connected</p>
-  <ul>${g.seats.map(p=>`<li><div class="art">${picture(p)}</div><div><strong>${html(p.name)}</strong><small>${html(p.title||g.mode)}${p.host?' · Host':''}</small></div><span>${p.status!=='connected'?badge(p.status):p.team?'Team '+p.team:''}</span></li>`).join('')}</ul>
+  <ul>${g.seats.map(p=>`<li><div class="art">${picture(p)}</div><div><strong>${html(p.name)}</strong><small>${html(p.title||g.mode)}${p.party?' · Party '+p.party:''}${p.host?' · Host':''}</small></div><span>${p.status!=='connected'?badge(p.status):p.observer?'Observer':p.team?'Squad '+p.team:''}</span></li>`).join('')}</ul>
  </article>`).join('')}</div>`
 }
 function failedSkins(data){

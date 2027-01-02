@@ -19,7 +19,7 @@ type peer struct {
 }
 
 func (l *lobby) socket(w http.ResponseWriter, r *http.Request) {
-	if l.server.limit(w, "relay/"+addr(r), 2*fullField+16, 60) {
+	if l.server.limit(w, "relay/"+addr(r), 2*maxParty+16, 60) {
 		return
 	}
 	started := time.Now()

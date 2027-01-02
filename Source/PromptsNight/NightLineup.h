@@ -7,8 +7,8 @@
 // MVP up front, using the match skins even if the party has since changed.
 struct FNightLineup
 {
-    const FNightAccountMember* Members[NightRules::PartySize]={};
-    const FNightRoundLine* Results[NightRules::PartySize]={};
+    const FNightAccountMember* Members[NightRules::SquadSize]={};
+    const FNightRoundLine* Results[NightRules::SquadSize]={};
     int Count=0;
     bool Finished() const {return Results[0]!=nullptr;}
     explicit FNightLineup(const ANightPilot& Pilot)
@@ -32,11 +32,12 @@ struct FNightLineup
             return;
         }
         const auto* Net=Pilot.Service.Get();
-        if(!Net || !Net->InParty() || !Net->Self() || Net->Matched())return;
+        if(!Net || !Net->InParty() || !Net->Self() || Net->Self()->Observer || Net->Matched())return;
         if(Pilot.Screen!=ENightScreen::Play && !(Pilot.Screen==ENightScreen::Network && Net->Panel==0))return;
         Members[Count++]=Net->Self();
         for(const auto& Member:Net->Party)
-            if(Member.Id!=Net->Account && Count<NightRules::PartySize)Members[Count++]=&Member;
+            if(Member.Id!=Net->Account && !Member.Observer && Member.Squad==Net->Self()->Squad &&
+               Count<NightRules::SquadSize)Members[Count++]=&Member;
         if(Count<2)Count=0;
     }
     double Width() const {return Count==2?375.:Count==3?285.:215.;}

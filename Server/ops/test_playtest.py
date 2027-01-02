@@ -204,6 +204,12 @@ class PartyChecks(unittest.TestCase):
                 self.assertGreater(gap, 0.)
                 self.assertLessEqual(gap * (count - 1 - bool(lead)) + lead, 10.01)
 
+    def test_large_party_requires_loopback(self):
+        with self.assertRaises(SystemExit):
+            playtest.cli(['crew','--large-party'])
+        args=playtest.cli(['crew','--loopback','--large-party'])
+        self.assertEqual((args.party,args.clients,args.render),(7,7,3))
+
     def test_full_field_uses_a_distinct_identity_per_client(self):
         names = playtest.fixture_names(100)
         self.assertEqual(len(names),100)

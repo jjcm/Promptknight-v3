@@ -77,6 +77,8 @@ def cli(argv=None):
     parser.add_argument('--loopback',action='store_true',help="Run a disposable local service with synthetic accounts and no production connections")
     parser.add_argument('--clients',type=int,default=2,choices=range(1,101))
     parser.add_argument('--party',type=int,default=2,choices=range(1,5))
+    parser.add_argument('--large-party',action='store_true',
+                        help='Seven loopback clients, an observing leader, two trios, a wipe and a breakaway queue')
     parser.add_argument('--render',type=int,default=1)
     parser.add_argument('--app',type=Path)
     parser.add_argument('--peer-app',type=Path,help='Use a second Mac Development build for the second client')
@@ -117,6 +119,12 @@ def cli(argv=None):
     parser.add_argument('--closing',action='store_true',help='Knockdown, team wipe and recorded final duel on a host with two private duos')
     parser.add_argument('--wide',action='store_true',help='Use an ultrawide display for the first client')
     args=parser.parse_args(argv)
+    if args.large_party:
+        if not args.loopback or args.mode!='online' or any((args.timing,args.closing,args.retire,args.group_aid,
+                args.weapon_check,args.medic,args.fast_return,args.interrupt_relay,args.report)):
+            parser.error('--large-party is a standalone loopback match')
+        args.clients=args.party=7
+        args.render=3
     if args.inbox:args.friends=True
     if not 1<=args.seed<=2147483647:parser.error('--seed must be between 1 and 2147483647')
     args.remotes={}
@@ -293,7 +301,12 @@ def main(opts):
     accounts=[]
     try:
         configure(1 if opts.inbox else 2 if opts.quit_party or opts.friends or opts.update_party else opts.clients,opts.party,accounts)
-        if opts.inbox:
+        if opts.large_party:
+            assert opts.loopback and getattr(opts,'local_port',0)
+            leader=accounts[0][1]
+            request(leader,'party?game=1&wire=20',dict(action='observe'))
+            run_game(opts,dest,accounts)
+        elif opts.inbox:
             assert opts.loopback and getattr(opts,'local_port',0)
             own,s=accounts[0]
             for i,name in enumerate(fixture_names(5)[1:],start=1):
@@ -337,7 +350,7 @@ def main(opts):
             assert len(request(peer,'social?game=1')['party'])==2
             if opts.update_party=='queued':
                 pick=fixture_skin(1,opts.skin,request(peer,'locker?draw=1'))
-                request(peer,'party?game=1&wire=19',dict(action='ready',ready=True,skin=pick))
+                request(peer,'party?game=1&wire=20',dict(action='ready',ready=True,skin=pick))
             run_game(opts,dest,[accounts[which]])
             assert 'Restart after party departure '+opts.update_party in (dest/'0'/'game.log').read_text(errors='replace')
             for account,s in accounts:
@@ -371,6 +384,8 @@ def run_game(opts,dest,accounts):
         assert any(s['id']==opts.skin and s['state']=='ready' for s in request(accounts[0][1],"skins")['skins'])
     # A requested skin is selectable only if the account has won with it.
     selected=[fixture_skin(i, opts.skin, request(s,'locker?draw=1')) for i, (_,s) in enumerate(accounts)]
+    if opts.large_party:
+        selected=[('sumi','sol','kiko')[i%3] for i in range(opts.clients)]
     if opts.imperfect_trial:
         listing=request(accounts[0][1],'skins')['skins']
         assert len(listing)==1 and listing[0]['id']==selected[0] and listing[0]['grade']=='imperfect'
@@ -439,6 +454,7 @@ def run_game(opts,dest,accounts):
             if opts.retire:
                 command.append('-NightRetire')
                 if opts.retire=='guest':command.append('-NightRetireGuest')
+            if opts.large_party:command.append('-NightPartyTest')
             if opts.road_test:command.append('-NightRoadTest')
             if opts.group_aid:command.append('-NightGroupAid')
             if opts.medic:command.append('-NightMedic')
@@ -476,6 +492,17 @@ def run_game(opts,dest,accounts):
             raw=out.read_text(errors='replace')
             if token.exists():assert token.read_text() not in raw
             assert 'Fatal error:' not in raw and 'Ensure condition failed' not in raw
+            if opts.large_party:
+                assert 'Night party rehearsal passed' in raw
+                assert 'Night verified private drop team' in raw and 'Night verified deployment slot' in raw
+                if i==0:
+                    assert 'team 0 pins 0' in raw and 'observer 1' in raw
+                    assert request(s,'stats')['matches']==stats[i]
+                if i==1:assert 'Night party field 100 players 6 bots 94' in raw
+                if i==2:assert any(f['relation']=='sent' for f in request(s,'social')['friends'])
+                if i in (2,4,6):assert 'Night wiped squad watching opposing friends' in raw
+                if i in (2,4):assert 'passed after requeue' in raw
+                continue
             if opts.mode=='onlinesolo':
                 rank=int(re.search(r'Night online solo saved #(\d+)',raw)[1])
                 view=request(s,"stats")
@@ -582,6 +609,10 @@ def run_game(opts,dest,accounts):
                 row['rescue']=True
             print('Confirmed',i,rank,row['sent'],row['received'],flush=True)
             summary.append(row)
+        if opts.large_party:
+            proof=dict(loopback=True,fighters=100,humans=6,bots=94,observers=1,squads=[3,3],requeued=2)
+            (dest/'verified.json').write_text(json.dumps(proof,indent=2)+'\n')
+            print('Verified two trios, one observer, a friend request and a two-player requeue',flush=True)
         if opts.closing:
             assert sum(s['rank']==1 for s in summary)==2
             for won in (True,False):

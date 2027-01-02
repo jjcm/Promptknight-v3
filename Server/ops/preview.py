@@ -304,6 +304,46 @@ def test_accounts(ctx,page,folder,options,sizes):
     page.locator('[data-op=invite]').click()
     assert other.request.get('/v1/social').json()['invites'][0]['username']==username
     assert other.request.post('/v1/party',data=dict(action='accept',username=username)).ok
+    assert options["origin"].startswith("http://127.0.0.1:")
+    for i in range(4):
+        visitor=ctx.browser.new_context(base_url=options['origin'])
+        contact='squad_'+uuid.uuid4().hex[:10]
+        assert visitor.request.post('/v1/register',data=dict(username=contact,email=contact+'@example.test',password=uuid.uuid4().hex)).ok
+        assert visitor.request.post('/v1/friends',data=dict(action='add',username=friend)).ok
+        assert other.request.post('/v1/friends',data=dict(action='accept',username=contact)).ok
+        assert other.request.post('/v1/party',data=dict(action='invite',username=contact)).ok
+        assert visitor.request.post('/v1/party',data=dict(action='accept',username=friend)).ok
+    assert visitor.request.post('/v1/party?wire=20',data=dict(action='observe')).ok
+    page.reload()
+    expect(page.locator('#social h3')).to_contain_text('6/108')
+    expect(page.locator('#social')).to_contain_text('Squad 2')
+    expect(page.locator('#social')).to_contain_text('Observer')
+    menu=page.locator(f'[data-action=partyMenu][data-name="{contact}"]')
+    assert page.locator(f'[data-op=add][data-name="{contact}"]').count()==0
+    menu.click()
+    page.locator('dialog [data-op=promote]').click()
+    expect(page.locator('#social')).to_contain_text('Moderator')
+    assert visitor.request.get('/v1/social').json()['permissions']['arrange']
+    menu.click()
+    page.locator('dialog [data-op=demote]').click()
+    expect(page.locator('#social')).not_to_contain_text('Moderator')
+    page.locator('[data-op=policy]').click()
+    expect(page.locator('#social')).to_contain_text('Squads set by host')
+    assert not visitor.request.get('/v1/social').json()['permissions']['selfAssign']
+    menu.click()
+    page.locator(f'[data-op=add][data-name="{contact}"]').click()
+    expect(page.locator('dialog')).not_to_be_visible()
+    assert any(f['username']==username and f['relation']=='received' for f in visitor.request.get('/v1/social').json()['friends'])
+    menu.click()
+    page.locator('dialog summary').click()
+    page.locator('dialog [data-op=assign][data-squad="2"]').click()
+    expect(page.locator('dialog')).not_to_be_visible()
+    assert next(f for f in visitor.request.get('/v1/social').json()['party'] if f['username']==contact)['squad']==2
+    menu.click()
+    page.locator('dialog [data-op=kick]').click()
+    page.locator('dialog [data-action=confirmed]').click()
+    expect(page.locator('#social h3')).to_contain_text('5/108')
+    assert len(visitor.request.get('/v1/social').json()['party'])==1
     page.reload()
     page.locator('[data-op=leave]').wait_for()
     assert page.locator('.numbers strong').nth(2).inner_text()=='6'

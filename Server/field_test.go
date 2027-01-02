@@ -107,63 +107,7 @@ func TestHundredHumanSeats(t *testing.T) {
 	if knownBytes >= fullBytes {
 		t.Fatal("known match still transfers the roster")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	relay := httptest.NewServer(a.h)
-	defer relay.Close()
-	conns := make([]*websocket.Conn, size)
-	for i := range conns {
-		c, _, err := websocket.Dial(ctx, "ws"+relay.URL[4:]+"/v1/relay", nil)
-		if err != nil {
-			t.Fatal(i, err)
-		}
-		defer c.CloseNow()
-		conns[i] = c
-		if err := c.Write(ctx, websocket.MessageText, encode(obj{"slot": i, "ticket": tickets[i], "match": matchID})); err != nil {
-			t.Fatal(err)
-		}
-		if k, p, err := c.Read(ctx); err != nil || k != websocket.MessageText || string(p) != "ready" {
-			t.Fatal("socket", i, err)
-		}
-	}
-	const burst = 6
-	packet := func(slot, seq int) []byte {
-		data := bytes.Repeat([]byte{byte(slot), byte(seq)}, 462)
-		data[0] = 0
-		return data
-	}
-	for i := 1; i < size; i++ {
-		for n := 0; n < burst; n++ {
-			if err := conns[i].Write(ctx, websocket.MessageBinary, packet(i, n)); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	count := make([]int, size)
-	for j := 0; j < (size-1)*burst; j++ {
-		k, p, err := conns[0].Read(ctx)
-		if err != nil || k != websocket.MessageBinary || len(p) != 924 {
-			t.Fatalf("routed %d packets: %v", j, err)
-		}
-		i := int(p[0])
-		p[0] = 0
-		if i == 0 || i >= size || !bytes.Equal(p, packet(i, count[i])) {
-			t.Fatal("source or payload mismatch")
-		}
-		count[i]++
-		p[0] = byte(i)
-		if err := conns[0].Write(ctx, websocket.MessageBinary, p); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for i := 1; i < size; i++ {
-		for n := 0; n < burst; n++ {
-			k, p, err := conns[i].Read(ctx)
-			if err != nil || k != websocket.MessageBinary || !bytes.Equal(p, packet(i, n)) {
-				t.Fatalf("slot %d packet %d: %v", i, n, err)
-			}
-		}
-	}
+	checkRelay(t, a, matchID, tickets)
 	// Report every score one by one, as a host does when players leave
 	// at different times. Retry the whole round in one idempotent batch.
 	var scores []obj
@@ -184,7 +128,7 @@ func TestHundredHumanSeats(t *testing.T) {
 	if err := a.db.QueryRow("SELECT COUNT(*), MAX(rank) FROM rounds WHERE match=?", matchID).Scan(&n, &high); err != nil || n != size || high != size {
 		t.Fatal("result mismatch", n, high, err)
 	}
-	t.Logf("%d parties, %d actual relay connections, %d datagrams, %d scores", size/4, size, 2*(size-1)*burst, n)
+	t.Logf("%d parties, %d scores", size/4, n)
 }
 
 func TestFullAndLegacyGroupsAndRoomForAFour(t *testing.T) {
@@ -282,14 +226,78 @@ func TestKnownMatchHeartbeat(t *testing.T) {
 }
 
 func TestProtocolCapacity(t *testing.T) {
-	for _, pool := range []string{"7/", "8/party", "9/", "9/group", "10/", "10/group", "11/", "11/group", "12/", "12/group", "13/", "13/group", "14/", "14/group", "15/", "15/group", "16/", "16/group", "17/", "17/group", "18/", "18/group", "19/", "19/group"} {
+	for _, pool := range []string{"7/", "8/party", "9/", "9/group", "10/", "10/group", "11/", "11/group", "12/", "12/group", "13/", "13/group", "14/", "14/group", "15/", "15/group", "16/", "16/group", "17/", "17/group", "18/", "18/group", "19/", "19/group", "20/", "20/group"} {
 		if seats, field := capacity(pool); seats != 100 || field != 100 {
 			t.Fatalf("wrong capacity for %q: %d / %d", pool, seats, field)
 		}
 	}
-	for _, pool := range []string{"6/", "9", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20/", "90/unrecognized", "97/"} {
+	for _, pool := range []string{"6/", "9", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21/", "90/unrecognized", "97/"} {
 		if seats, field := capacity(pool); seats != 8 || field != 32 {
 			t.Fatalf("unexpected full field for %q", pool)
 		}
 	}
+}
+
+// Every registered slot can exchange datagrams with the host, including observers.
+func checkRelay(t *testing.T, a *testAPI, matchID string, tickets []string) {
+	t.Helper()
+	size := len(tickets)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	relay := httptest.NewServer(a.h)
+	defer relay.Close()
+	conns := make([]*websocket.Conn, size)
+	for i := range conns {
+		c, _, err := websocket.Dial(ctx, "ws"+relay.URL[4:]+"/v1/relay", nil)
+		if err != nil {
+			t.Fatal(i, err)
+		}
+		defer c.CloseNow()
+		conns[i] = c
+		if err := c.Write(ctx, websocket.MessageText, encode(obj{"slot": i, "ticket": tickets[i], "match": matchID})); err != nil {
+			t.Fatal(err)
+		}
+		if k, p, err := c.Read(ctx); err != nil || k != websocket.MessageText || string(p) != "ready" {
+			t.Fatal("socket", i, err)
+		}
+	}
+	const burst = 6
+	packet := func(slot, seq int) []byte {
+		data := bytes.Repeat([]byte{byte(slot), byte(seq)}, 462)
+		data[0] = 0
+		return data
+	}
+	for i := 1; i < size; i++ {
+		for n := 0; n < burst; n++ {
+			if err := conns[i].Write(ctx, websocket.MessageBinary, packet(i, n)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	count := make([]int, size)
+	for j := 0; j < (size-1)*burst; j++ {
+		k, p, err := conns[0].Read(ctx)
+		if err != nil || k != websocket.MessageBinary || len(p) != 924 {
+			t.Fatalf("routed %d packets: %v", j, err)
+		}
+		i := int(p[0])
+		p[0] = 0
+		if i == 0 || i >= size || !bytes.Equal(p, packet(i, count[i])) {
+			t.Fatal("source or payload mismatch")
+		}
+		count[i]++
+		p[0] = byte(i)
+		if err := conns[0].Write(ctx, websocket.MessageBinary, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 1; i < size; i++ {
+		for n := 0; n < burst; n++ {
+			k, p, err := conns[i].Read(ctx)
+			if err != nil || k != websocket.MessageBinary || !bytes.Equal(p, packet(i, n)) {
+				t.Fatalf("slot %d packet %d: %v", i, n, err)
+			}
+		}
+	}
+	t.Logf("%d actual relay connections, %d datagrams", size, 2*(size-1)*burst)
 }

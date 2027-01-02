@@ -16,7 +16,7 @@ int UNightOnline::FriendNotices() const
 }
 bool UNightOnline::CanInvite() const
 {
-    return SignedIn() && !Requesting && !Matched() && !Queued && !Party.IsEmpty() && Party.Num()<NightRules::PartySize;
+    return SignedIn() && InviteAllowed && !Requesting && !Matched() && !Queued;
 }
 bool UNightOnline::CanJoinInvite() const
 {
@@ -33,6 +33,7 @@ bool UNightOnline::Handle(const FString& Tag)
     auto PanelOf=[&](int View)
     {
         Panel=View;
+        SquadsOpen=false;
         P->Menu(ENightScreen::Network);
         P->Edit(ENightEdit::None);
         LastError.Reset();
@@ -52,6 +53,22 @@ bool UNightOnline::Handle(const FString& Tag)
         if(InParty()){Error(TEXT("Leave the party before signing out."));return true;}
         SignOut();
     }
+    else if(Tag==TEXT("net.squads"))
+    {
+        SquadsOpen=!SquadsOpen;
+        SquadPage=0;
+        MovingMember.Reset();
+        PartyContact.Reset();
+    }
+    else if(Tag==TEXT("net.partyPrev"))--PartyPage;
+    else if(Tag==TEXT("net.partyNext"))++PartyPage;
+    else if(Tag==TEXT("net.squadPrev"))--SquadPage;
+    else if(Tag==TEXT("net.squadNext"))++SquadPage;
+    else if(Tag==TEXT("net.observe") && CanAssignSelf)PartyAction(TEXT("observe"));
+    else if(Tag.StartsWith(TEXT("net.policy.")) && CanSetPolicy)PartyAction(TEXT("policy"),Tag.RightChop(11));
+    else if(Tag==TEXT("net.split"))PartyAction(TEXT("split"));
+    else if(Tag.StartsWith(TEXT("net.join.")) && CanAssignSelf)PartyAction(TEXT("join"),Tag.RightChop(9));
+    else if(Tag.StartsWith(TEXT("net.arrange.")) && CanArrange)PartyAction(TEXT("arrange"),Tag.RightChop(12));
     else if(Tag==TEXT("net.friend"))P->Edit(ENightEdit::Friend);
     else if(Tag==TEXT("net.add"))
     {
@@ -62,11 +79,11 @@ bool UNightOnline::Handle(const FString& Tag)
     else if(Tag==TEXT("net.clearsearch")){FriendSearch.Reset();P->Edit(ENightEdit::FriendSearch);}
     else if(Tag==TEXT("net.prev")){FriendOptions.Reset();FriendOffset=FMath::Max(FriendOffset-6,0);}
     else if(Tag==TEXT("net.next")){FriendOptions.Reset();FriendOffset+=6;}
-    else if(Tag==TEXT("net.dismiss")){PartyContact.Reset();FriendOptions.Reset();}
+    else if(Tag==TEXT("net.dismiss")){PartyContact.Reset();PendingKick.Reset();FriendOptions.Reset();}
     else if(Tag==TEXT("net.queue"))
     {
         if(Queued)PartyAction(TEXT("cancel"));
-        else if(Captain())PartyAction(TEXT("queue"));
+        else if(PartyHost()){if(QueueAllowed)PartyAction(TEXT("queue"));}
         else PartyAction(TEXT("ready"),{},!Self() || !Self()->Ready);
     }
     else if(Tag==TEXT("net.leave"))PartyAction(TEXT("leave"));
@@ -91,11 +108,33 @@ bool UNightOnline::Handle(const FString& Tag)
             }
             const auto* Member=Party.FindByPredicate([&](const auto& V){return V.Id==Id && V.Id!=Account;});
             const auto* Friend=Friends.FindByPredicate([&](const auto& V){return V.Id==Id;});
-            if((Parts[1]==TEXT("person") || Parts[1]==TEXT("row")) && Member)
+            if((Parts[1]==TEXT("person") || Parts[1]==TEXT("row") || Parts[1]==TEXT("more")) && Member)
             {
                 PartyContact=Id;
-                ContactInList=Parts[1]==TEXT("row");
+                ContactInList=Parts[1]!=TEXT("person");
+                PendingKick.Reset();
                 FriendOptions.Reset();
+            }
+            else if(Parts[1]==TEXT("bench") && Member && Member->CanMove && MovingMember==Id)
+            {
+                PartyAction(TEXT("bench"),Member->Name);
+                MovingMember.Reset();
+            }
+            else if(Member && PartyContact==Id && Parts[1]==TEXT("move") && Member->CanMove)
+            {
+                PanelOf(0);
+                SquadsOpen=true;
+                MovingMember=Id;
+                SquadPage=0;
+            }
+            else if(Member && PartyContact==Id && Parts[1]==TEXT("confirm") && Member->CanKick)PendingKick=Id;
+            else if(Member && PartyContact==Id && (
+                (Parts[1]==TEXT("kick") && Member->CanKick && PendingKick==Id) ||
+                (Parts[1]==TEXT("promote") && Member->CanPromote) ||
+                (Parts[1]==TEXT("demote") && Member->CanDemote)))
+            {
+                PartyContact.Reset();PendingKick.Reset();
+                PartyAction(Parts[1],Member->Name);
             }
             else if(Parts[1]==TEXT("befriend") && Member && PartyContact==Id)
             {
@@ -117,7 +156,13 @@ bool UNightOnline::Handle(const FString& Tag)
         {
             // Bind buttons to names rather than list indices. A refresh
             // between hover and click cannot address a different person.
-            if(Parts[1]==TEXT("party"))
+            if(Parts[1]==TEXT("assign") && MovingMember==Parts[2])
+            {
+                const auto* Member=Party.FindByPredicate([&](const auto& V){return V.Id==MovingMember && V.CanMove;});
+                if(Member)PartyAction(TEXT("assign"),Member->Name,false,FCString::Atoi(*Parts[3]));
+                MovingMember.Reset();
+            }
+            else if(Parts[1]==TEXT("party") && (Parts[2]==TEXT("invite") || Parts[2]==TEXT("accept") || Parts[2]==TEXT("decline")))
             {
                 if(Parts[2]==TEXT("invite") && !CanInvite())return true;
                 if(Parts[2]==TEXT("accept") && !CanJoinInvite())return true;
@@ -141,7 +186,7 @@ void FUI::Social()
     if(!Net.SignedIn())
     {
         Text(TEXT("MULTIPLAYER"),X,175,73,Paper,Tall,Left,W);
-        Text(TEXT("Play with a party of up to four."),X,238,26,Sea,Bold,Left,W);
+        Text(TEXT("100 players, squads of four and 8 observers."),X,238,26,Sea,Bold,Left,W);
         if(Net.Linked())
         {
             Text(TEXT("Confirm this code in your browser"),X,319,23,Paper,Bold,Left,W);
@@ -178,10 +223,13 @@ void FUI::Social()
         Text(TEXT("MATCH FOUND"),X+48,163,28,Lime,Tall);
         Text(TEXT("LANTERN SHOALS"),X,233,65,Paper,Tall,Left,W);
         Text(Net.Progress,X,315,25,Sea,Bold,Left,W);
-        for(int I=0;I<Net.Seats.Num();++I)
+        int Shown=0;
+        const auto& Mine=Net.Seats[Net.Slot];
+        Text(Mine.Observer?TEXT("OBSERVING"):TEXT("YOUR SQUAD"),X,373,24,Sea,Tall);
+        for(const auto& Seat:Net.Seats)
         {
-            const auto& Seat=Net.Seats[I];
-            const double Y=383.+I*40.;
+            if(Seat.Id!=Mine.Id && (Mine.Observer || !Mine.Team || Seat.Team!=Mine.Team))continue;
+            const double Y=421.+Shown++*46.;
             Disk(X+10,Y,6,Net.HasSyncedSkin(Seat.Skin)?Lime:Sun);
             Text(Seat.Name,X+34,Y,22,Paper,Bold,Left,282.);
             Text(Net.HasSyncedSkin(Seat.Skin)?TEXT("Ready"):TEXT("Downloading"),End,Y,19,Soft,Bold,Right);
@@ -190,49 +238,169 @@ void FUI::Social()
     }
     else
     {
-        Text(TEXT("YOUR PARTY"),X,160,61,Paper,Tall,Left,280.);
-        Text(FString::Printf(TEXT("%d / 4"),Net.Party.Num()),X+382,160,39,Sea,Tall,Right,88.);
-        if(Net.InParty())Button(TEXT("net.leave"),TEXT("Leave party"),End-147,139,147,42,false,-1,!Net.Requesting && !Net.Queued);
-        for(int I=0;I<4;++I)
+        const auto* Self=Net.Self();
+        TArray<const FNightAccountMember*> List;
+        TArray<int> Teams;
+        int Watchers=0;
+        bool Busy=false;
+        for(const auto& Member:Net.Party)
         {
-            const auto* Member=Net.Party.IsValidIndex(I)?&Net.Party[I]:nullptr;
-            const double Y=247.+I*82.;
-            const bool Own=Member && Member->Id==Net.Account;
-            const bool Leader=Member && Member->Id==Net.Leader;
-            Box(X,Y-34,W,68,Own?Hue(0x2a3e69,.98):Tint(Night,Member?.82:.47),10);
-            if(!Member)
+            List.Add(&Member);
+            if(Member.Observer)++Watchers;
+            else Teams.AddUnique(Member.Squad);
+            Busy|=Member.Busy;
+        }
+        Teams.Sort();
+        List.StableSort([](const FNightAccountMember& A,const FNightAccountMember& B)
+        {
+            if(A.Observer!=B.Observer)return !A.Observer;
+            return A.Squad<B.Squad;
+        });
+        const int Players=List.Num()-Watchers;
+        auto Color=[](int Id)
+        {
+            const C Swatch[]={Sea,Sun,Lilac,Lime,Red,Hue(0x66f0bb),Hue(0xff9ddb)};
+            return Id>0?Swatch[(Id-1)%UE_ARRAY_COUNT(Swatch)]:Soft;
+        };
+        const bool Editable=!Net.Queued && !Busy && !Net.Requesting;
+        const FString Counts=FString::Printf(TEXT("%d / %d players     •     %d / %d observers"),
+            Players,NightRules::HumanSlots,Watchers,NightRules::ObserverSlots);
+        if(Net.SquadsOpen && Self)
+        {
+            // Cards stay in squad-number order. The party leader stays the
+            // same when joining another team or watching from the sidelines.
+            Box(54,112,1492,750,Tint(Night,.94),22);
+            Text(TEXT("SQUADS"),94,166,58,Paper,Tall);
+            const auto* Moving=Net.Party.FindByPredicate([&](const auto& V){return V.Id==Net.MovingMember && V.CanMove;});
+            const auto* Subject=Moving?Moving:Self;
+            const bool Choose=Moving || Net.CanAssignSelf;
+            const FString Prefix=Moving?TEXT("net.assign.")+Moving->Id+TEXT("."):FString(TEXT("net.join."));
+            Text(Moving?TEXT("Move  •  ")+Moving->Name:Counts,357,168,22,Moving?Sun:Sea,Bold,Left,428);
+            Button(TEXT("net.squads"),Moving?TEXT("Cancel move"):TEXT("Back to party"),1284,137,218,53,false,Back);
+            int NextId=1;
+            while(Teams.Contains(NextId))++NextId;
+            if(Choose && !Subject->Observer)
+                Button(Moving?TEXT("net.bench.")+Moving->Id:FString(TEXT("net.observe")),Moving?TEXT("To observers"):TEXT("Observe"),
+                       810,138,208,50,false,Eye,Editable && Players>1 && Watchers<NightRules::ObserverSlots);
+            if(Choose && (Subject->Observer || List.ContainsByPredicate([&](const auto* V){return V!=Subject && V->Squad==Subject->Squad;})))
+                Button(Prefix+FString::FromInt(NextId),TEXT("New squad"),1036,138,224,50,false,Plus,
+                       Editable && NextId<=NightRules::HumanSlots && (!Subject->Observer || Players<NightRules::HumanSlots));
+            const int Pages=FMath::Max(1,(Teams.Num()+5)/6);
+            Net.SquadPage=FMath::Clamp(Net.SquadPage,0,Pages-1);
+            for(int I=0;I<6 && Teams.IsValidIndex(Net.SquadPage*6+I);++I)
             {
-                if(I==Net.Party.Num() && !Net.Queued)
+                const int Id=Teams[Net.SquadPage*6+I];
+                const double A=93.+(I%3)*478.,Y=219.+(I/3)*211.;
+                const C Ink=Color(Id);
+                const bool Mine=Subject->Squad==Id;
+                Box(A,Y,453,191,Mine?Tint(Ink,.23):Tint(Paper,.075),13);
+                Box(A,Y+11,6,169,Ink,3);
+                Text(FString::Printf(TEXT("SQUAD %02d"),Id),A+24,Y+32,32,Ink,Tall);
+                int N=0;
+                for(const auto* Member:List)if(Member->Squad==Id && !Member->Observer)
                 {
-                    Sign(Plus,X+35,Y,24,Lime);
-                    Text(TEXT("Invite a friend"),X+75,Y,20,Hot(TEXT("net.friends"))?Lime:Paper,Bold);
-                    Tap(TEXT("net.friends"),X,Y-34,W,68);
+                    Text(Member->Name+(Member==Self?TEXT("   (you)"):TEXT("")),A+25,Y+75+N*31,20,Member==Self?Lime:Paper,Bold,Left,362);
+                    if(N++==0)Sign(Pin,A+416,Y+75,20,Ink);
                 }
-                else
-                {
-                    Arc(X+34,Y,15,Tint(Soft,.44),0,1,1.5);
-                    Text(TEXT("Open slot"),X+75,Y,19,Tint(Soft,.66),Normal);
-                }
-                continue;
+                if(Mine || N==NightRules::SquadSize)
+                    Text(Mine?(Moving?TEXT("Current"):TEXT("Your squad")):TEXT("Full"),A+427,Y+32,18,Mine?Lime:Soft,Bold,Right);
+                else if(Choose)Button(Prefix+FString::FromInt(Id),Moving?TEXT("Move"):TEXT("Join"),A+315,Y+12,117,39,false,Plus,
+                            Editable && (!Subject->Observer || Players<NightRules::HumanSlots));
             }
+            Sign(Eye,108,657,24,Soft);
+            FString Names;
+            for(const auto* Member:List)if(Member->Observer)
+            {
+                if(!Names.IsEmpty())Names+=TEXT("   •   ");
+                Names+=Member->Name;
+            }
+            Text(Names.IsEmpty()?TEXT("No observers"):Names,137,657,19,Soft,Bold,Left,1140);
+            if(Pages>1)
+            {
+                if(Net.SquadPage)Small(TEXT("net.squadPrev"),Prev,1315,655);
+                Text(FString::Printf(TEXT("%d / %d"),Net.SquadPage+1,Pages),1399,655,19,Paper,Bold,Center);
+                if(Net.SquadPage+1<Pages)Small(TEXT("net.squadNext"),Next,1480,655);
+            }
+            Rect(93,693,1410,1,Tint(Paper,.19));
+            if(Net.CanSetPolicy && !Moving)
+                Button(Net.Managed?TEXT("net.policy.open"):TEXT("net.policy.managed"),Net.Managed?TEXT("Open squads"):TEXT("Lock squads"),93,715,218,53,false,People,Editable);
+            Text(Moving?TEXT("Select a destination for ")+Subject->Name:
+                 Net.Managed?TEXT("Managed by host and moderators"):TEXT("Open • Members choose their squad"),
+                 Net.CanSetPolicy && !Moving?333:94,741,20,Paper,Bold,Left,Net.CanSetPolicy && !Moving?393:625);
+            Text(!Net.LastError.IsEmpty()?Net.LastError:Busy?TEXT("Friends are still playing. Return to the party to split off."):
+                 Net.Queued?TEXT("Cancel search to change squads."):TEXT("Changing squads clears ready checks."),94,806,19,Sun,Bold,Left,620);
+            if(Net.CanArrange && !Moving)
+            {
+                Button(TEXT("net.arrange.auto"),TEXT("Auto group"),745,715,227,53,false,People,Editable);
+                Button(TEXT("net.arrange.shuffle"),TEXT("Shuffle"),992,715,222,53,false,Shuffle,Editable);
+                Button(TEXT("net.arrange.balance"),TEXT("Balance skill"),1234,715,266,53,false,Star,Editable);
+                Text(TEXT("Auto groups by join order. Skill uses recent eliminations and placement."),1500,807,18,Soft,Normal,Right,765);
+            }
+            else Text(TEXT("First in each squad chooses the drop."),1499,741,21,Sea,Bold,Right);
+            return;
+        }
+        Text(TEXT("PARTY"),X,148,51,Paper,Tall);
+        Text(Counts,X,187,18,Sea,Bold,Left,306);
+        Button(TEXT("net.squads"),TEXT("Squads"),End-175,131,175,47,false,People,Self!=nullptr);
+        if(Net.InParty())Button(TEXT("net.leave"),TEXT("Leave"),End-313,131,122,47,false,Back,!Net.Requesting && !Net.Queued);
+        // Keep your squad together on the first page, even in a full lobby.
+        if(Self)
+            List.StableSort([Self](const auto& A,const auto& B)
+            {
+                return A.Squad==Self->Squad && B.Squad!=Self->Squad;
+            });
+        const int Pages=FMath::Max(1,(List.Num()+5)/6);
+        Net.PartyPage=FMath::Clamp(Net.PartyPage,0,Pages-1);
+        for(int I=0;I<6 && List.IsValidIndex(Net.PartyPage*6+I);++I)
+        {
+            const auto* Member=List[Net.PartyPage*6+I];
+            const double Y=231.+I*48.;
+            const bool Own=Member==Self,Leader=Member->Id==Net.Leader;
+            const C Ink=Color(Member->Squad);
+            Box(X,Y-21,W,42,Own?Hue(0x293e66,.98):Tint(Night,.86),8);
+            Box(X,Y-16,5,32,Ink,2);
+            if(Member->Observer)Sign(Eye,X+31,Y,21,Soft);
+            else Text(FString::Printf(TEXT("%02d"),Member->Squad),X+31,Y,21,Ink,Tall,Center);
+            if(!Own)Tap(TEXT("net.row.")+Member->Id,X+6,Y-21,W-64,42);
             const FString Skin=Own?Book.Selected:Member->Skin;
-            if(!Skin.IsEmpty() && Net.HasSyncedSkin(Skin))Portrait(Skin,X+13,Y-21,42);
-            else Sign(Player,X+35,Y,26,Sea);
-            if(!Own)Tap(TEXT("net.row.")+Member->Id,X+8,Y-28,311,56);
-            Text(Member->Name+(Own?TEXT("   (you)"):TEXT("")),X+75,Y,22,Own?Lime:Paper,Bold,Left,245.);
-            const bool CanKick=Net.Captain() && !Own && !Net.Queued;
-            if(Leader)Sign(Crown,End-128,Y,23,Sun);
-            const FString Label=Member->Ready?TEXT("Ready"):Leader?TEXT("Leader"):TEXT("Choosing");
-            Text(Label,End-(CanKick?66:20),Y,18,Member->Ready?Lime:Soft,Bold,Right,99.);
-            if(CanKick)Small(TEXT("net.party.kick.")+Member->Name,Close,End-31,Y,39);
+            if(!Skin.IsEmpty() && Net.HasSyncedSkin(Skin))Portrait(Skin,X+52,Y-16,32);
+            else Sign(Player,X+68,Y,20,Ink);
+            Text(Member->Name+(Own?TEXT("   (you)"):TEXT("")),X+97,Y,19,Own?Lime:Paper,Bold,Left,193.);
+            const bool Moderator=Member->Role==TEXT("moderator");
+            if(Leader)Sign(Crown,X+322,Y,20,Sun);
+            if(Leader || Moderator)Text(Leader?TEXT("Host"):TEXT("Moderator"),X+397,Y,16,Leader?Sun:Sea,Bold,Right,95);
+            Text(Member->Busy?TEXT("Playing"):Member->Ready?TEXT("Ready"):TEXT("Lobby"),
+                 End-63,Y,16,Member->Ready?Lime:Soft,Bold,Right,80.);
+            if(Own)continue;
+            const FString More=TEXT("net.more.")+Member->Id;
+            Tap(More,End-53,Y-21,53,42);
+            Box(End-48,Y-16,42,32,Tint(Paper,Hot(More) || Net.PartyContact==Member->Id?.25:.085),7);
+            for(int D=-1;D<=1;++D)Disk(End-27+D*8,Y,2.4,Paper);
+        }
+        if(List.Num()<6 && Net.CanInvite())
+        {
+            const double Y=231.+List.Num()*48.;
+            Tap(TEXT("net.friends"),X,Y-21,W,42);
+            Box(X,Y-21,W,42,Tint(Night,.53),8);
+            Sign(Plus,X+31,Y,20,Lime);
+            Text(TEXT("Invite a friend"),X+65,Y,18,Hot(TEXT("net.friends"))?Lime:Paper,Bold);
+        }
+        if(List.Num()>1 && !Net.Queued && !Net.CanSplit)
+            Text(Net.Managed?TEXT("Teams set by host and moderators."):TEXT("Choose Squads to change teams or watch."),X,524,16,Paper,Bold,Left,342);
+        if(Pages>1)
+        {
+            if(Net.PartyPage)Small(TEXT("net.partyPrev"),Prev,End-174,523,36);
+            Text(FString::Printf(TEXT("%d / %d"),Net.PartyPage+1,Pages),End-100,523,18,Paper,Bold,Center);
+            if(Net.PartyPage+1<Pages)Small(TEXT("net.partyNext"),Next,End-24,523,36);
         }
         FString Entry=TEXT("FIND MATCH");
         const bool Ready=Net.Self() && Net.Self()->Ready;
         if(Net.Queued)Entry=TEXT("CANCEL SEARCH    ")+NightRules::Clock(Net.QueueTime());
-        else if(!Net.Captain())Entry=Ready?TEXT("UNREADY"):TEXT("READY UP");
+        else if(!Net.PartyHost())Entry=Ready?TEXT("UNREADY"):TEXT("READY UP");
+        if(Net.CanSplit)Entry=TEXT("SPLIT OFF & REGROUP");
         const FString Friends=Net.Invites.IsEmpty()?TEXT("Friends"):Net.Invites.Num()==1?FString(TEXT("1 invite")):FString::Printf(TEXT("%d invites"),Net.Invites.Num());
-        Button(TEXT("net.friends"),Friends,X,557,268,55,false,People);
-        Button(TEXT("net.jobs"),TEXT("My skins"),X+288,557,270,55,false,Wand);
+        Button(TEXT("net.friends"),Friends,X,557,270,55,false,People);
+        Button(TEXT("net.jobs"),TEXT("My skins"),X+286,557,272,55,false,Wand);
         const FString SkinNotice=Net.SkinNotice();
         const FString Tip=Net.Queued?TEXT("Searching for other parties…"):
             !Net.LastError.IsEmpty()?Net.LastError:
@@ -240,11 +408,14 @@ void FUI::Social()
             Net.Saving()?TEXT("Saving match results…"):
             !SkinNotice.IsEmpty()?SkinNotice:
             !Net.SkinReady()?TEXT("Syncing your draw and earned skins…"):
-            !Net.Captain()?TEXT("Your leader starts matchmaking"):
+            !Players?TEXT("Choose a playing squad before starting a match."):
+            Net.CanSplit?TEXT("Regroup with friends who also split off, or wait here."):
+            !Net.PartyHost()?TEXT("Your party host starts matchmaking"):
             !Net.CanPlay()?TEXT("Waiting for every party member to ready up."):
-            TEXT("100 fighters   •   Parties of 1–4   •   Bots fill open spots");
+            TEXT("Squads of up to 4   •   Bots fill open player seats");
         Text(Tip,X,656,20,Net.LastError.IsEmpty() && SkinNotice.IsEmpty()?Sea:Sun,Bold,Left,W);
-        Button(TEXT("net.queue"),Entry,X,690,W,75,true,Net.Queued?Close:Arrow,!Net.Requesting && (Net.Queued || Ready || Net.CanPlay()));
+        Button(Net.CanSplit?TEXT("net.split"):TEXT("net.queue"),Entry,X,690,W,75,true,Net.Queued?Close:Arrow,
+               !Net.Requesting && (Net.CanSplit || Net.Queued || (Ready && !Net.PartyHost()) || Net.CanPlay()));
         Button(TEXT("net.lan"),TEXT("Local network"),X,804,271,50,false,Network,!Net.Locked());
         Button(TEXT("net.logout"),TEXT("Sign out"),X+291,804,267,50,false,Back,!Net.InParty() && !Net.Locked());
         // Account totals and global history belong to different screens.
@@ -274,20 +445,40 @@ void FUI::PartyContext()
     const FString Label=(Net.ContactInList?TEXT("net.row."):TEXT("net.person."))+Net.PartyContact;
     const auto* Anchor=H.Buttons.FindByPredicate([&](const auto& B){return B.Name==Label;});
     if(!Person || Person->Id==Net.Account || !Anchor){Net.PartyContact.Reset();return;}
-    // Use the current label's position, even if someone joined or left.
-    const double X=FMath::Clamp(((Anchor->Lo.X+Anchor->Hi.X)*.5-Base.X)/S-133.,L+12.,R-278.);
-    const double Y=FMath::Max(Y0+20.,(Anchor->Lo.Y-Base.Y)/S-123.);
+    const bool Confirm=Net.PendingKick==Person->Id && Person->CanKick;
+    const int Rows=Confirm?2:1+int(Person->CanMove)+int(Person->CanPromote || Person->CanDemote)+int(Person->CanKick);
+    const double Width=310.,Height=88.+Rows*51.;
+    const double X=FMath::Clamp(Net.ContactInList?(Anchor->Hi.X-Base.X)/S+63.:((Anchor->Lo.X+Anchor->Hi.X)*.5-Base.X)/S-Width*.5,
+                                 L+12.,R-Width-12.);
+    const double Y=FMath::Clamp((Anchor->Lo.Y-Base.Y)/S-(Net.ContactInList?0.:Height+8.),Y0+16.,Y1-Height-16.);
     const auto* Friend=Net.Friends.FindByPredicate([&](const auto& V){return V.Id==Person->Id;});
     const bool Here=Friend && Friend->Relation==TEXT("friend");
     const bool Sent=Friend && Friend->Relation==TEXT("sent");
     const bool From=Friend && Friend->Relation==TEXT("received");
     Tap(TEXT("net.dismiss"),L,Y0,R-L,Y1-Y0);
-    Box(X,Y+5,266,114,Tint(Night,.58),14);
-    Box(X,Y,266,114,Hue(0x151f3b),14);
-    Text(Person->Name,X+18,Y+28,21,Paper,Bold,Left,229);
-    Button(TEXT("net.befriend.")+Person->Id,Here?TEXT("Friends"):Sent?TEXT("Request sent"):
-           From?TEXT("Accept request"):TEXT("Add friend"),X+15,Y+52,236,44,false,Here||From?Check:Sent?Clock:Plus,
-           !Sent && !Here && !Net.Requesting);
+    Box(X-1,Y-1,Width+2,Height+2,Tint(Sea,.55),15);
+    Box(X,Y,Width,Height,Hue(0x151f3b),14);
+    Text(Person->Name,X+18,Y+25,22,Paper,Bold,Left,Width-36.);
+    const FString Role=Person->Id==Net.Leader?TEXT("Party host"):Person->Role==TEXT("moderator")?TEXT("Moderator"):TEXT("Member");
+    Text(Confirm?FString(TEXT("Remove from this party?")):Role,X+18,Y+52,17,Confirm?Sun:Sea,Bold);
+    double Line=Y+72;
+    auto Option=[&](const FString& Tag,const FString& Title,int Icon,bool Enabled=true)
+    {
+        Button(Tag,Title,X+15,Line,Width-30.,44,false,Icon,Enabled && !Net.Requesting);
+        Line+=51.;
+    };
+    if(Confirm)
+    {
+        Option(TEXT("net.dismiss"),TEXT("Cancel"),Back);
+        Option(TEXT("net.kick.")+Person->Id,TEXT("Yes, kick from party"),Close);
+        return;
+    }
+    Option(TEXT("net.befriend.")+Person->Id,Here?TEXT("Friends"):Sent?TEXT("Request sent"):
+           From?TEXT("Accept request"):TEXT("Add friend"),Here||From?Check:Sent?Clock:Plus,!Sent && !Here);
+    if(Person->CanMove)Option(TEXT("net.move.")+Person->Id,TEXT("Move to squad"),People);
+    if(Person->CanPromote)Option(TEXT("net.promote.")+Person->Id,TEXT("Make moderator"),Star);
+    if(Person->CanDemote)Option(TEXT("net.demote.")+Person->Id,TEXT("Remove moderator"),Star);
+    if(Person->CanKick)Option(TEXT("net.confirm.")+Person->Id,TEXT("Kick from party"),Close);
 }
 
 void FUI::InviteToast()

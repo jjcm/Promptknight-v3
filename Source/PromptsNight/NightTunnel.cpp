@@ -26,7 +26,7 @@ bool FNightTunnel::Open(int MySlot,int Count,const FString& Match,const FString&
 {
     using namespace NightRemote;
     ISocketSubsystem* S=ISocketSubsystem::Get();
-    if(!S || Socket || MySlot<0 || MySlot>=Count || Count>NightRules::HumanSlots ||
+    if(!S || Socket || MySlot<0 || MySlot>=Count || Count>NightRules::PartySize ||
        !Hex(Match,32) || !Hex(Ticket,64))return false;
     if(IsEngineExitRequested())return false;
     Slot=MySlot;

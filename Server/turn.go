@@ -30,14 +30,15 @@ func (s *server) turnPreview(w http.ResponseWriter, r *http.Request, p player) {
 		problem(w, http.StatusConflict, "Refresh the party before turning.")
 		return
 	}
-	views := make([]angle, 0, len(group.Members)-1)
+	own := group.squadOf(p.ID)
+	views := make([]angle, 0, maxSquad)
 	for i := range group.Members {
 		m := &group.Members[i]
 		if m.ID == p.ID {
 			if q.Skin == m.Skin && (m.turnLaunch != q.Launch || q.Sequence > m.turnSeq) {
 				m.turn, m.turnSeq, m.turnLaunch = q.Turn, q.Sequence, q.Launch
 			}
-		} else if m.turnLaunch != "" && l.launch[m.ID] == m.turnLaunch {
+		} else if own != 0 && own == m.Squad && m.turnLaunch != "" && l.launch[m.ID] == m.turnLaunch {
 			views = append(views, angle{m.ID, m.turn})
 		}
 	}

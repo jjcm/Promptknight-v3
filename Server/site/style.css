@@ -293,6 +293,14 @@ td:last-child{color:var(--muted);font-size:.79rem}
 .links{margin-left:auto;flex-direction:column;gap:.24rem}
 .smallBtn{padding:5px 9px;font-size:.76rem;border-radius:5px;border:1px solid #365273}
 .smallBtn:hover{border-color:var(--aqua)}
+.partyMore{min-height:36px;min-width:44px;letter-spacing:.12em}
+.partyActions{display:grid;gap:.6rem}
+.partyActions .smallBtn,.partyActions summary{font-size:.94rem;padding:.8rem;cursor:pointer}
+.partyActions summary{color:var(--aqua)}
+.partyActions [data-op=kick]{color:#ffa399}
+.teamTools,.partyActions details div{display:flex;gap:.4rem;flex-wrap:wrap}
+.partyActions details div{max-height:35vh;overflow:auto}
+dialog.partyMenu{max-width:min(92vw,25rem);overflow-wrap:anywhere}
 .smallBtn:is([data-op=invite],[data-op=accept]){color:var(--deep);background:var(--lime);border-color:transparent;font-weight:700}
 #addFriend{margin-top:22px;padding-top:22px;border-top:1px solid #284667}
 #addFriend label{font-weight:700}

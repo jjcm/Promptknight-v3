@@ -47,6 +47,11 @@ struct FNightAccountMember
     int64 InviteExpiry=0;
     double ToastUntil=0.;
     FNightPartyTurn Turn{};
+    int Squad=0;
+    bool Observer=false,Busy=false;
+    FString Role;
+    // Viewer-specific grants for this member, never inferred from squad or seat.
+    bool CanPromote=false,CanDemote=false,CanKick=false,CanMove=false;
 };
 
 struct FNightReservation
@@ -54,7 +59,8 @@ struct FNightReservation
     FString Id,Name,Skin,Proof;
     FString Opponent;
     int Crowns=0;
-    int32 Slot=0,Team=0;
+    int32 Slot=0,Team=0,Party=0;
+    bool Observer=false;
 };
 
 struct FNightJob
@@ -89,7 +95,7 @@ public:
     bool Updating() const {return UpdateDeadline>0.;}
     void Link(bool Browser=true);
     void SignOut();
-    void PartyAction(FString Action,FString Username={},bool Ready=false);
+    void PartyAction(FString Action,FString Username={},bool Ready=false,int Destination=0);
     void FriendAction(FString Action,FString Username);
     void Create(const FString& Prompt);
     void OpenStudio(const FString& Prompt={});
@@ -125,7 +131,7 @@ public:
     bool CanJoinInvite() const;
     bool CanInvite() const;
     bool InParty() const {return Party.Num()>1;}
-    bool Captain() const {return SignedIn() && Account==Leader;}
+    bool PartyHost() const {return SignedIn() && Account==Leader;}
     bool Matched() const {return !MatchId.IsEmpty();}
     bool Locked() const {return Matched() || Queued || Requesting || (Self() && Self()->Ready);}
     bool LocalGame() const;
@@ -144,6 +150,11 @@ public:
     FString Account,Username,Leader,Status,LinkCode,MatchId,Progress,LastError;
     FString FriendName,FriendSearch,LastSearch,FriendOptions,PartyContact,SendingInvite,JoiningInvite;
     bool ContactInList=false;
+    bool CanSplit=false,SquadsOpen=false;
+    bool QueueAllowed=false,InviteAllowed=false,CanArrange=false,CanAssignSelf=false,CanSetPolicy=false,Managed=false;
+    FString PendingKick,MovingMember;
+    int PartyPage=0,SquadPage=0;
+    bool Observing() const {return Seats.IsValidIndex(Slot) && Seats[Slot].Observer;}
     TArray<FNightAccountMember> Friends,Party,Invites;
     TArray<FNightReservation> Seats;
     TArray<FNightJob> Jobs;

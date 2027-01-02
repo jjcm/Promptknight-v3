@@ -38,13 +38,17 @@ func (s *server) describeSeats(id string, seats []seat, history bool) error {
 	defer cached.Unlock()
 	if cached.rows == nil {
 		rows := make([]appearance, len(seats))
+		players := len(seats)
+		for players > 0 && seats[players-1].Observer {
+			players--
+		}
 		for i, entry := range seats {
 			info := &rows[i]
-			if history || large {
+			if !entry.Observer && (history || large) {
 				// The host can only put an old rival in a spare bot slot.
 				// Match the placement rule in ANightMode::Start. Avoid
 				// shipping up to 100 unused custom models to every client.
-				if !large || len(seats)+i < fullField-3 {
+				if !large || players+i < fullField-3 {
 					rival, _, err := returning(s.db, entry.ID)
 					if err != nil {
 						return err

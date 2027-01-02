@@ -59,7 +59,7 @@ void ANightPilot::ServerSignal_Implementation(uint32 Stamp,FVector_NetQuantize S
 {
     auto* State=StateOfPlay();
     auto* Mode=GetWorld()->GetAuthGameMode<ANightMode>();
-    if(!HasSeat || !State || !Mode || State->RoundStamp()!=Stamp || !State->FindSeat(User) ||
+    if(Observer || !HasSeat || !State || !Mode || State->RoundStamp()!=Stamp || !State->FindSeat(User) ||
        Spot.ContainsNaN() || Spot.Z<0. || Spot.Z>(MapOpen?0.:10000.) || !NightRules::CanMark(FVector2D(Spot)))return;
     const double Now=GetWorld()->GetTimeSeconds();
     if(Now-PreviousSignal<.09)return;
