@@ -493,8 +493,43 @@ FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNi
             }
         }
     }
+    // While walking uphill, clear the lintel first. Taking a diagonal
+    // shortcut can drive the sightline through the rising shoulder.
+    // Leave pure vertical compression and player turns alone.
+    const auto* Movement=Hero.GetCharacterMovement();
+    if(Hip && !Turning && Tight>.5 && Across.Z<0. && Movement && Movement->IsMovingOnGround())
+    {
+        const FVector Floor=Movement->CurrentFloor.HitResult.ImpactNormal;
+        const double Climb=-(Floor|Movement->Velocity.GetSafeNormal2D());
+        const FVector Right=FRotationMatrix(Look).GetUnitAxis(EAxis::Y);
+        const double Lateral=FMath::Abs(Across|Right);
+        if(Climb>.1 && Lateral>4.)
+        {
+            const FVector Down=Right^Forward;
+            const double Fall=Across|Down;
+            const double Ease=FMath::SmoothStep(4.,13.,Fall)*FMath::SmoothStep(4.,12.,Lateral);
+            const FVector Sink=Down*FMath::Min(Fall,Budget*1.45);
+            const FVector Low=Previous+Forward*Along+FMath::Lerp(Step,Sink,Ease);
+            if(Ease>0. && Safe(Low))return Low;
+        }
+    }
     FHitResult Hit;
     if(Safe(Wanted,&Hit))return Wanted;
+    // A paw can cross the filtered ray for a single frame. Stay
+    // on this side of it while the two shoulders are still close.
+    // Preserve the depth step, so the boom can keep retracting.
+    if(Hip && !Hit.bBlockingHit && Tight>.5 && Across.SizeSquared()<FMath::Square(18.))
+    {
+        const FVector Base=Previous+Forward*Along;
+        if(Safe(Base))return Base;
+        const FVector Up=FRotationMatrix(Look).GetUnitAxis(EAxis::Z);
+        const FVector Right=FRotationMatrix(Look).GetUnitAxis(EAxis::Y);
+        for(FVector Direction:{Up,-Up,Right,-Right})
+        {
+            const FVector Near=Base+Direction*(Budget*1.35);
+            if(Safe(Near))return Near;
+        }
+    }
     // At a grazing contact the path to Solved may run nearly parallel
     // to the wall. Clear its normal first. Safe still tests the full arm
     // and the animated wearer, even at the edge of the lens.
@@ -517,6 +552,13 @@ FVector NightBoom::EaseContact(const ANightFighter& Hero,FRotator Look,const FNi
                         const FVector Near=Wanted+Up*(Sign*Budget);
                         if(Safe(Near))return Near;
                     }
+                // At speed a diagonal slide can overcorrect. Keep
+                // only the component needed to skim the jamb.
+                if(Turning && FVector::DistSquared(Slide,Wanted)>FMath::Square(2.*Budget))
+                {
+                    const FVector Skim=FMath::Lerp(Wanted,Slide,.65);
+                    if(Safe(Skim))return Skim;
+                }
                 return Slide;
             }
         }

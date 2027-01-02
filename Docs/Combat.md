@@ -272,6 +272,8 @@ For a wider sample, repeat the comparison with the itinerary below. In particula
 
 `-NightItinerary=414.sol+429.sumi+447.kiko+463.kite+481.sol+507.sumi+43.kiko+63.kite+86.sol+41.sumi+50.kiko+55.kite+46.sol+77.sumi+22.kiko+563.kite`
 
+A fast pivot can require several large steps in the same direction. Watch for a late spike as the lens clears the jamb on 55, a drop and rebound under the beam on 563 and a brief sideways shake on the climb on 429. Use 481 as a comparison for a steady turn. The script also reports the magnitude of the difference between consecutive camera displacement vectors in view space, including depth. From frame 2 it counts changes above 10 cm/frame² and separately counts large transverse steps with less than 1° of yaw per frame. These are cues for reviewing the footage at 60 Hz simulation speed. They do not measure comfort directly.
+
 Watch the post on walk 373 and the turns on walk 30. A gap between pillars can clear the arm briefly. Keep some of the shoulder tucked while near a wall, and recover less distance when the view is squeezed. A longer recovery can put the lens behind the next post just before a turn. When the player stops, let the shoulder open if the lens and shoulder paths both have room. The hard collision sweeps and the check for the wearer blocking the reticle still take priority.
 
 Run [the balcony rail check](../Tools/Art/check_porch.py) with a fresh tag after building the editor.
