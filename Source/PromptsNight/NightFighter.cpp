@@ -279,6 +279,8 @@ float ANightFighter::Speed() const
     if(Place!=0)return 0;
     if(Downed)return CrawlSpeed;
     if(Gliding)return 1520;
+    if(Dashing())return NightRules::DashGroundSpeed;
+    if(DashJumping())return NightRules::DashJumpSpeed;
     if(SlideProgress()>=0)return 930;
     if(bIsCrouched)return CrouchSpeed;
     if(HealAt>0 || Walking)return WalkSpeed;
@@ -1591,6 +1593,8 @@ void ANightFighter::CalcCamera(float Dt,FMinimalViewInfo& View)
     // old zoom is winding down. Never apply that zoom to the incoming lens.
     float Wide=83.f;
     if(Gliding)Wide=91;
+    else if(DashJumping() && !IsAiming)Wide=93;
+    else if(Dashing())Wide=90;
     else if(!IsAiming && SlideProgress()>=0)Wide=94-6*SlideProgress();
     else if(Bursting() && GetVelocity().Size2D()>400 && !IsAiming)Wide=91;
     TravelFov=CameraFov>1.f?FMath::FInterpTo(TravelFov,Wide,Dt,18.f):Wide;
@@ -1883,6 +1887,25 @@ void ANightFighter::PoseEffects(const FNightDrive& D,float Dt)
     if(Pull>=.78f && LastPull<.78f)Cue("VaultTop",.337f);
     if(WasWinded && !Winded() && IsLocallyControlled() && !Bot)Cue("WindBack",.257f);
     WasWinded=Winded();
+    if(IsLocallyControlled() && !Bot)
+    {
+        const auto& M=Travel()->Motion;
+        const bool NowDash=M.Dashing();
+        const bool NowDashJump=M.DashJumped;
+        const int FullBars=FMath::FloorToInt(M.Energy/NightRules::StaminaBar);
+        if(NowDash && !WasDashing)Cue("Rush",.42f,M.DashAir?1.14f:1.f);
+        if(NowDashJump && !WasDashJumped)
+        {
+            Cue("Rush",.48f,1.22f);
+            Cue("WindBack",.24f,1.18f);
+        }
+        if(M.AirJumps>LastAirJumps)Cue("Rush",.36f,1.28f);
+        if(FullBars>LastFullBars && FullBars<=NightRules::StaminaBars)Cue("WindBack",.16f,.95f+.08f*FullBars);
+        WasDashing=NowDash;
+        WasDashJumped=NowDashJump;
+        LastAirJumps=M.AirJumps;
+        LastFullBars=FullBars;
+    }
     LastSkid=Skid;
     LastPull=Pull;
     if(Skid<0.f)SkidClock=0.f;

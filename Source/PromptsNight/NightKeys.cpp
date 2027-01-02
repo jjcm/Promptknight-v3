@@ -38,7 +38,7 @@ namespace NightKeys
 {
     static const FKey Digits[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
     static const FKey Movement[]={EKeys::W,EKeys::A,EKeys::S,EKeys::D,EKeys::LeftShift,EKeys::RightShift,
-        EKeys::LeftAlt,EKeys::LeftControl,EKeys::C};
+        EKeys::LeftAlt,EKeys::LeftControl,EKeys::C,EKeys::ThumbMouseButton,EKeys::CapsLock};
     static bool Driving(const ANightFighter* F)
     {
         return F && IsValid(F->Ride) && F->Ride->Driver==F;
@@ -494,6 +494,7 @@ void ANightPilot::FieldControls(float Dt)
         F->IsAiming=false;
         PreviousControls=-1;
         F->Travel()->Reach=false;
+        F->Travel()->WantsDash=false;
         const float Gain=Book->Sensitivity*.125f;
         FRotator Look=GetControlRotation();
         Look.Yaw=FRotator::NormalizeAxis(Look.Yaw+AimOffset.X*Gain);
@@ -506,6 +507,8 @@ void ANightPilot::FieldControls(float Dt)
     const bool CanControl=F->Standing() && !F->Helping && !F->Gliding;
     const bool Aim=CanControl && !InputMap && !MiniHeld && !InventoryHeld && !F->UsingTool() && HeldKeys.Contains(EKeys::RightMouseButton);
     F->Travel()->Reach=HeldKeys.Contains(EKeys::SpaceBar) && !F->Gliding && !F->Downed;
+    F->Travel()->WantsDash=CanControl && !InputMap && !MiniHeld && !InventoryHeld &&
+        (HeldKeys.Contains(EKeys::ThumbMouseButton) || HeldKeys.Contains(EKeys::CapsLock));
     bool Walk=HeldKeys.Contains(EKeys::LeftAlt);
     bool Sprint=HeldKeys.Contains(EKeys::LeftShift);
     bool Crouching=HeldKeys.Contains(EKeys::C) || HeldKeys.Contains(EKeys::LeftControl);
