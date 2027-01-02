@@ -373,7 +373,7 @@ void UNightOnline::Reset(bool Erase)
     Games=Wins=Tags=QueueCount=FreeSeconds=Panel=FriendOffset=PartyPage=SquadPage=0;
     CanSplit=SquadsOpen=false;
     CanSetScreening=Screening=MatchScreening=false;
-    QueueAllowed=InviteAllowed=CanArrange=CanAssignSelf=CanSetPolicy=Managed=false;
+    QueueAllowed=CanForceStart=InviteAllowed=CanArrange=CanAssignSelf=CanSetPolicy=Managed=false;
     PendingKick.Reset();MovingMember.Reset();
     StatsReady=false;
     WaitingTrials.Reset();Legacy.Reset();ReturningSkin.Reset();IsRematch=false;
@@ -460,15 +460,16 @@ bool UNightOnline::SkinReady() const
     return LockerReady && !Saving() && HasSyncedSkin(Book->Selected) &&
         (Book->Selected==BlenderPick || Acquired.FindRef(Book->Selected)>0);
 }
-bool UNightOnline::CanPlay() const
+bool UNightOnline::CanPlay(bool StartAnyway) const
 {
     if(!LocalGame() || !Online || !Self() || Saving() || Auth.IsEmpty() || Matched() || Queued || Requesting || IdentityPending ||
         !Book || Book->Selected.IsEmpty() || !HasSyncedSkin(Book->Selected))return false;
-    if(!SkinReady())return false;
+    if(!SkinReady() || (StartAnyway && (!PartyHost() || !CanForceStart)))return false;
     if(PartyHost())
     {
         if(!QueueAllowed || !Party.ContainsByPredicate([](const auto& Member){return !Member.Observer;}))return false;
-        for(const auto& Member:Party)if(Member.Busy || (Member.Id!=Account && !Member.Ready))return false;
+        for(const auto& Member:Party)
+            if(Member.Busy || (Member.Id!=Account && !Member.Ready && !(StartAnyway && Member.Available)))return false;
     }
     return true;
 }
@@ -537,7 +538,14 @@ void UNightOnline::Social()
             Path+=FString::Printf(TEXT("&phase=%s&mode=%s&field=%d&alive=%d&elapsed=%d"),Phase,Mode,
                 int(State->Field),int(State->Alive),FMath::Max(0,int(State->Elapsed())));
         }
-        else if(!Matched())Path+=TEXT("&phase=menu");
+        else if(!Matched())
+        {
+            Path+=FString::Printf(TEXT("&phase=menu&wire=%d"),NightNetProtocol::Wire);
+            // A current lobby seat can travel without having clicked Ready.
+            // A local match, a pending save or a stale preview cannot.
+            if(LocalGame() && !IdentityPending && !Updating() && SkinReady() && Self() && Self()->Skin==Book->Selected)
+                Path+=TEXT("&available=1");
+        }
     }
     Call(Path,nullptr,[this,Sequence,Expected=MatchId](const FNightReply& R)
     {
@@ -584,6 +592,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
             Entry.Squad=int(Num(V,TEXT("squad")));
             Entry.Observer=Flag(V,TEXT("observer"));
             Entry.Busy=Flag(V,TEXT("inMatch"));
+            Entry.Available=Flag(V,TEXT("available"));
             Entry.Role=Str(V,TEXT("role"));
             Entry.CanPromote=Flag(V,TEXT("canPromote"));
             Entry.CanDemote=Flag(V,TEXT("canDemote"));
@@ -618,6 +627,7 @@ void UNightOnline::ReceiveSocial(const Json& Data)
     CanSplit=Flag(Data,TEXT("canSplit"));
     const auto Grants=Object(Data,TEXT("permissions"));
     QueueAllowed=Flag(Grants,TEXT("queue"));
+    CanForceStart=Flag(Grants,TEXT("forceStart"));
     InviteAllowed=Flag(Grants,TEXT("invite"));
     CanArrange=Flag(Grants,TEXT("arrange"));
     CanAssignSelf=Flag(Grants,TEXT("selfAssign"));
@@ -672,7 +682,8 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready,int Destin
 {
     const bool System=Action==TEXT("hosting") || Action==TEXT("finish") || Action==TEXT("retire");
     if(!SignedIn() || (Requesting && !System))return;
-    if((Action==TEXT("queue") || (Action==TEXT("ready") && Ready)) && !CanPlay())return;
+    const bool Force=Action==TEXT("force");
+    if((Force || Action==TEXT("queue") || (Action==TEXT("ready") && Ready)) && !CanPlay(Force))return;
     const int Sequence=++Snapshot;
     SendingInvite=Action==TEXT("invite")?Name:FString();
     JoiningInvite=Action==TEXT("accept")?Name:FString();
@@ -684,7 +695,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready,int Destin
     else if(Action==TEXT("arrange") || Action==TEXT("policy") || Action==TEXT("screening"))Body->SetStringField(TEXT("mode"),Name);
     else if(!Name.IsEmpty())Body->SetStringField(TEXT("username"),Name);
     if(Action==TEXT("assign"))Body->SetNumberField(TEXT("squad"),Destination);
-    if(Action==TEXT("queue") || Action==TEXT("ready"))
+    if(Force || Action==TEXT("queue") || Action==TEXT("ready"))
     {
 #if !UE_BUILD_SHIPPING
         FString Pool;
@@ -708,7 +719,7 @@ void UNightOnline::PartyAction(FString Action,FString Name,bool Ready,int Destin
         JoiningInvite.Reset();
         NextSocial=0.;
         if(Action==TEXT("hosting"))NightDiagnostics::Event("host registration (HTTP, accepted)",R.Status,int(R.Good()));
-        if(Action==TEXT("queue"))NightDiagnostics::Event("matchmaking request (HTTP, accepted)",R.Status,int(R.Good()));
+        if(Action==TEXT("queue") || Action==TEXT("force"))NightDiagnostics::Event("matchmaking request (HTTP, accepted)",R.Status,int(R.Good()));
         if(Action==TEXT("finish") || (Action==TEXT("retire") && Expected!=MatchId))return;
         if(!R.Good())
         {

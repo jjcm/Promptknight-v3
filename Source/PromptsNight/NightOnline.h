@@ -48,7 +48,7 @@ struct FNightAccountMember
     double ToastUntil=0.;
     FNightPartyTurn Turn{};
     int Squad=0;
-    bool Observer=false,Busy=false;
+    bool Observer=false,Busy=false,Available=false;
     FString Role;
     // Viewer-specific grants for this member, never inferred from squad or seat.
     bool CanPromote=false,CanDemote=false,CanKick=false,CanMove=false;
@@ -135,7 +135,7 @@ public:
     bool Matched() const {return !MatchId.IsEmpty();}
     bool Locked() const {return Matched() || Queued || Requesting || (Self() && Self()->Ready);}
     bool LocalGame() const;
-    bool CanPlay() const;
+    bool CanPlay(bool StartAnyway=false) const;
     bool SkinReady() const;
     void LogInBrowser();
     int LinkRemaining() const;
@@ -153,7 +153,7 @@ public:
     bool CanSplit=false,SquadsOpen=false;
     // Lobby consent expires when the service freezes this party's reservation.
     bool CanSetScreening=false,Screening=false,MatchScreening=false;
-    bool QueueAllowed=false,InviteAllowed=false,CanArrange=false,CanAssignSelf=false,CanSetPolicy=false,Managed=false;
+    bool QueueAllowed=false,CanForceStart=false,InviteAllowed=false,CanArrange=false,CanAssignSelf=false,CanSetPolicy=false,Managed=false;
     FString PendingKick,MovingMember;
     int PartyPage=0,SquadPage=0;
     bool Observing() const {return Seats.IsValidIndex(Slot) && Seats[Slot].Observer;}

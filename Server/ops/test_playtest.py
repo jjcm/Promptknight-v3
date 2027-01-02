@@ -209,6 +209,10 @@ class PartyChecks(unittest.TestCase):
             playtest.cli(['crew','--large-party'])
         args=playtest.cli(['crew','--loopback','--large-party'])
         self.assertEqual((args.party,args.clients,args.render),(7,7,3))
+        self.assertFalse(args.force_start)
+        self.assertTrue(playtest.cli(['crew','--loopback','--large-party','--force-start']).force_start)
+        with self.assertRaises(SystemExit):
+            playtest.cli(['crew','--force-start'])
         self.assertFalse(args.screening)
         self.assertTrue(playtest.cli(['crew','--loopback','--large-party','--screening']).screening)
         with self.assertRaises(SystemExit):

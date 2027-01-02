@@ -322,13 +322,16 @@ def test_accounts(ctx,page,folder,options,sizes):
     assert page.locator(f'[data-op=add][data-name="{contact}"]').count()==0
     menu.click()
     page.locator('dialog [data-op=promote]').click()
-    expect(page.locator('#social')).to_contain_text('Moderator')
+    expect(page.locator('#social').get_by_role('img',name='Party host')).to_have_count(1)
+    expect(page.locator('#social').get_by_role('img',name='Moderator')).to_have_count(1)
+    expect(page.locator('#social .friend small').filter(has_text='Moderator')).to_have_count(0)
     assert visitor.request.get('/v1/social').json()['permissions']['arrange']
     menu.click()
+    expect(page.locator('dialog').get_by_role('img',name='Moderator')).to_be_visible()
     page.locator('dialog [data-op=demote]').click()
-    expect(page.locator('#social')).not_to_contain_text('Moderator')
+    expect(page.locator('#social').get_by_role('img',name='Moderator')).to_have_count(0)
     page.locator('[data-op=policy]').click()
-    expect(page.locator('#social')).to_contain_text('Squads set by host')
+    expect(page.locator('#social')).to_contain_text('Squads locked')
     assert not visitor.request.get('/v1/social').json()['permissions']['selfAssign']
     page.locator('[data-op=screening][data-mode=on]').click()
     expect(page.locator('#social')).to_contain_text('Screening on')

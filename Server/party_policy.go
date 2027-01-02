@@ -13,6 +13,7 @@ const (
 )
 
 type partyPermissions struct {
+	ForceStart bool `json:"forceStart"`
 	Screening  bool `json:"screening"`
 	Invite     bool `json:"invite"`
 	Arrange    bool `json:"arrange"`
@@ -60,9 +61,69 @@ func (l *lobby) access(a *party, id string) partyAccess {
 			Arrange: coordinate, Policy: coordinate, Screening: coordinate && len(a.Members) > 1,
 			SelfAssign: idle && (!a.Managed || coordinate),
 			Queue:      idle && role == partyHost,
+			ForceStart: idle && role == partyHost && l.canOverrideReady(a),
 		}}
 	}
 	return partyAccess{}
+}
+
+// A party may skip the ready button, never the native lobby, version,
+// selected outfit, party authority, or one-match-at-a-time checks.
+func (l *lobby) available(m member, now int64) bool {
+	return m.Skin != "" && m.availableUntil > now && m.availableLaunch != "" &&
+		m.availableLaunch == l.launch[m.ID] && l.current[m.ID] == nil
+}
+
+func (l *lobby) canOverrideReady(a *party) bool {
+	now := l.server.sec()
+	pending := false
+	if players, _ := a.counts(); players == 0 {
+		return false
+	}
+	for _, m := range a.Members[1:] {
+		if l.game[m.ID]+20 < now || m.Skin == "" {
+			return false
+		}
+		if m.Ready {
+			if m.wire != fullWire {
+				return false
+			}
+		} else {
+			if !l.available(m, now) {
+				return false
+			}
+			pending = true
+		}
+	}
+	return pending
+}
+
+// Check ownership outside the lobby lock, then compare the current group
+// and every selection under lock before starting a search.
+type startCheck struct {
+	party *party
+	skins map[string]string
+}
+
+func (s *server) checkStart(uid string) *startCheck {
+	l := s.lobby
+	l.Lock()
+	a := l.groups[uid]
+	if a == nil || !l.access(a, uid).ForceStart {
+		l.Unlock()
+		return nil
+	}
+	check := &startCheck{party: a, skins: map[string]string{}}
+	for _, m := range a.Members[1:] {
+		check.skins[m.ID] = m.Skin
+	}
+	l.Unlock()
+	for id, skin := range check.skins {
+		if !s.canEnter(id, skin) {
+			return nil
+		}
+	}
+	return check
 }
 
 // Batch arrangements span the playing field. Direct interventions respect

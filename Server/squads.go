@@ -9,6 +9,7 @@ import (
 // Squad numbers here belong to a single party. They are translated to
 // unique combat teams only once the whole party fits in a reservation.
 type formation struct {
+	start   *startCheck
 	Mode    string
 	Squad   int
 	ratings map[string]float64

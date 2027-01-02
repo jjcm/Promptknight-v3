@@ -590,7 +590,13 @@ function profiles(){
  </section>`
 }
 const socialButton=(kind,op,n,text,mode='',squad=0)=>`<button class="smallBtn" data-action="social" data-kind="${kind}" data-op="${op}" data-name="${esc(n)}" data-mode="${mode}" data-squad="${squad}">${text}</button>`
-const partyRole=f=>f.role==='host'?'Host':f.role==='moderator'?'Moderator':'Member'
+function partyBadge(f){
+ const host=f.role==='host'
+ if(!host&&f.role!=='moderator')return ''
+ const label=host?'Party host':'Moderator'
+ const path=host?'M2 5l5 5 5-8 5 8 5-5-2 12H4zM5 19h14v2H5z':'M12 2l9 4v5q0 7-9 11Q3 18 3 11V6z'
+ return `<svg class="partyBadge" role="img" aria-label="${label}" viewBox="0 0 24 24" fill="${host?'#ffc865':'#70eaff'}"><title>${label}</title><path d="${path}"/></svg>`
+}
 function partyMenu(id){
  const s=userState.social, f=s.party.find(p=>p.id===id)
  if(!f||f.id===s.user.id)return
@@ -613,7 +619,7 @@ function partyMenu(id){
    }
    if(!f.observer&&playing.length>1&&s.party.length-playing.length<s.observerLimit)move+=button('bench','Observers')
  }
- popup(`<h2 id="partyName">${esc(f.username)}</h2><p>${partyRole(f)} · ${f.observer?'Observer':'Squad '+f.squad}</p>
+ popup(`<h2 id="partyName">${esc(f.username)}${partyBadge(f)}</h2><p>${f.observer?'Observer':'Squad '+f.squad}</p>
    <div class="partyActions">${friend}
    ${move?`<details><summary>Move to squad</summary><div>${move}</div></details>`:''}
    ${role}${f.canKick?button('kick','Kick from party'):''}</div>`,'partyMenu','partyName')
@@ -630,16 +636,16 @@ function friends(){
  function member(f){
    const me=f.id===s.user.id
    const group=f.observer?'Observer':'Squad '+(Number(f.squad)||1)
-   const state=f.inMatch?'In match':f.ready?'Ready':'In lobby'
+   const state=f.inMatch?'In match':f.ready?'Ready':s.queued?'Queued':f.available&&f.role!=='host'?'Not ready':'In lobby'
    const buttons=me?(f.inMatch?'':act('party','leave','','Leave')):
     `<button type="button" class="smallBtn partyMore" data-action="partyMenu" data-name="${esc(f.username)}" data-key="${esc(f.id)}" aria-haspopup="dialog" aria-label="Actions for ${esc(f.username)}">•••</button>`
-   return row(f,group+' · '+state+(f.role==='member'?'':' · '+partyRole(f)),buttons)
+   return row(f,group+' · '+state,buttons,partyBadge(f))
  }
  const ordered=s.party.slice().sort((a,b)=>(a.squad||Infinity)-(b.squad||Infinity))
- const row=(f,status,buttons)=>`<div class="friend">${playerIcon(f.username)}<div><b>${esc(f.username)}</b><small class="${f.online?'online':''}">${status}</small></div><div class="links">${buttons}</div></div>`
+ const row=(f,status,buttons,badge='')=>`<div class="friend">${playerIcon(f.username)}<div><b>${esc(f.username)}${badge}</b><small class="${f.online?'online':''}">${status}</small></div><div class="links">${buttons}</div></div>`
  return `<h2>Friends <em>${people.length}</em></h2>
  ${s.invites.map(f=>row(f,'Party invite',act('party','accept',f.username,'Join')+act('party','decline',f.username,'Decline'))).join('')}
- ${s.party.length>1?`<h3>Your party · ${s.party.length}/${capacity}</h3><p>${s.teamPolicy==='managed'?'Squads set by host and moderators':'Open squads'} · Ready up in game</p>
+ ${s.party.length>1?`<h3>Your party · ${s.party.length}/${capacity}</h3><p>${s.teamPolicy==='managed'?'Squads locked':'Open squads'} · Start in game</p>
  ${s.party.some(p=>p.inMatch)?'':`<p class="subtle">${s.screening?'Screening on · Watch party rivals before a wipe next match.':'Watch squadmates until your squad is out.'}</p>`}
  ${manage||arrange||screening?`<div class="teamTools">${manage}${arrange}${screening}</div>`:''}${ordered.map(member).join('')}`:''}
  ${s.friends.length?s.friends.map(f=>{
@@ -918,7 +924,7 @@ async function socialAction(kind,action,username,mode,squad){
  await api(kind,{action,username,...(mode?{mode}:{}),...(Number(squad)?{squad:Number(squad)}:{})})
  userState.social=await api('social')
  if($('#social'))$('#social').innerHTML=friends()
- const notices={screening:'Screening updated. Ready up again in game.',promote:'Moderator appointed.',demote:'Moderator removed.',kick:'Member removed from party.',assign:'Squad changed.',bench:'Moved to observers.',add:'Friend request sent.',invite:'Party invitation sent.',remove:'Removed.',leave:'You left the party.',accept:'Accepted.'}
+ const notices={screening:'Screening updated. Ready checks cleared.',promote:'Moderator appointed.',demote:'Moderator removed.',kick:'Member removed from party.',assign:'Squad changed.',bench:'Moved to observers.',add:'Friend request sent.',invite:'Party invitation sent.',remove:'Removed.',leave:'You left the party.',accept:'Accepted.'}
  if(notices[action])notify(notices[action])
 }
 async function action(el){

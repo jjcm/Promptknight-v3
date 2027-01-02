@@ -212,7 +212,7 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 	// Wire 7 expands both the field and the human slots to 100.
 	// The lobby groups matching versions before reserving any seats.
 	// A user can still manage a party or leave a lobby on an older build.
-	joining := q.Action == "queue" || (q.Action == "ready" && q.Ready)
+	joining := q.Action == "force" || q.Action == "queue" || (q.Action == "ready" && q.Ready)
 	wire := r.URL.Query().Get("wire")
 	if joining && wire != "2" && wire != "3" && wire != "4" && wire != "5" && wire != "6" && !fullRoster(wire) {
 		problem(w, http.StatusConflict, "Update PromptKnight at promptknight.fun before joining a match.")
@@ -227,6 +227,17 @@ func (s *server) partyAction(w http.ResponseWriter, r *http.Request, p player) {
 		return
 	}
 	plan := formation{Mode: q.Mode, Squad: q.Squad}
+	if q.Action == "force" {
+		if wire != fullWire || r.URL.Query().Get("game") != "1" {
+			problem(w, 409, "Use the current game to start a party match.")
+			return
+		}
+		plan.start = s.checkStart(p.ID)
+		if plan.start == nil {
+			problem(w, 409, "Check party host, game versions and selected skins before starting.")
+			return
+		}
+	}
 	if q.Action == "arrange" && q.Mode == "balance" {
 		var err error
 		plan.ratings, err = s.partyRatings(p.ID)

@@ -293,6 +293,7 @@ td:last-child{color:var(--muted);font-size:.79rem}
 .links{margin-left:auto;flex-direction:column;gap:.24rem}
 .smallBtn{padding:5px 9px;font-size:.76rem;border-radius:5px;border:1px solid #365273}
 .smallBtn:hover{border-color:var(--aqua)}
+.partyBadge{display:inline-block;width:1.12em;height:1.12em;margin-left:.4em;vertical-align:-.16em}
 .partyMore{min-height:36px;min-width:44px;letter-spacing:.12em}
 .partyActions{display:grid;gap:.6rem}
 .partyActions .smallBtn,.partyActions summary{font-size:.94rem;padding:.8rem;cursor:pointer}

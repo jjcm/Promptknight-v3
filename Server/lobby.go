@@ -47,10 +47,15 @@ var skinKey = regexp.MustCompile(`^[a-z0-9_]{1,72}$`)
 
 type member struct {
 	memberPermissions
-	moderator bool
-	Squad     int  `json:"squad"`
-	Observer  bool `json:"observer,omitempty"`
-	Busy      bool `json:"inMatch,omitempty"`
+	// A game heartbeat confirms the client can travel with the published
+	// skin. Never derive this from the social website or the ready toggle.
+	availableUntil  int64
+	availableLaunch string
+	Available       bool `json:"available,omitempty"`
+	moderator       bool
+	Squad           int  `json:"squad"`
+	Observer        bool `json:"observer,omitempty"`
+	Busy            bool `json:"inMatch,omitempty"`
 
 	player
 	Ready    bool   `json:"ready"`
@@ -265,24 +270,42 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		return l.manage(access, target.ID, op, plan)
 	case "leave":
 		l.remove(p.ID)
-	case "ready", "queue":
+	case "ready", "queue", "force":
 		if skin == "" {
 			return "Choose your skin first."
 		}
 		if wire != fullWire && group.needsPartyWire() {
 			return "Update the game to use this party."
 		}
-		if op == "queue" && !access.Queue {
+		starting := op == "queue" || op == "force"
+		if starting && !access.Queue {
 			return "Only the party host can start a search when everyone is back."
 		}
-		if op == "queue" {
+		if op == "force" && (wire != fullWire || !access.ForceStart || plan.start == nil || plan.start.party != group) {
+			return "Start anyway requires the party host and everyone in the game lobby."
+		}
+		if starting {
 			// Only commit the leader's implicit ready after validating all
 			// members. A failed requeue must leave their skin picker usable.
 			for _, v := range group.Members {
-				if (!v.Ready && v.ID != p.ID) || l.game[v.ID]+20 < now || l.current[v.ID] != nil {
+				if l.game[v.ID]+20 < now || l.current[v.ID] != nil {
+					return "Everyone needs to be in the game lobby."
+				}
+				if v.ID == p.ID {
+					continue
+				}
+				if op == "force" {
+					if plan.start.skins[v.ID] != v.Skin || v.Skin == "" {
+						return "The party changed. Check everyone’s selection and try again."
+					}
+					if !v.Ready && l.available(v, now) {
+						continue
+					}
+				}
+				if !v.Ready {
 					return "Everyone needs to be ready in the game."
 				}
-				if v.ID != p.ID && v.wire != wire {
+				if v.wire != wire {
 					return "Your party is running different versions. Update PromptKnight at promptknight.fun and ready up again."
 				}
 			}
@@ -297,8 +320,9 @@ func (l *lobby) action(p, target player, op, skin, match string, ready bool, poo
 		}
 		for i := range group.Members {
 			if m := &group.Members[i]; m.ID == p.ID {
-				m.Ready = ready || op == "queue"
+				m.Ready = ready || starting
 				if m.Skin != skin {
+					m.availableUntil = 0
 					m.turn = 0
 				}
 				m.Skin = skin
@@ -372,6 +396,7 @@ func (l *lobby) snapshot(p player, contacts []contact, inGame bool, launch, know
 	for i := range members {
 		members[i].memberPermissions = access.permissionsFor(members[i])
 		members[i].Busy = l.current[members[i].ID] != nil
+		members[i].Available = l.available(members[i], now)
 	}
 	result := obj{"user": p, "friends": contacts, "party": members, "partyLimit": maxParty, "squadLimit": maxSquad, "observerLimit": maxObservers, "canSplit": l.canSplit(a, p.ID), "leader": a.leader(), "invites": invitations, "queued": a.Since > 0, "queueSeconds": int64(0)}
 	result["permissions"] = access.partyPermissions

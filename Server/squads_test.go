@@ -421,3 +421,106 @@ func TestPartyScreeningConsent(t *testing.T) {
 		t.Fatal("screening carried into the next lobby")
 	}
 }
+
+func TestPartyHostStartsWithoutReady(t *testing.T) {
+	a := testServer(t)
+	users, tokens, skins := friendsParty(t, a, 6)
+	launches := make([]string, len(users))
+	for i := range launches {
+		launches[i] = id(16)
+	}
+	poll := func(i int, wire, phase string) obj {
+		t.Helper()
+		return a.call(200, tokens[i], "social?game=1&wire="+wire+"&launch="+launches[i]+"&phase="+phase+"&available=1", nil)
+	}
+	act := func(status, i int, op string) obj {
+		t.Helper()
+		return a.call(status, tokens[i], partyRoute, obj{"action": op, "skin": skins[i]})
+	}
+	grant := func(i int) bool { return poll(i, fullWire, "menu")["permissions"].(obj)["forceStart"] == true }
+	a.call(200, tokens[0], partyRoute, obj{"action": "promote", "username": users[1].Name})
+	act(200, 0, "observe")
+	for i := 1; i < 5; i++ {
+		act(200, i, "ready")
+		poll(i, fullWire, "menu")
+	}
+	if grant(0) {
+		t.Fatal("missing selection")
+	}
+	act(409, 0, "force")
+	act(200, 5, "ready")
+	a.call(200, tokens[5], "social", nil)
+	act(409, 0, "force")
+	poll(5, "19", "menu")
+	act(409, 0, "force")
+	poll(5, fullWire, "battle")
+	act(409, 0, "force")
+	poll(5, fullWire, "menu")
+	a.call(200, tokens[0], partyRoute, obj{"action": "arrange", "mode": "auto"})
+	if !grant(0) || grant(1) || grant(2) {
+		t.Fatal("only host gets override")
+	}
+	act(409, 2, "force")
+	act(409, 1, "force")
+	act(409, 0, "queue")
+	a.call(409, tokens[0], "party?wire="+fullWire, obj{"action": "force", "skin": skins[0]})
+	a.call(409, tokens[0], "party?game=1&wire=19", obj{"action": "force", "skin": skins[0]})
+	a.step.Add(21)
+	if grant(0) {
+		t.Fatal("stale heartbeat")
+	}
+	act(409, 0, "force")
+	for i := 1; i < 6; i++ {
+		poll(i, fullWire, "menu")
+	}
+	a.call(200, tokens[3], partyRoute, obj{"action": "ready", "skin": skins[3], "ready": true})
+	v := act(200, 0, "force")
+	if v["queued"] != true || v["permissions"].(obj)["forceStart"] == true {
+		t.Fatal("wrong search state")
+	}
+	for i, m := range v["party"].([]any) {
+		if m.(obj)["ready"] != (i == 0 || i == 3) {
+			t.Fatal("override rewrote readiness", i)
+		}
+	}
+	act(200, 1, "cancel")
+	if grant(0) == false || a.lobby.groups[users[0].ID].Members[3].Ready == false {
+		t.Fatal("cancel lost ready or eligibility")
+	}
+	act(200, 0, "force")
+	a.step.Add(13)
+	a.lobby.tick()
+	m := a.lobby.current[users[0].ID]
+	if m == nil || len(m.seats) != 6 || !m.seats[5].Observer || m.seats[0].ID != users[1].ID {
+		t.Fatal("partial start or wrong host")
+	}
+	for i, u := range users {
+		if a.lobby.current[u.ID] != m || m.seats[m.index(u.ID)].Skin != skins[i] {
+			t.Fatal("reservation changed", i)
+		}
+	}
+}
+
+func TestPartyStartRechecksUnreadySkin(t *testing.T) {
+	a := testServer(t)
+	users, tokens, skins := friendsParty(t, a, 2)
+	a.call(200, tokens[1], partyRoute, obj{"action": "ready", "skin": skins[1]})
+	a.call(200, tokens[1], "social?game=1&phase=menu&wire="+fullWire+"&available=1&launch="+id(16), nil)
+	plan := formation{start: a.checkStart(users[0].ID)}
+	if plan.start == nil {
+		t.Fatal("expected a valid preview")
+	}
+	if _, err := a.db.Exec("DELETE FROM draws WHERE uid=?", users[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	a.call(409, tokens[0], partyRoute, obj{"action": "force", "skin": skins[0]})
+	g := a.lobby.groups[users[0].ID]
+	if g.Since != 0 || g.Members[0].Ready {
+		t.Fatal("failure must leave lobby editable")
+	}
+	// A stale preflight must not approve a different choice.
+	g.Members[1].Skin = "changed"
+	if why := a.lobby.action(users[0], player{}, "force", skins[0], "", false, "", fullWire, plan); why == "" {
+		t.Fatal("stale selection")
+	}
+}

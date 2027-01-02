@@ -102,6 +102,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     }
     if(!Net.Username.StartsWith(TEXT("pkqa_"))){Fail(TEXT("reserved for test accounts"));return true;}
     const bool PartyTest=TestMatch && NightRemote::LocalPort() && FParse::Param(Cmd,TEXT("NightPartyTest"));
+    const bool ForceTest=PartyTest && FParse::Param(Cmd,TEXT("NightForceStartTest"));
     const bool ExpectScreening=PartyTest && FParse::Param(Cmd,TEXT("NightScreeningTest"));
     if(PartyTest && Step>=20)
     {
@@ -561,12 +562,50 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
             Net.Handle(TEXT("net.squads"));
             Step=4;
         }
+        // Leave the listen host and the moderator unready. Both must deploy
+        // with their actual selections under an observing party host.
+        if(ForceTest && Step==4 && Net.Party.Num()==7)
+        {
+            if(Net.PartyHost())
+            {
+                if(!Net.CanPlay(true) || Net.Requesting || Net.Queued)return true;
+                for(int I=3;I<7;++I)if(!Net.Party[I].Ready)return true;
+                if(Net.CanPlay() || Net.Party[1].Ready || Net.Party[2].Ready)
+                {Fail(TEXT("ready bypass precondition"));return true;}
+                auto* HUD=Cast<ANightHUD>(P.GetHUD());
+                const auto* Start=HUD?HUD->Buttons.FindByPredicate([](const auto& B){return B.Name==TEXT("net.force");}):nullptr;
+                if(!Start)return true;
+                static double ForceAt=0.;
+                if(!ForceAt){Shot(TEXT("StartAnyway"));ForceAt=Time+.55;return true;}
+                if(Time<ForceAt)return true;
+                P.LastMouse=(Start->Lo+Start->Hi)*.5;
+                if(HUD->Target(P.LastMouse)!=Start->Name || !P.PointerPress()){Fail(TEXT("start anyway hitbox"));return true;}
+                P.Pointer(false);
+                Step=2;
+            }
+            else if(Net.Account==Net.Party[1].Id || Net.Account==Net.Party[2].Id)
+            {
+                if(Net.CanForceStart || Net.Self()->Ready){Fail(TEXT("incorrect ready or host grant"));return true;}
+                if(Net.Queued)Step=2;
+                else return true;
+            }
+        }
         if(Selected && (Step==4 || Step==1) && Time-At>1.6 && Net.CanPlay() && !Net.Queued && !Net.Self()->Ready)
         {
             Net.Handle(TEXT("net.queue"));
             Step=2;
         }
-        if(Step==2 && Net.Queued){Shot(TEXT("Searching"));++Step;}
+        if(Step==2 && Net.Queued)
+        {
+            if(ForceTest && Net.PartyHost())
+            {
+                if(Net.Party.Num()!=7 || Net.Party[1].Ready || Net.Party[2].Ready)
+                {Fail(TEXT("override changed ready flags"));return true;}
+                UE_LOG(LogTemp,Display,TEXT("Night verified host override with two unready members"));
+            }
+            Shot(TEXT("Searching"));
+            ++Step;
+        }
         return true;
     }
     if(Net.Seats.Num()!=Count || Net.Seats.ContainsByPredicate([](const auto& Seat){return !Seat.Name.StartsWith(TEXT("pkqa_"));}))
@@ -574,6 +613,7 @@ bool NightTestSession(ANightPilot& P,const FString& Name,float Dt)
     if(PartyTest)
     {
         const auto& Mine=Net.Seats[Net.Slot];
+        if(ForceTest && Mine.Skin!=Skin){Fail(TEXT("override changed skin"));return true;}
         if(Net.MatchScreening!=ExpectScreening){Fail(TEXT("reservation screening mismatch"));return true;}
         if(Step<5){Shot(TEXT("Matched"));Step=5;}
         if(State->Phase==ENightPhase::Countdown && State->LaunchAt>0 && State->UntilLaunch()<4 && Step==5)

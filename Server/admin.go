@@ -453,6 +453,20 @@ func (l *lobby) observe(p player, r *http.Request) {
 	defer l.Unlock()
 	stamp := l.server.sec()
 	phase := q.Get("phase")
+	if a := l.groups[p.ID]; a != nil {
+		for i := range a.Members {
+			m := &a.Members[i]
+			if m.ID != p.ID {
+				continue
+			}
+			m.availableUntil = 0
+			if phase == "menu" && q.Get("wire") == fullWire && q.Get("available") == "1" && m.Skin != "" {
+				m.availableLaunch = q.Get("launch")
+				m.availableUntil = stamp + 20
+			}
+			break
+		}
+	}
 	if phase == "menu" {
 		delete(l.activity, p.ID)
 		return
